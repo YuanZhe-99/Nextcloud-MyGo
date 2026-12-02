@@ -416,6 +416,13 @@ QJsonObject Control::projection() const {
   {
     auto daemon = snapshot.value("daemon").toObject();
     daemon.insert("startupReport", startupReport());
+    QSqlQuery checked(db_);
+    if (checked.exec("SELECT MAX(last_sync) FROM folders WHERE last_sync!=''") &&
+        checked.next()) {
+      const auto at = checked.value(0).toString();
+      if (!at.isEmpty())
+        daemon.insert("checkedAt", at);
+    }
     snapshot.insert("daemon", daemon);
   }
   for (const auto &key : {"accounts", "folders", "endpoints", "networks",
@@ -562,14 +569,17 @@ QJsonObject Control::projection() const {
       item.insert("reachable", false);
     endpoints.replace(i, item);
   }
-  // Protocol 1.9: why the address in use was chosen and why the last switch
-  // happened, from the committed switch history.
+  // Protocol 1.9 / 1.13: why the address in use is currently chosen (from live
+  // endpoint reachability and latency, not stale switch history) plus when and
+  // why the last switch happened.
   for (qsizetype i = 0; i < networks.size(); ++i) {
     auto item = networks.at(i).toObject();
+    const auto accountId = item.value("accountId").toString();
+    const auto activeId = item.value("activeId").toString();
     QSqlQuery last(db_);
     last.prepare("SELECT at,reason FROM activity WHERE account_id=? AND "
                  "kind='switched' ORDER BY cursor DESC LIMIT 1");
-    last.addBindValue(item.value("accountId").toString());
+    last.addBindValue(accountId);
     execute(last);
     const bool switched = last.next();
     if (switched) {
@@ -577,11 +587,47 @@ QJsonObject Control::projection() const {
       item.insert("switchReason", last.value(1).toString());
     }
     QJsonArray why;
-    if (item.value("policy") == "fixed")
+    if (item.value("policy") == "fixed") {
       why.append("userChoice");
-    else
-      why.append(switched ? last.value(1).toString()
-                          : QStringLiteral("verified"));
+    } else {
+      bool anyOther = false;
+      bool otherReachable = false;
+      bool activeFaster = false;
+      qint64 activeLatency = 0;
+      for (qsizetype j = 0; j < endpoints.size(); ++j) {
+        const auto ep = endpoints.at(j).toObject();
+        if (ep.value("accountId").toString() != accountId)
+          continue;
+        if (ep.value("id").toString() == activeId)
+          activeLatency = ep.value("latencyMs").toInteger();
+        else {
+          anyOther = true;
+          if (ep.value("reachable").toBool())
+            otherReachable = true;
+        }
+      }
+      if (activeLatency > 0 && otherReachable) {
+        activeFaster = true;
+        for (qsizetype j = 0; j < endpoints.size(); ++j) {
+          const auto ep = endpoints.at(j).toObject();
+          if (ep.value("accountId").toString() != accountId ||
+              ep.value("id").toString() == activeId ||
+              !ep.value("reachable").toBool())
+            continue;
+          const auto otherLatency = ep.value("latencyMs").toInteger();
+          if (otherLatency > 0 && otherLatency < activeLatency) {
+            activeFaster = false;
+            break;
+          }
+        }
+      }
+      if (anyOther && !otherReachable)
+        why.append("unreachable");
+      else if (activeFaster)
+        why.append("faster");
+      else
+        why.append("verified");
+    }
     if (item.value("switching").toBool())
       why.append("postponed");
     item.insert("why", why);
@@ -628,11 +674,16 @@ QJsonValue Control::dispatch(const QJsonValue &request, bool &negotiated,
     return QJsonValue::Null;
   const auto method = obj.value("method").toString();
   const auto params = obj.value("params").toObject();
-  if (dispatching_) {
+  const bool readOnly = method == "session.hello" || method == "state.get" ||
+                        method == "state.subscribe" ||
+                        method == "operations.get" ||
+                        method == "diagnostics.bundle";
+  if (dispatching_ && !readOnly) {
     reply.insert("error", failure("QUIESCE_STALLED"));
     return reply;
   }
-  QScopedValueRollback<bool> dispatchGuard(dispatching_, true);
+  QScopedValueRollback<bool> dispatchGuard(dispatching_,
+                                           readOnly ? dispatching_ : true);
   try {
     QJsonValue result;
     if (method == "session.hello") {

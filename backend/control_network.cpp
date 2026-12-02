@@ -357,6 +357,7 @@ void Control::metadataFailed(const QString &account,
 }
 
 void Control::networkChanged(bool online) {
+  ++powerGeneration_;
   if (!network_)
     return;
   network_->online = online;

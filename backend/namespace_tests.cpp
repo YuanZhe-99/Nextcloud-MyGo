@@ -314,7 +314,8 @@ int deadlines() {
       {"fresh authentication", 300, 2300, true},
       {"loaded server", 3000, 4500, true},
       {"relay 1.5 s per flight", 3000, 1500, true},
-      {"status beyond reach", 4000, 100, false},
+      {"high-latency VPN 2 s per flight", 6000, 2000, true},
+      {"status beyond reach", 8000, 100, false},
       {"credentialed step never answered", 300, 15000, false},
   };
   int failures = 0;

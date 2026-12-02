@@ -63,6 +63,10 @@ type Client interface {
 	// Returns: once SyncD accepted it; the change completes at a safe point,
 	// and Network.RequestedEndpointID shows a fixed target still pending.
 	RequestPolicy(accountID string, policy Policy, fixedEndpointID string) (operationID string, err error)
+	// RequestSwitch asks SyncD to switch accountID to endpointID at the next
+	// quiescent boundary without changing the automatic policy
+	// (endpoints.requestSwitch).
+	RequestSwitch(accountID, endpointID string) (operationID string, err error)
 	// StageEndpoint looks at an address without sending any credential
 	// (endpoints.stage).
 	// kind, at most one, says how the address is reached (protocol 1.9);
@@ -264,6 +268,21 @@ type Folder struct {
 	// FilesDone counts the files of the current cycle so far; SyncD gives
 	// no total while discovery runs, so there is none to show.
 	FilesDone int `json:"filesDone"`
+	// LastSync is when the folder's last successful sync cycle finished
+	// (protocol 1.13); zero before the first completed cycle.
+	LastSync time.Time `json:"lastSync,omitzero"`
+	// Queued is true when the folder has pending work waiting behind another
+	// active folder or debounce window (protocol 1.13).
+	Queued bool `json:"queued,omitempty"`
+	// Hydrating is true when an on-demand folder is currently downloading a
+	// placeholder requested by the OS or another app (protocol 1.13).
+	Hydrating bool `json:"hydrating,omitempty"`
+	// TransferredBytes is the cumulative bytes uploaded/downloaded during
+	// the running cycle so far (protocol 1.13).
+	TransferredBytes int64 `json:"transferredBytes,omitempty"`
+	// BytesPerSecond is the smoothed live transfer rate during the running
+	// cycle, or 0 when idle or checking (protocol 1.13).
+	BytesPerSecond int64 `json:"bytesPerSecond,omitempty"`
 	// Conversion is where a folder added by 0.1.0 with full files stands in
 	// SyncD's automatic switch to on-demand files (protocol 1.11); empty
 	// for every other folder and from earlier daemons.

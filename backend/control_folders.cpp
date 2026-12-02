@@ -64,7 +64,7 @@ QJsonArray Control::folderProjection() const {
   q.prepare("SELECT f.id,f.account_id,f.local_path,f.remote_path,f.paused,CASE "
             "WHEN r.phase IN ('waiting','prepared','discarding') THEN "
             "'waitingSignIn' ELSE f.status END,f.reason,f.mode,f.conversion,"
-            "f.conversion_reason FROM "
+            "f.conversion_reason,f.last_sync FROM "
             "folders f JOIN accounts a ON a.id=f.account_id AND "
             "a.state='ready' LEFT JOIN reauthentication r ON "
             "r.account_id=f.account_id ORDER BY f.id");
@@ -80,16 +80,27 @@ QJsonArray Control::folderProjection() const {
     // folder waiting for its follow-up is paused like any idle one.
     if ((status != "syncing" || !running) && (paused_ || q.value(4).toBool()))
       status = "paused";
-    // Protocol 1.9: what a running cycle does now; nothing while idle.
+    // Protocol 1.9 / 1.13: what a running cycle does now, plus queued and
+    // on-demand hydration state; nothing while idle.
     QString phase;
     quint64 filesDone = 0;
+    quint64 transferredBytes = 0;
+    quint64 bytesPerSecond = 0;
+    bool queued = false;
+    bool hydrating = false;
 #ifdef SYNCD_WITH_ENGINE
-    if (status == "syncing" && runtime_) {
-      if (const auto progress = runtime_->progress(id)) {
-        phase = progress->phase;
-        filesDone = progress->filesDone;
-      } else
-        phase = QStringLiteral("checking");
+    if (runtime_) {
+      queued = status != "paused" && runtime_->queued(id);
+      hydrating = runtime_->hydrating(id);
+      if (status == "syncing") {
+        if (const auto progress = runtime_->progress(id)) {
+          phase = progress->phase;
+          filesDone = progress->filesDone;
+          transferredBytes = progress->transferredBytes;
+          bytesPerSecond = progress->bytesPerSecond;
+        } else
+          phase = QStringLiteral("checking");
+      }
     }
 #endif
     // Protocol 1.11: a pass in progress is still pending to the interface.
@@ -103,7 +114,7 @@ QJsonArray Control::folderProjection() const {
     if (runtime_ && q.value(7).toString() == "onDemand")
       availability = runtime_->availability(id);
 #endif
-    result.append(QJsonObject{
+    QJsonObject entry{
         {"id", id},
         {"accountId", q.value(1).toString()},
         {"name", QFileInfo(q.value(2).toString()).fileName()},
@@ -115,10 +126,18 @@ QJsonArray Control::folderProjection() const {
         {"mode", q.value(7).toString()},
         {"phase", phase},
         {"filesDone", qint64(filesDone)},
+        {"transferredBytes", qint64(transferredBytes)},
+        {"bytesPerSecond", qint64(bytesPerSecond)},
+        {"queued", queued},
+        {"hydrating", hydrating},
         {"conversion", conversion},
         {"conversionReason",
          conversion == "pending" ? q.value(9).toString() : QString{}},
-        {"availability", availability}});
+        {"availability", availability}};
+    const auto lastSync = q.value(10).toString();
+    if (!lastSync.isEmpty())
+      entry.insert("lastSync", lastSync);
+    result.append(entry);
   }
   return result;
 }
@@ -382,13 +401,7 @@ void Control::restoreFolders() {
       execute(q);
     });
   };
-  runtime_->progressed = [this] {
-    try {
-      publishState();
-    } catch (...) {
-      stopForStorageFailure();
-    }
-  };
+  runtime_->progressed = [this] { publishProgress(); };
   runtime_->cycle = [this](const QString &id,
                            const EngineAdapter::Result &result) {
     cycleFinished(id, result);
@@ -923,9 +936,10 @@ QJsonObject Control::folderMutation(const QString &method,
   } else {
     if (!runtime_->contains(id))
       attachFolder(id);
-    if (method == "folders.syncNow")
+    if (method == "folders.syncNow") {
       runtime_->wake(id, Scheduler::Reason::User);
-    else
+      publishProgress();
+    } else
       runtime_->block(id, "userPaused", method == "folders.pause");
   }
   return receipt;

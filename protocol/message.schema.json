@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/YuanZhe-99/Nextcloud-MyGo/protocol/message.schema.json",
-  "title": "SyncD protocol 1.12 message or bounded batch",
+  "title": "SyncD protocol 1.13 message or bounded batch",
   "oneOf": [
     {"$ref": "#/$defs/message"},
     {"type": "array", "minItems": 1, "maxItems": 32, "items": {"$ref": "#/$defs/message"}}
@@ -93,7 +93,12 @@
         "filesDone": {"type": "integer", "minimum": 0, "description": "1.9: files the running cycle completed so far; no total exists while discovery runs."},
         "conversion": {"description": "1.11: where a folder added by 0.1.0 with full files stands in the automatic switch to on-demand files at SyncD start: empty when it was never eligible (every folder added since), pending while it still downloads every file, converted once it was switched. Files already on this computer stay; nothing is downloaded again.", "enum": ["", "pending", "converted"]},
         "conversionReason": {"description": "1.11: why a pending conversion has not happened yet (UNSUPPORTED_FOLDER_MODE: Windows Cloud Files is unavailable for it; FOLDER_OWNED: it lies inside another sync root), retried at each start; empty otherwise.", "$ref": "#/$defs/reasonCode"},
-        "availability": {"description": "1.12: an on-demand folder's root pin as Cloud Files reports it, so a change made in Explorer shows too: alwaysLocal, onlineOnly, or onDemand (unspecified). Empty for a full-file folder and while it is unknown (no runtime, a root closed for a switch).", "enum": ["", "alwaysLocal", "onDemand", "onlineOnly"]}
+        "availability": {"description": "1.12: an on-demand folder's root pin as Cloud Files reports it, so a change made in Explorer shows too: alwaysLocal, onlineOnly, or onDemand (unspecified). Empty for a full-file folder and while it is unknown (no runtime, a root closed for a switch).", "enum": ["", "alwaysLocal", "onDemand", "onlineOnly"]},
+        "lastSync": {"type": "string", "description": "1.13: UTC timestamp of the folder's last completed sync cycle, or empty before one has succeeded."},
+        "queued": {"type": "boolean", "description": "1.13: true while the folder is waiting in the serial scheduler queue for its turn."},
+        "hydrating": {"type": "boolean", "description": "1.13: true while an on-demand folder is actively serving a Cloud Files hydration request."},
+        "transferredBytes": {"type": "integer", "minimum": 0, "description": "1.13: bytes transferred so far in the current running sync cycle; 0 when idle."},
+        "bytesPerSecond": {"type": "integer", "minimum": 0, "description": "1.13: smoothed transfer rate in bytes per second for the current running sync cycle; 0 when idle."}
       }
     },
     "endpoint": {
@@ -163,6 +168,7 @@
                 "allPaused": {"type": "boolean"}, "capabilities": {"type": "object", "additionalProperties": {"type": "boolean"}},
                 "stateAvailable": {"type": "boolean"},
                 "startupState": {"enum": ["normal", "backoff", "diagnostic", "stopped", "databaseUnavailable"]},
+                "checkedAt": {"type": "string", "description": "1.13: UTC timestamp of the most recent completed sync cycle across folders, omitted when none."},
                 "startupReport": {"$ref": "#/$defs/startupReport"}
               }
             },

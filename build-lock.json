@@ -163,10 +163,29 @@
     "x64RealPipe": "passed-emulated",
     "see": "doc/en-us/platform-notes.md"
   },
+  "release014": {
+    "date": "2026-12-01",
+    "product": "0.1.4",
+    "protocol": "1.13",
+    "controlSchema": 13,
+    "upstreamTag": "v35.0.5",
+    "upstreamPatches": 23,
+    "upstreamPatchesAdded": 0,
+    "mygo": "v0.11.1",
+    "arm64EngineTree": "build/cv/ae-FE74F40DC050",
+    "x64EngineTree": "build/cv/xe-FE74F40DC050",
+    "arm64SyncdContracts": "passed-25-of-25-ctest-37.80s",
+    "x64SyncdContracts": "passed-emulated-25-of-25-ctest-52.55s",
+    "fastTier": "passed-arm64-52.1s-and-emulated-x64-50.6s",
+    "arm64ServerTier": "passed-38-scenarios-553.3s-of-600s-on-35.0.3",
+    "realOnDemand": "passed-arm64-52.9s-150.9s-total-on-35.0.3",
+    "serverTested": "35.0.3",
+    "see": "doc/en-us/platform-notes.md"
+  },
   "nextcloudDesktop": {
     "repository": "https://github.com/nextcloud/desktop",
-    "tag": "v35.0.3",
-    "commit": "809fadb79180eeacb3fd5b83c804765822e2cd09",
+    "tag": "v35.0.5",
+    "commit": "ff17eae15133515d7bf9031f47cc6be271b140ca",
     "path": "third_party/nextcloud",
     "snapshotFormat": "git-submodule",
     "patches": [
@@ -222,7 +241,7 @@
       },
       {
         "path": "patches/nextcloud/0011-observe-journal-commit-failure.patch",
-        "sha256": "7294b934a468228401210bdf761bef3d31b387113bad0a7c1d8e24b92146dcb2",
+        "sha256": "efddba990f36c7b19cfffbbe43ed84287152aa0e1d114c291fdeb9f106f67230",
         "reason": "Expose sticky SQLite commit failure through journal close/reopen so adapter completion and switch quiescence cannot mistake a failed commit for durable state; regression rejects a real SQLite commit."
       },
       {
@@ -252,7 +271,7 @@
       },
       {
         "path": "patches/nextcloud/0017-embed-cfapi-vfs-in-sync-service.patch",
-        "sha256": "4dd16b323793e690f270b66c39c1adcefe69b8787914467bdd32209f49298244",
+        "sha256": "f0e487ecc6e4e288a41b7d0a9cec4f094204e573be951486f31b5087586791c9",
         "reason": "Build the Windows CFAPI plugin without its Explorer shell extension (BUILD_CFAPI_VFS); register sync roots under a caller-supplied account identity that does not contain the server host; name no shell-extension handler class or navigation-pane CLSID that was not registered; let the owner refuse new hydration/placeholder callbacks and observe running ones (Vfs::refuseNewRequests, Vfs::hasRequestsInFlight) before stopping. Default upstream behavior is unchanged."
       },
       {
@@ -288,7 +307,7 @@
     ]
   },
   "go": "1.27.4",
-  "mygo": "v0.9.0",
+  "mygo": "v0.11.1",
   "observedToolchain": {
     "hostArchitecture": "arm64",
     "visualStudio": "18.11.12306.390",

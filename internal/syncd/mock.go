@@ -565,6 +565,42 @@ func (m *Mock) RequestPolicy(accountID string, p Policy, fixed string) (string, 
 	return op, err
 }
 
+// RequestSwitch switches the active address for accountID without changing its
+// policy from auto to fixed.
+func (m *Mock) RequestSwitch(accountID, endpointID string) (string, error) {
+	var err error
+	var op string
+	m.change(func() {
+		for i := range m.s.Networks {
+			n := &m.s.Networks[i]
+			if n.AccountID != accountID {
+				continue
+			}
+			for _, e := range m.s.Endpoints {
+				if e.ID == endpointID && e.Blocked && endpointID != n.ActiveID {
+					m.s.Activity = slices.Insert(m.s.Activity, 0, Activity{At: m.now(), Kind: ActSwitchFailed, AccountID: accountID, FromID: n.ActiveID, ToID: endpointID, Name: e.Name, Reason: e.BlockedReason})
+					op = m.id("op")
+					return
+				}
+			}
+			if endpointID != n.ActiveID {
+				m.s.Switches = slices.Insert(m.s.Switches, 0, Switch{AccountID: accountID, At: m.now(), FromID: n.ActiveID, ToID: endpointID, Reason: ReasonUserChoice})
+				for j := range m.s.Endpoints {
+					e := &m.s.Endpoints[j]
+					if e.AccountID == accountID {
+						e.InUse = e.ID == endpointID
+					}
+				}
+				n.ActiveID, n.Why, n.Speedup, n.Switched, n.SwitchReason = endpointID, []Reason{ReasonVerified}, 0, m.now(), ReasonUserChoice
+			}
+			op = m.id("op")
+			return
+		}
+		err = ErrNotFound
+	})
+	return op, err
+}
+
 func (m *Mock) StageEndpoint(accountID, name, url string, kind ...EndpointKind) (Staging, error) {
 	host := hostOf(url)
 	if host == "" {

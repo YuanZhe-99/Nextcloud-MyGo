@@ -333,9 +333,9 @@ void testVirtualFilesCapability() {
           .toObject()
           .value("result")
           .toObject();
-  require(hello.value("protocol").toObject().value("minor") == 12 &&
-              Control::protocolMinor == 12,
-          "this build does not speak protocol 1.12");
+  require(hello.value("protocol").toObject().value("minor") == 13 &&
+              Control::protocolMinor == 13,
+          "this build does not speak protocol 1.13");
   require(hello.value("capabilities").toObject().value("virtualFiles") ==
                   expected &&
               control.projection()

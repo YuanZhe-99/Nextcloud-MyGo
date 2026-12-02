@@ -1,15 +1,5 @@
-diff --git a/test/CMakeLists.txt b/test/CMakeLists.txt
---- a/test/CMakeLists.txt
-+++ b/test/CMakeLists.txt
-@@ -47,6 +47,7 @@
- nextcloud_add_test(NetrcParser)
- nextcloud_add_test(OwnSql)
- nextcloud_add_test(SyncJournalDB)
-+target_link_libraries(SyncJournalDBTest PRIVATE SQLite::SQLite3)
- nextcloud_add_test(SyncFileItem)
- nextcloud_add_test(ConcatUrl)
- nextcloud_add_test(Cookies)
 diff --git a/src/common/syncjournaldb.cpp b/src/common/syncjournaldb.cpp
+index 301d020..c1006b4 100644
 --- a/src/common/syncjournaldb.cpp
 +++ b/src/common/syncjournaldb.cpp
 @@ -278,6 +278,7 @@ void SyncJournalDb::commitTransaction()
@@ -34,9 +24,10 @@ diff --git a/src/common/syncjournaldb.cpp b/src/common/syncjournaldb.cpp
  {
      QMutexLocker locker(&_mutex);
 diff --git a/src/common/syncjournaldb.h b/src/common/syncjournaldb.h
+index 340c827..1c417d6 100644
 --- a/src/common/syncjournaldb.h
 +++ b/src/common/syncjournaldb.h
-@@ -216,6 +216,9 @@ public:
+@@ -217,6 +217,9 @@ public:
      void commit(const QString &context, bool startTrans = true);
      void commitIfNeededAndStartNewTransaction(const QString &context);
  
@@ -46,7 +37,7 @@ diff --git a/src/common/syncjournaldb.h b/src/common/syncjournaldb.h
      /** Open the db if it isn't already.
       *
       * This usually creates some temporary files next to the db file, like
-@@ -429,6 +432,7 @@ private:
+@@ -430,6 +433,7 @@ private:
      QRecursiveMutex _mutex; // Public functions are protected with the mutex.
      QMap<QByteArray, int> _checksymTypeCache;
      int _transaction = 0;
@@ -54,7 +45,20 @@ diff --git a/src/common/syncjournaldb.h b/src/common/syncjournaldb.h
      bool _metadataTableIsEmpty = false;
  
      /* Storing etags to these folders, or their parent folders, is filtered out.
+diff --git a/test/CMakeLists.txt b/test/CMakeLists.txt
+index 86d8dcf..f4a1e30 100644
+--- a/test/CMakeLists.txt
++++ b/test/CMakeLists.txt
+@@ -47,6 +47,7 @@ endif()
+ nextcloud_add_test(NetrcParser)
+ nextcloud_add_test(OwnSql)
+ nextcloud_add_test(SyncJournalDB)
++target_link_libraries(SyncJournalDBTest PRIVATE SQLite::SQLite3)
+ nextcloud_add_test(SyncFileItem)
+ nextcloud_add_test(ProgressDispatcher)
+ nextcloud_add_test(ConcatUrl)
 diff --git a/test/testsyncjournaldb.cpp b/test/testsyncjournaldb.cpp
+index 9f09096..77ef3e8 100644
 --- a/test/testsyncjournaldb.cpp
 +++ b/test/testsyncjournaldb.cpp
 @@ -19,6 +19,25 @@

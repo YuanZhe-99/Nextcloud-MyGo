@@ -43,6 +43,7 @@ struct PipeServer::Impl {
         bool accepting = true, reading = false, writing = false, dead = false;
         bool negotiated = false, subscribed = false;
         qint64 seq = -1;
+        quint64 transientSeq = 0;
         std::array<char, 16384> chunk{};
         QByteArray input, output, sending;
         QElapsedTimer stalled;
@@ -66,6 +67,7 @@ struct PipeServer::Impl {
     QTimer timer;
     std::vector<std::unique_ptr<Peer>> peers;
     bool first = true;
+    quint64 powerGeneration = 0;
     /// Impl derives a profile-specific pipe and a DACL without client instance-creation rights.
     Impl(Control &c, const QString &profile) : control(c) {
         HANDLE token;
@@ -146,6 +148,13 @@ struct PipeServer::Impl {
     }
     /// tick advances nonblocking I/O and publishes committed projections without cross-thread Qt calls.
     void tick() {
+        const auto power = control.powerGeneration();
+        if (power != powerGeneration) {
+            powerGeneration = power;
+            for (auto &ptr : peers)
+                if (!ptr->dead)
+                    ptr->stalled.restart();
+        }
         for (auto &ptr : peers) {
             auto &p = *ptr; if (p.dead) continue;
             DWORD n = 0;
@@ -160,8 +169,10 @@ struct PipeServer::Impl {
                 p.input.append(p.chunk.data(), n); p.stalled.restart();
             } else if (p.reading && GetLastError() != ERROR_IO_INCOMPLETE) { p.dead = true; continue; }
             messages(p);
-            if (p.subscribed && p.seq != control.sequence()) {
-                queue(p, QJsonDocument(QJsonObject{{"jsonrpc", "2.0"}, {"method", "event"}, {"params", control.projection()}})); p.seq = control.sequence();
+            if (p.subscribed && (p.seq != control.sequence() || p.transientSeq != control.transientSequence())) {
+                queue(p, QJsonDocument(QJsonObject{{"jsonrpc", "2.0"}, {"method", "event"}, {"params", control.projection()}}));
+                p.seq = control.sequence();
+                p.transientSeq = control.transientSequence();
             }
             if (p.writing && GetOverlappedResult(p.pipe, &p.write, &n, FALSE)) {
                 p.writing = false; p.sending.remove(0, n); p.stalled.restart();

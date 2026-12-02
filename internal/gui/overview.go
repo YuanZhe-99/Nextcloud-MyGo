@@ -22,7 +22,11 @@ func (a *App) overviewPage(c *ui.Context) {
 		} else if button(c, "ov-pause", L.ActionPauseSync(), icPause).Disabled(!live || a.busy["all"]).Clicked() {
 			a.do("all", a.client.PauseAll, nil)
 		}
-		if primary(c, "ov-check", L.ActionCheckNow(), icRefresh).Disabled(!live || s.Daemon.AllPaused || a.busy["check"]).Clicked() {
+		checkLabel := L.ActionCheckNow()
+		if a.busy["check"] {
+			checkLabel = L.ActionChecking()
+		}
+		if primary(c, "ov-check", checkLabel, icRefresh).Disabled(!live || s.Daemon.AllPaused || a.busy["check"]).Clicked() {
 			a.checkAll()
 		}
 	})
@@ -62,17 +66,18 @@ func (a *App) heroCard(c *ui.Context) {
 	s := a.snap
 	o := overallOf(s)
 	var title, detail string
-	var moving *syncd.Folder
+	var moving, hydrating *syncd.Folder
 	for i := range s.Folders {
-		if s.Folders[i].State == syncd.FolderSyncing {
+		if s.Folders[i].State == syncd.FolderSyncing && moving == nil {
 			moving = &s.Folders[i]
-			break
+		} else if s.Folders[i].Hydrating && hydrating == nil {
+			hydrating = &s.Folders[i]
 		}
 	}
 	switch {
 	case o == overallUnknown:
 		title, detail = L.OverviewUnknown(), L.DetailUnknown()
-		moving = nil
+		moving, hydrating = nil, nil
 	case o == overallPaused:
 		title, detail = L.OverviewPaused(), L.DetailAllPaused()
 	case moving != nil:
@@ -85,6 +90,12 @@ func (a *App) heroCard(c *ui.Context) {
 		default:
 			detail = L.DetailChecking(moving.Name)
 		}
+		if rate := rateDetail(*moving); rate != "" {
+			detail += " · " + rate
+		}
+	case hydrating != nil:
+		title = L.OverviewSyncing()
+		detail = L.DetailHydrating(hydrating.Name)
 	case o == overallNeedsYou:
 		title, detail = L.OverviewNeedsYou(), L.DetailWaiting()
 	case o == overallOffline:
@@ -94,6 +105,7 @@ func (a *App) heroCard(c *ui.Context) {
 	default:
 		title, detail = L.OverviewUpToDate(), L.DetailAllUpToDate()
 	}
+	active := moving != nil || hydrating != nil
 	icon, iconBg, iconFg := icCloudUp, p.tint, p.accentText
 	// The icon follows the title: what moves wins over what waits.
 	switch {
@@ -101,7 +113,7 @@ func (a *App) heroCard(c *ui.Context) {
 		icon, iconBg, iconFg = icCloud, p.hover, p.muted
 	case o == overallPaused:
 		icon, iconBg, iconFg = icPause, p.hover, p.muted
-	case moving != nil:
+	case active:
 	case o == overallNeedsYou:
 		icon, iconBg, iconFg = icWarn, p.warnBg, p.warn
 	case o == overallFinished:
@@ -112,12 +124,16 @@ func (a *App) heroCard(c *ui.Context) {
 	card(c).Padding(20).Children(func() {
 		ui.Row(c).Gap(16).AlignItems(ui.Start).Children(func() {
 			ui.Box(c).Size(44, 44).Shrink(0).Radius(22).Background(iconBg).Center().Children(func() {
-				ui.Icon(c, icon).FontSize(22).TextColor(iconFg)
+				if active {
+					ui.Spinner(c).FontSize(22).TextColor(iconFg).Label(title)
+				} else {
+					ui.Icon(c, icon).FontSize(22).TextColor(iconFg)
+				}
 			})
 			ui.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
 				ui.Text(c, title).FontSize(20).FontWeight(600)
 				muted(c, detail, fontBody).Wrap()
-				if moving != nil {
+				if active {
 					// Activity of unknown length: no total exists yet.
 					ui.Progress(c, -1).FillWidth().Height(4).Margin(6, 0, 0, 0)
 				}
@@ -349,13 +365,20 @@ func (a *App) folderCards(c *ui.Context) {
 						ui.Text(c, f.Name).FontWeight(600).Ellipsis("…").MaxLines(1)
 					})
 					muted(c, accountName(acc), fontSmall).Ellipsis("…").MaxLines(1)
-					ui.Row(c).Gap(6).Children(func() {
-						dot(c, col, hollow)
+					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+						if folderActive(f) {
+							ui.Spinner(c).FontSize(12).TextColor(col).Label(word)
+						} else {
+							dot(c, col, hollow)
+						}
 						ui.Text(c, word).FontSize(13).FontWeight(600).TextColor(col).Ellipsis("…").MaxLines(1)
 					})
-					if f.State == syncd.FolderSyncing {
-						// The phase and the files so far, never a total.
-						muted(c, folderDetail(f, s), fontSmall).Ellipsis("…").MaxLines(1)
+					if detail := folderDetail(f, s); detail != "" && (folderActive(f) || f.Queued || f.State == syncd.FolderUpToDate) {
+						// Live phase/bytes/rate, queued note, or last sync time.
+						muted(c, detail, fontSmall).Ellipsis("…").MaxLines(1)
+					}
+					if folderActive(f) {
+						ui.Progress(c, -1).FillWidth().Height(3).Margin(2, 0, 0, 0)
 					}
 				})
 			}

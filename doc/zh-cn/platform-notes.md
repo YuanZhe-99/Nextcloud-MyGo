@@ -8,6 +8,24 @@
 
 ## Windows
 
+原生 Windows 11 ARM64 上的 0.1.4 验证（2026-12-01），协议 1.13，Control schema 13，MyGo v0.11.1，
+Nextcloud Desktop v35.0.5（23 个补丁已变基，`build/cv/ae-FE74F40DC050` 链接至 `build/syncd-ARM64`，
+`build/cv/xe-FE74F40DC050` 链接至 `build/syncd-x64`）：
+
+- Go 验证：`gofmt`、`go vet ./...`、`go test ./...`、`CGO_ENABLED=0 go test ./...`、
+  `go tool mygo vet .`、`go tool mygo i18n check`（`en`、`zh-Hans` 各 488 条消息）与
+  `go run ./tools/checkdocs` 全部通过。
+- 快速层（`tools/test-all.ps1 -Tier fast`，含 Go 单元测试、真实 Go ↔ C++ Named Pipe 与 25/25
+  SyncD CTest 契约测试）：原生 ARM64 通过（52.1 s）；模拟 x64 通过（50.6 s；单独 CTest 25/25：
+  ARM64 37.80 s，模拟 x64 52.55 s）。
+- 真实服务器验收（经 `wslc` 启动一次性 Nextcloud 35.0.3 容器）：
+  - `tools/test-all.ps1 -Tier server -Architecture ARM64`：全部 38 个场景通过（553.3 s / 600 s 预算）。
+  - `tools/test-ondemand.ps1 -Architecture ARM64`：通过（夹具 52.9 s，总计 150.9 s）。
+- 界面布局视觉检查：已审查网络页（居中 32×32 `⋯` 按钮、内联“重新核验”按钮）、概览页（动态加载
+  指示器、速率、已传输字节、排队中、按需下载）与活动页（**正在进行**）渲染截图。
+- 0.1.4 本机尚未验证：原生 x64 硬件运行时、上游 `v35.0.5` `-Mode tests` 套件、Nextcloud 34.0.6
+  前一大版本复测，以及由 `v0.1.4` 标签触发 CI 构建的发布安装包。
+
 同一 ARM64 主机上 0.1.0 的后端完成工作（2026-11-12），协议 1.9 与 Control schema 11，SyncD 基于
 `build/at-D0C17DFD07B7`（`build/syncd-ARM64`）和 `build/xt-5F1D91E19629`（`build/syncd-x64`，模拟运行）重新
 构建，使用一次性 Nextcloud 35.0.2 容器（`wslc`）：

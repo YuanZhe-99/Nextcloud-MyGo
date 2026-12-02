@@ -268,9 +268,22 @@ QJsonObject Control::endpointMutation(const QString &method,
     q.prepare("SELECT id FROM accounts WHERE endpoint_id=? AND state='ready'");
     q.addBindValue(id);
     execute(q);
-    const auto canonical = q.next() ? q.value(0).toString() : QString{};
+    auto reverifyAccount = q.next() ? q.value(0).toString() : QString{};
     q.finish();
-    if (!canonical.isEmpty()) {
+    if (reverifyAccount.isEmpty()) {
+      // An already-verified alternate address is re-verified in place without
+      // resetting its persisted state to 'verifying' or 'rejected'.
+      q.prepare("SELECT e.account_id FROM endpoints e JOIN accounts a ON "
+                "a.id=e.account_id WHERE e.id=? AND e.approved=1 AND "
+                "e.state='verified' AND a.state='ready'");
+      q.addBindValue(id);
+      execute(q);
+      if (q.next())
+        reverifyAccount = q.value(0).toString();
+      q.finish();
+    }
+    if (!reverifyAccount.isEmpty()) {
+      const auto canonical = reverifyAccount;
       if (throttleRemaining(canonical) > 0)
         throw std::runtime_error("SERVER_THROTTLED");
       q.prepare("SELECT phase FROM switch_intents WHERE account_id=?");
@@ -613,12 +626,12 @@ void Control::probeEndpoint(const QString &id, const QString &operation,
     accountChange([&] {
       QSqlQuery q(db_);
       q.prepare("UPDATE endpoints SET state=? WHERE id=? AND operation_id=?");
-      const bool constraint = reason == "PERMISSION_DENIED" ||
-                              reason == "REMOTE_LOCKED" ||
-                              reason == "SERVER_THROTTLED";
-      q.addBindValue(reason.isEmpty() ? authenticated ? "verified" : "staged"
-                     : authenticated && constraint ? "approved"
-                                                   : "rejected");
+      const bool security = reason == "TLS_ERROR" ||
+                            reason == "ENDPOINT_UNTRUSTED" ||
+                            reason == "ENDPOINT_IDENTITY_MISMATCH";
+      q.addBindValue(reason.isEmpty()             ? (authenticated ? "verified" : "staged")
+                     : authenticated && !security ? "approved"
+                                                  : "rejected");
       q.addBindValue(id);
       q.addBindValue(operation);
       execute(q);

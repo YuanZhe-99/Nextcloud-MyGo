@@ -85,7 +85,9 @@ bool EndpointPolicy::observe(const Ticket &ticket, Outcome outcome, qint64 now,
     e.lastReliabilitySample = now;
   }
   if (outcome == Outcome::Success) {
-    if (e.lastSuccess >= 0 && now - e.lastSuccess > 30000)
+    // Keep accumulated samples across a full standby poll interval (60 s ±20% =
+    // up to 72 s); networkChanged() and failures still clear immediately.
+    if (e.lastSuccess >= 0 && now - e.lastSuccess > 90000)
       e.successes.clear();
     e.rtt = 0.75 * e.rtt + 0.25 * std::clamp<qint64>(rtt, 1, 10000);
     e.lastSuccess = now;
@@ -132,10 +134,13 @@ void EndpointPolicy::hardFailure(const QString &id, Outcome failure) {
 }
 bool EndpointPolicy::eligible(const Entry &e, qint64 now) const {
   const auto &c = e.config;
+  // Freshness covers one full standby poll cycle (60 s ±20% = up to 72 s) so
+  // healthy alternates remain eligible for failover between polls; any network
+  // change or failure invalidates lastSuccess immediately.
   return c.enabled && c.approved && c.namespaceVerified && c.tlsValid &&
          c.networkAllowed && !e.quarantined && !e.authBlocked &&
          e.circuit == Circuit::Closed && e.lastSuccess >= 0 &&
-         now - e.lastSuccess <= 15000;
+         now - e.lastSuccess <= 90000;
 }
 double EndpointPolicy::score(const Entry &e) const {
   return 45 * e.config.priority / 100.0 + 20 * e.reliability +

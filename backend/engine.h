@@ -137,6 +137,12 @@ public:
   /// filesDone counts the files the current cycle completed so far; there is
   /// no total while discovery runs.
   quint64 filesDone() const;
+  /// cycleBytes returns bytes uploaded and downloaded during the current cycle
+  /// so far, measured from the network observer counters.
+  quint64 cycleBytes() const;
+  /// hydrating reports whether an on-demand file hydration or placeholder
+  /// request is currently running outside or alongside a sync cycle.
+  bool hydrating() const;
   /// Retirement reports actual resource destruction and commit status
   /// separately from uncertainty; it is not proof that remote writes have been
   /// reconciled.

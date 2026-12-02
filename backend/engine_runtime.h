@@ -100,12 +100,27 @@ public:
   struct Progress {
     QString phase; // checking, uploading or downloading
     quint64 filesDone = 0;
+    quint64 transferredBytes = 0;
+    quint64 bytesPerSecond = 0;
     bool operator==(const Progress &) const = default;
   };
   /// progress reports the running cycle of a folder, or nothing when idle.
   std::optional<Progress> progress(const QString &folder) const;
-  /// progressed is called at most once a second while a running cycle's
-  /// progress changes, so its owner can publish it.
+  /// queued reports whether a folder has pending work waiting behind another
+  /// active folder or debounce window (not currently running).
+  bool queued(const QString &folder) const {
+    return folders_.contains(folder) && !running(folder) &&
+           scheduler_.pending(folder);
+  }
+  /// hydrating reports whether an on-demand folder is currently hydrating a
+  /// placeholder requested by the OS or another app.
+  bool hydrating(const QString &folder) const {
+    const auto it = folders_.find(folder);
+    return it != folders_.end() && it->second.adapter->hydrating();
+  }
+  /// progressed is called at most every ~500 ms while a running cycle's
+  /// progress or any folder's queued/hydrating state changes, so its owner can
+  /// publish a memory-only transient snapshot without touching SQLite.
   std::function<void()> progressed;
   /// quiescent reports, without closing anything, that a folder runs neither a
   /// cycle nor an on-demand request; for acceptance and diagnostics.
@@ -177,6 +192,11 @@ private:
   std::optional<Scheduler::Run> active_;
   std::optional<Progress> published_;
   qint64 progressAt_ = 0;
+  quint64 rateBytes_ = 0;
+  qint64 rateAt_ = 0;
+  quint64 bytesPerSecond_ = 0;
+  QSet<QString> publishedHydrating_;
+  QSet<QString> publishedQueued_;
   QElapsedTimer clock_;
   QTimer timer_;
   std::shared_ptr<quint64> networkGeneration_ = std::make_shared<quint64>(0);

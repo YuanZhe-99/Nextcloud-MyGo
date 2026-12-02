@@ -16,19 +16,23 @@ import (
 
 // protocolMinor is the protocol 1.x minor version this client speaks
 // (protocol/contract.json).
-const protocolMinor = 12
+const protocolMinor = 13
 
 // Remote projects a real SyncD connection into the existing UI Client contract.
 // Side effects: reconnects and bootstraps; Close never shuts down the daemon.
 type Remote struct {
-	mu        sync.Mutex
-	writeMu   sync.Mutex
-	state     Snapshot
-	revision  string
-	boot      string
-	seq       uint64
-	conn      io.ReadWriteCloser
-	pending   map[string]chan rpcReply
+	mu       sync.Mutex
+	writeMu  sync.Mutex
+	state    Snapshot
+	revision string
+	boot     string
+	seq      uint64
+	conn     io.ReadWriteCloser
+	pending  map[string]chan rpcReply
+	// dropped holds request IDs whose callers timed out or cancelled after
+	// writeFrame succeeded, so late replies on the shared pipe are discarded
+	// without tearing down the connection.
+	dropped   map[string]struct{}
 	listeners map[uint64]func()
 	next      atomic.Uint64
 	ctx       context.Context
@@ -43,10 +47,13 @@ type Remote struct {
 	minor int
 	// cause is why the last connection ended or could not start (Disconnect).
 	cause string
-	// canLaunch: this Remote may start SyncD (NewRemote); launch: the next
-	// attempt that finds no pipe starts it (once, until StartAgain).
-	canLaunch bool
-	launch    atomic.Bool
+	// canLaunch: this Remote may start SyncD (NewRemote). stopped is set by
+	// Shutdown and cleared by StartAgain so explicit shutdown is never undone
+	// by supervised relaunch.
+	canLaunch       bool
+	stopped         atomic.Bool
+	relaunchAttempt int
+	nextRelaunch    time.Time
 }
 
 // rpcReply holds a response or a transport failure, neither of which implies rollback.
@@ -117,15 +124,33 @@ func ConnectRemote(ctx context.Context, profile, executable string) *Remote {
 }
 
 // newRemote starts the reconnect loop; launch says whether a missing pipe
-// starts SyncD.
+// starts SyncD (with bounded relaunch backoff unless Shutdown was called).
 func newRemote(ctx context.Context, profile, executable string, launch bool) *Remote {
 	ctx, cancel := context.WithCancel(ctx)
-	r := &Remote{ctx: ctx, cancel: cancel, pending: map[string]chan rpcReply{}, listeners: map[uint64]func(){}, canLaunch: launch}
-	r.launch.Store(launch)
+	r := &Remote{
+		ctx:       ctx,
+		cancel:    cancel,
+		pending:   map[string]chan rpcReply{},
+		dropped:   map[string]struct{}{},
+		listeners: map[uint64]func(){},
+		canLaunch: launch,
+	}
 	r.dial = func(ctx context.Context) (io.ReadWriteCloser, error) {
 		conn, err := dialPipe(ctx, profile, executable)
-		if errors.Is(err, os.ErrNotExist) && r.launch.Swap(false) {
-			_ = startDaemon(profile, executable)
+		if errors.Is(err, os.ErrNotExist) && r.canLaunch && !r.stopped.Load() {
+			r.mu.Lock()
+			now := time.Now()
+			shouldLaunch := r.relaunchAttempt == 0 || !now.Before(r.nextRelaunch)
+			if shouldLaunch {
+				backoffs := []time.Duration{2 * time.Second, 5 * time.Second, 15 * time.Second, 60 * time.Second}
+				idx := min(r.relaunchAttempt, len(backoffs)-1)
+				r.relaunchAttempt++
+				r.nextRelaunch = now.Add(backoffs[idx])
+			}
+			r.mu.Unlock()
+			if shouldLaunch {
+				_ = startDaemon(profile, executable)
+			}
 		}
 		return conn, err
 	}
@@ -133,12 +158,16 @@ func newRemote(ctx context.Context, profile, executable string, launch bool) *Re
 	return r
 }
 
-// StartAgain has the next connection attempt start SyncD once more if its
-// pipe is gone, as at start; after a stop for an update that did not happen.
+// StartAgain re-enables launching SyncD on the next connection attempt after
+// an explicit Shutdown (for example, an update that did not install).
 // A Remote from ConnectRemote never starts SyncD.
 func (r *Remote) StartAgain() {
 	if r.canLaunch {
-		r.launch.Store(true)
+		r.stopped.Store(false)
+		r.mu.Lock()
+		r.relaunchAttempt = 0
+		r.nextRelaunch = time.Time{}
+		r.mu.Unlock()
 	}
 }
 
@@ -186,8 +215,11 @@ func (r *Remote) notify() {
 	}
 }
 
-// run reconnects with bounded delay and never reuses a snapshot across daemon boots.
+// run reconnects with fast initial backoff (100ms → 250ms → 500ms → 1s) and
+// never reuses a snapshot across daemon boots.
 func (r *Remote) run() {
+	delays := []time.Duration{100 * time.Millisecond, 250 * time.Millisecond, 500 * time.Millisecond, time.Second}
+	attempt := 0
 	for r.ctx.Err() == nil {
 		conn, err := r.dial(r.ctx)
 		if err != nil {
@@ -221,7 +253,9 @@ func (r *Remote) run() {
 			} else if err == nil {
 				err = ErrRefused
 			}
-			if err != nil {
+			if err == nil {
+				attempt = 0
+			} else {
 				r.mu.Lock()
 				if r.cause == "" {
 					r.cause = "handshake: " + dialCause(err)
@@ -236,10 +270,12 @@ func (r *Remote) run() {
 				<-done
 			}
 		}
+		delay := delays[min(attempt, len(delays)-1)]
+		attempt++
 		select {
 		case <-r.ctx.Done():
 			return
-		case <-time.After(time.Second):
+		case <-time.After(delay):
 		}
 	}
 }
@@ -286,6 +322,8 @@ func (r *Remote) apply(p projection, bootstrap bool) error {
 	r.ready = true
 	if bootstrap {
 		r.cause = ""
+		r.relaunchAttempt = 0
+		r.nextRelaunch = time.Time{}
 	}
 	r.mu.Unlock()
 	r.notify()
@@ -315,6 +353,7 @@ func (r *Remote) read(conn io.ReadWriteCloser) {
 			ch <- rpcReply{transport: io.ErrUnexpectedEOF}
 			delete(r.pending, id)
 		}
+		clear(r.dropped)
 		r.mu.Unlock()
 		r.notify()
 	}()
@@ -361,8 +400,16 @@ func (r *Remote) read(conn io.ReadWriteCloser) {
 		r.mu.Lock()
 		ch := r.pending[reply.ID]
 		bootstrap := reply.ID == r.bootstrapID
+		_, wasDropped := r.dropped[reply.ID]
+		if wasDropped {
+			delete(r.dropped, reply.ID)
+		}
 		r.mu.Unlock()
 		if ch == nil {
+			if wasDropped {
+				cause = "eof"
+				continue
+			}
 			cause = "unknown reply"
 			return
 		}
@@ -386,15 +433,22 @@ func (r *Remote) read(conn io.ReadWriteCloser) {
 }
 
 // call sends a correlated RPC with a deadline and bounded outstanding-request count.
-// Notes: cancellation takes precedence over the transport failure caused by closing its pipe.
+// Notes: a slow or caller-cancelled post-handshake RPC never tears down the
+// shared pipe after writeFrame succeeds; its ID is moved to dropped so any late
+// reply is discarded safely.
 func (r *Remote) call(ctx context.Context, method string, params any, out any) error {
-	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	handshake := method == "session.hello" || method == "state.bootstrap"
+	timeout := 40 * time.Second
+	if handshake {
+		timeout = 15 * time.Second
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	id := fmt.Sprint(r.next.Add(1))
 	ch := make(chan rpcReply, 1)
 	r.mu.Lock()
 	conn := r.conn
-	if conn == nil || (!r.ready && method != "session.hello" && method != "state.bootstrap") {
+	if conn == nil || (!r.ready && !handshake) {
 		r.mu.Unlock()
 		return ErrDisconnected
 	}
@@ -408,20 +462,42 @@ func (r *Remote) call(ctx context.Context, method string, params any, out any) e
 	}
 	r.mu.Unlock()
 	stop := context.AfterFunc(ctx, func() { conn.Close() })
-	defer stop()
-	defer func() { r.mu.Lock(); delete(r.pending, id); r.mu.Unlock() }()
 	r.writeMu.Lock()
 	err := writeFrame(conn, map[string]any{"jsonrpc": "2.0", "id": id, "method": method, "params": params})
 	r.writeMu.Unlock()
+	if !handshake {
+		stop()
+	} else {
+		defer stop()
+	}
 	if err != nil {
+		r.mu.Lock()
+		delete(r.pending, id)
+		r.mu.Unlock()
 		conn.Close()
 		return err
 	}
 	select {
 	case <-ctx.Done():
-		conn.Close()
+		r.mu.Lock()
+		delete(r.pending, id)
+		if !handshake && r.conn == conn {
+			if r.dropped == nil {
+				r.dropped = map[string]struct{}{}
+			} else if len(r.dropped) >= 128 {
+				clear(r.dropped)
+			}
+			r.dropped[id] = struct{}{}
+		}
+		r.mu.Unlock()
+		if handshake {
+			conn.Close()
+		}
 		return ctx.Err()
 	case reply := <-ch:
+		r.mu.Lock()
+		delete(r.pending, id)
+		r.mu.Unlock()
 		if err := ctx.Err(); err != nil {
 			return err
 		}
@@ -844,8 +920,10 @@ func (r *Remote) PrepareUpdate(v string) error {
 	return r.mutate("daemon.prepareUpdate", map[string]any{"targetVersion": v}, nil)
 }
 
-// Shutdown explicitly ends background sync.
+// Shutdown explicitly ends background sync and prevents automatic relaunch
+// until StartAgain is called.
 func (r *Remote) Shutdown() error {
+	r.stopped.Store(true)
 	return r.mutate("daemon.shutdown", map[string]any{"reason": "user"}, nil)
 }
 

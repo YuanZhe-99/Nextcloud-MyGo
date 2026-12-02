@@ -809,43 +809,41 @@ func TestWaitOperationCancellation(t *testing.T) {
 	continued := make(chan struct{})
 	requests := make(chan testRPCRequest, 3)
 	r := startTestRemote(t, func(conn net.Conn, attempt int) {
-		if attempt > 1 {
-			t.Error("unexpected connection after resumed observation")
+		if attempt > 0 {
+			t.Errorf("unexpected reconnect attempt %d after cancelled wait", attempt)
 			return
 		}
 		p := projection{Boot: "same-daemon", Seq: "1", Revision: "1", Snapshot: Snapshot{Daemon: Daemon{StateAvailable: true, StartupState: StartupNormal}}}
-		if attempt == 1 {
-			p.Snapshot.Daemon.Version = "after-cancel"
-		}
 		if !bootstrapTestPeer(t, conn, p) {
 			return
 		}
-		if attempt == 0 {
-			req, ok := readTestRequest(t, conn, "endpoints.requestSwitch")
-			if !ok {
-				return
-			}
-			requests <- req
-			if !replyTestRequest(t, conn, req, map[string]any{"operationId": "still-owned-by-daemon", "state": "running"}) {
-				return
-			}
-		}
-		req, ok := readTestRequest(t, conn, "operations.get")
+		req, ok := readTestRequest(t, conn, "endpoints.requestSwitch")
 		if !ok {
 			return
 		}
 		requests <- req
-		if attempt == 0 {
-			close(pollStarted)
-			if _, err := readFrame(conn); !errors.Is(err, io.EOF) {
-				t.Errorf("cancelled wait sent a command instead of closing its poll: %v", err)
-				return
-			}
-			// The daemon finishes independently; no cancellation or second mutation is needed.
-			close(continued)
+		if !replyTestRequest(t, conn, req, map[string]any{"operationId": "still-owned-by-daemon", "state": "running"}) {
 			return
 		}
-		if !replyTestRequest(t, conn, req, map[string]any{"operationId": "still-owned-by-daemon", "state": "succeeded"}) {
+		poll1, ok := readTestRequest(t, conn, "operations.get")
+		if !ok {
+			return
+		}
+		requests <- poll1
+		close(pollStarted)
+		// Wait until the caller cancels waitCtx, then deliver a late reply to
+		// the cancelled poll on the SAME pipe: Remote must discard it without
+		// dropping the connection.
+		<-continued
+		if !replyTestRequest(t, conn, poll1, map[string]any{"operationId": "still-owned-by-daemon", "state": "running"}) {
+			return
+		}
+		poll2, ok := readTestRequest(t, conn, "operations.get")
+		if !ok {
+			return
+		}
+		requests <- poll2
+		if !replyTestRequest(t, conn, poll2, map[string]any{"operationId": "still-owned-by-daemon", "state": "succeeded"}) {
 			return
 		}
 		if _, err := readFrame(conn); !errors.Is(err, io.EOF) {
@@ -875,12 +873,10 @@ func TestWaitOperationCancellation(t *testing.T) {
 	case <-r.ctx.Done():
 		t.Fatal("wait did not stop after cancellation")
 	}
-	select {
-	case <-continued:
-	case <-r.ctx.Done():
-		t.Fatal("daemon did not retain accepted work")
+	close(continued)
+	if !r.Snapshot().Daemon.Connected {
+		t.Fatal("cancelled wait tore down the shared pipe")
 	}
-	awaitTestSnapshot(t, r, func(s Snapshot) bool { return s.Daemon.Connected && s.Daemon.Version == "after-cancel" })
 	if err := r.WaitOperation(r.ctx, id); err != nil {
 		t.Fatalf("resumed observation: %v", err)
 	}
@@ -1216,6 +1212,7 @@ func TestUnavailableTransitionFreshState(t *testing.T) {
 // TestDiagnosticCancellationRecovery keeps cancellation local and bootstraps fresh known state after reconnect (INV-07/12).
 func TestDiagnosticCancellationRecovery(t *testing.T) {
 	started := make(chan struct{})
+	restart := make(chan struct{})
 	r := startTestRemote(t, func(conn net.Conn, attempt int) {
 		if attempt > 1 {
 			t.Error("unexpected reconnect after diagnostic cancellation")
@@ -1237,7 +1234,12 @@ func TestDiagnosticCancellationRecovery(t *testing.T) {
 		}
 		if attempt == 0 {
 			close(started)
-		} else if !replyTestRequest(t, conn, req, map[string]any{"stateAvailable": true, "startupState": StartupNormal}) {
+			// Cancelling Diagnostics must not tear down the shared pipe; wait
+			// until the test simulates the diagnostic daemon restarting.
+			<-restart
+			return
+		}
+		if !replyTestRequest(t, conn, req, map[string]any{"stateAvailable": true, "startupState": StartupNormal}) {
 			return
 		}
 		if _, err := readFrame(conn); !errors.Is(err, io.EOF) {
@@ -1264,6 +1266,7 @@ func TestDiagnosticCancellationRecovery(t *testing.T) {
 	case <-r.ctx.Done():
 		t.Fatal("diagnostic cancellation did not return")
 	}
+	close(restart)
 	awaitTestSnapshot(t, r, func(s Snapshot) bool { return s.Daemon.Connected })
 	s := r.Snapshot()
 	if !s.Daemon.StateAvailable || s.Daemon.StartupState != StartupNormal || s.Accounts == nil || len(s.Accounts) != 0 || s.Folders == nil || len(s.Folders) != 0 {

@@ -167,12 +167,19 @@ func (a *App) folderGrid(c *ui.Context, f syncd.Folder, word, detail string, col
 		})
 		muted(c, f.LocalPath+"  ⇄  "+f.RemotePath, 13).Ellipsis("…").MaxLines(1)
 		ui.Column(c).Gap(2).Children(func() {
-			ui.Row(c).Gap(6).Children(func() {
-				dot(c, col, hollow)
+			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+				if folderActive(f) {
+					ui.Spinner(c).FontSize(12).TextColor(col).Label(word)
+				} else {
+					dot(c, col, hollow)
+				}
 				ui.Text(c, word).FontSize(13).FontWeight(600).TextColor(col)
 			})
 			if detail != "" {
 				muted(c, detail, fontSmall).Wrap()
+			}
+			if folderActive(f) {
+				ui.Progress(c, -1).FillWidth().Height(3).Margin(4, 0, 0, 0)
 			}
 		})
 		ui.Row(c).Gap(8).Justify(ui.End).Children(func() {

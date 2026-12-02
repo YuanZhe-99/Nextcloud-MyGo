@@ -156,13 +156,23 @@ func (a *App) flyoutView(c *ui.Context) {
 				switch {
 				case f.State == syncd.FolderSyncing && f.Phase == syncd.PhaseUploading:
 					word = L.TrayUploading()
+					if f.BytesPerSecond > 0 {
+						word += " · " + size(f.BytesPerSecond) + "/s"
+					}
 				case f.State == syncd.FolderSyncing && f.Phase == syncd.PhaseDownloading:
 					word = L.TrayDownloading()
+					if f.BytesPerSecond > 0 {
+						word += " · " + size(f.BytesPerSecond) + "/s"
+					}
 				case f.State == syncd.FolderNeedsReview:
 					word = L.TrayWaitingForYou()
 				}
-				ui.Row(c.Key("fly-f-"+f.ID)).FillWidth().Gap(10).Padding(8, 0).Children(func() {
-					dot(c, col, hollow)
+				ui.Row(c.Key("fly-f-"+f.ID)).FillWidth().Gap(10).Padding(8, 0).AlignItems(ui.Center).Children(func() {
+					if folderActive(f) {
+						ui.Spinner(c).FontSize(12).TextColor(col).Label(word)
+					} else {
+						dot(c, col, hollow)
+					}
 					ui.Text(c, f.Name).FontSize(13).Grow(1).Ellipsis("…").MaxLines(1)
 					muted(c, word, 13)
 				})

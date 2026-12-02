@@ -61,6 +61,9 @@ func (a *App) activityPage(c *ui.Context) {
 					}
 				}
 				if a.filter != filterAttention {
+					if a.filter == filterAll || a.filter == filterFiles {
+						a.happeningNow(c)
+					}
 					a.recentList(c)
 				}
 			})
@@ -252,4 +255,44 @@ func (a *App) recentList(c *ui.Context) {
 			muted(c, clock(e.At, now), fontSmall)
 		})
 	}
+}
+
+// happeningNow shows folders that are actively syncing, hydrating on demand,
+// or queued right now, above the completed recent history.
+func (a *App) happeningNow(c *ui.Context) {
+	p := pal(c)
+	s := a.snap
+	var live []syncd.Folder
+	for _, f := range s.Folders {
+		if folderActive(f) || (f.Queued && f.State == syncd.FolderUpToDate) {
+			live = append(live, f)
+		}
+	}
+	if len(live) == 0 {
+		return
+	}
+	ui.Box(c).Margin(0, 0, 8, 0).Children(func() { sectionTitle(c, L.HappeningNow()) })
+	ui.Column(c).FillWidth().Gap(8).Margin(0, 0, 18, 0).Children(func() {
+		for _, f := range live {
+			word, col, hollow := folderWord(f, s, p)
+			detail := folderDetail(f, s)
+			card(c.Key("act-live-"+f.ID)).FillWidth().Padding(12, 14).Gap(6).Children(func() {
+				ui.Row(c).FillWidth().Gap(10).AlignItems(ui.Center).Children(func() {
+					if folderActive(f) {
+						ui.Spinner(c).FontSize(14).TextColor(col).Label(word)
+					} else {
+						dot(c, col, hollow)
+					}
+					ui.Text(c, f.Name).FontWeight(600).Grow(1).MinWidth(0).Ellipsis("…").MaxLines(1)
+					ui.Text(c, word).FontSize(13).FontWeight(600).TextColor(col).Shrink(0)
+				})
+				if detail != "" {
+					muted(c, detail, fontSmall).Wrap()
+				}
+				if folderActive(f) {
+					ui.Progress(c, -1).FillWidth().Height(3)
+				}
+			})
+		}
+	})
 }

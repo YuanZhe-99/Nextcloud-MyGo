@@ -4771,3 +4771,183 @@ func ActionDismiss() string { return In(i18n.Locale()).ActionDismiss() }
 func (msgs Messages) ActionDismiss() string {
 	return Catalog.Format(msgs.locale, "ActionDismiss", nil)
 }
+
+// ActionVerifyAgain says "Verify again"
+// in the language the app shows.
+func ActionVerifyAgain() string { return In(i18n.Locale()).ActionVerifyAgain() }
+
+// ActionVerifyAgain says "Verify again"
+// in the language of msgs.
+func (msgs Messages) ActionVerifyAgain() string {
+	return Catalog.Format(msgs.locale, "ActionVerifyAgain", nil)
+}
+
+// ActionChecking says "Checking…"
+// in the language the app shows.
+func ActionChecking() string { return In(i18n.Locale()).ActionChecking() }
+
+// ActionChecking says "Checking…"
+// in the language of msgs.
+func (msgs Messages) ActionChecking() string {
+	return Catalog.Format(msgs.locale, "ActionChecking", nil)
+}
+
+// MenuSwitchAddress says "Switch to this address"
+// in the language the app shows.
+func MenuSwitchAddress() string { return In(i18n.Locale()).MenuSwitchAddress() }
+
+// MenuSwitchAddress says "Switch to this address"
+// in the language of msgs.
+func (msgs Messages) MenuSwitchAddress() string {
+	return Catalog.Format(msgs.locale, "MenuSwitchAddress", nil)
+}
+
+// MenuAlwaysUseAddress says "Always use this address"
+// in the language the app shows.
+func MenuAlwaysUseAddress() string { return In(i18n.Locale()).MenuAlwaysUseAddress() }
+
+// MenuAlwaysUseAddress says "Always use this address"
+// in the language of msgs.
+func (msgs Messages) MenuAlwaysUseAddress() string {
+	return Catalog.Format(msgs.locale, "MenuAlwaysUseAddress", nil)
+}
+
+// MenuVerifyAgain says "Verify again"
+// in the language the app shows.
+func MenuVerifyAgain() string { return In(i18n.Locale()).MenuVerifyAgain() }
+
+// MenuVerifyAgain says "Verify again"
+// in the language of msgs.
+func (msgs Messages) MenuVerifyAgain() string {
+	return Catalog.Format(msgs.locale, "MenuVerifyAgain", nil)
+}
+
+// MenuOpenInBrowser says "Open in browser"
+// in the language the app shows.
+func MenuOpenInBrowser() string { return In(i18n.Locale()).MenuOpenInBrowser() }
+
+// MenuOpenInBrowser says "Open in browser"
+// in the language of msgs.
+func (msgs Messages) MenuOpenInBrowser() string {
+	return Catalog.Format(msgs.locale, "MenuOpenInBrowser", nil)
+}
+
+// MenuCopyAddress says "Copy address"
+// in the language the app shows.
+func MenuCopyAddress() string { return In(i18n.Locale()).MenuCopyAddress() }
+
+// MenuCopyAddress says "Copy address"
+// in the language of msgs.
+func (msgs Messages) MenuCopyAddress() string {
+	return Catalog.Format(msgs.locale, "MenuCopyAddress", nil)
+}
+
+// ToastAddressCopied says "Address copied."
+// in the language the app shows.
+func ToastAddressCopied() string { return In(i18n.Locale()).ToastAddressCopied() }
+
+// ToastAddressCopied says "Address copied."
+// in the language of msgs.
+func (msgs Messages) ToastAddressCopied() string {
+	return Catalog.Format(msgs.locale, "ToastAddressCopied", nil)
+}
+
+// ToastVerifyingAddress says "Checking {name}…"
+// in the language the app shows.
+func ToastVerifyingAddress(name string) string { return In(i18n.Locale()).ToastVerifyingAddress(name) }
+
+// ToastVerifyingAddress says "Checking {name}…"
+// in the language of msgs.
+func (msgs Messages) ToastVerifyingAddress(name string) string {
+	return Catalog.Format(msgs.locale, "ToastVerifyingAddress", map[string]any{"name": name})
+}
+
+// ToastAddressVerified says "{name} verified."
+// in the language the app shows.
+func ToastAddressVerified(name string) string { return In(i18n.Locale()).ToastAddressVerified(name) }
+
+// ToastAddressVerified says "{name} verified."
+// in the language of msgs.
+func (msgs Messages) ToastAddressVerified(name string) string {
+	return Catalog.Format(msgs.locale, "ToastAddressVerified", map[string]any{"name": name})
+}
+
+// ToastSwitchRequested says "Switching to {name}…"
+// in the language the app shows.
+func ToastSwitchRequested(name string) string { return In(i18n.Locale()).ToastSwitchRequested(name) }
+
+// ToastSwitchRequested says "Switching to {name}…"
+// in the language of msgs.
+func (msgs Messages) ToastSwitchRequested(name string) string {
+	return Catalog.Format(msgs.locale, "ToastSwitchRequested", map[string]any{"name": name})
+}
+
+// RemoveInUseTip says "Switch to another address before removing this one."
+// in the language the app shows.
+func RemoveInUseTip() string { return In(i18n.Locale()).RemoveInUseTip() }
+
+// RemoveInUseTip says "Switch to another address before removing this one."
+// in the language of msgs.
+func (msgs Messages) RemoveInUseTip() string {
+	return Catalog.Format(msgs.locale, "RemoveInUseTip", nil)
+}
+
+// FolderQueued says "Queued"
+// in the language the app shows.
+func FolderQueued() string { return In(i18n.Locale()).FolderQueued() }
+
+// FolderQueued says "Queued"
+// in the language of msgs.
+func (msgs Messages) FolderQueued() string {
+	return Catalog.Format(msgs.locale, "FolderQueued", nil)
+}
+
+// FolderQueuedDetail says "Waiting for another folder to finish"
+// in the language the app shows.
+func FolderQueuedDetail() string { return In(i18n.Locale()).FolderQueuedDetail() }
+
+// FolderQueuedDetail says "Waiting for another folder to finish"
+// in the language of msgs.
+func (msgs Messages) FolderQueuedDetail() string {
+	return Catalog.Format(msgs.locale, "FolderQueuedDetail", nil)
+}
+
+// FolderHydrating says "Downloading on demand"
+// in the language the app shows.
+func FolderHydrating() string { return In(i18n.Locale()).FolderHydrating() }
+
+// FolderHydrating says "Downloading on demand"
+// in the language of msgs.
+func (msgs Messages) FolderHydrating() string {
+	return Catalog.Format(msgs.locale, "FolderHydrating", nil)
+}
+
+// FolderSyncedAgo says "Synced {ago}"
+// in the language the app shows.
+func FolderSyncedAgo(ago string) string { return In(i18n.Locale()).FolderSyncedAgo(ago) }
+
+// FolderSyncedAgo says "Synced {ago}"
+// in the language of msgs.
+func (msgs Messages) FolderSyncedAgo(ago string) string {
+	return Catalog.Format(msgs.locale, "FolderSyncedAgo", map[string]any{"ago": ago})
+}
+
+// HappeningNow says "Happening now"
+// in the language the app shows.
+func HappeningNow() string { return In(i18n.Locale()).HappeningNow() }
+
+// HappeningNow says "Happening now"
+// in the language of msgs.
+func (msgs Messages) HappeningNow() string {
+	return Catalog.Format(msgs.locale, "HappeningNow", nil)
+}
+
+// DetailHydrating says "Downloading requested files in {folder}"
+// in the language the app shows.
+func DetailHydrating(folder string) string { return In(i18n.Locale()).DetailHydrating(folder) }
+
+// DetailHydrating says "Downloading requested files in {folder}"
+// in the language of msgs.
+func (msgs Messages) DetailHydrating(folder string) string {
+	return Catalog.Format(msgs.locale, "DetailHydrating", map[string]any{"folder": folder})
+}

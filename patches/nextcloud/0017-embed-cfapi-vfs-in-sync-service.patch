@@ -1,8 +1,8 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 01b6fbc..0490a6b 100644
+index 3cdaec7..2ca181d 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -200,6 +200,9 @@ endif()
+@@ -201,6 +201,9 @@ endif()
  # this option builds the shell integration
  option(BUILD_SHELL_INTEGRATION "BUILD_SHELL_INTEGRATION" ON)
  
@@ -51,7 +51,7 @@ index 4860322..aa926e4 100644
       *
       * If the remote metadata changes, the local placeholder's metadata should possibly
 diff --git a/src/libsync/vfs/cfapi/CMakeLists.txt b/src/libsync/vfs/cfapi/CMakeLists.txt
-index 9389390..846b8ca 100644
+index 7976d36..c95cb64 100644
 --- a/src/libsync/vfs/cfapi/CMakeLists.txt
 +++ b/src/libsync/vfs/cfapi/CMakeLists.txt
 @@ -14,7 +14,7 @@ if(WIN32 AND NOT BUILD_SHELL_INTEGRATION)
@@ -63,10 +63,10 @@ index 9389390..846b8ca 100644
      add_definitions(-D_WIN32_WINNT=_WIN32_WINNT_WIN10)
  
      add_library(nextcloudsync_vfs_cfapi SHARED
-@@ -26,7 +26,9 @@ if (WIN32 AND BUILD_SHELL_INTEGRATION)
-         vfs_cfapi.cpp
+@@ -27,7 +27,9 @@ if (WIN32 AND BUILD_SHELL_INTEGRATION)
      )
-     
+     nextcloud_add_windows_version_resource(nextcloudsync_vfs_cfapi)
+ 
 +    if (BUILD_SHELL_INTEGRATION)
  	add_subdirectory(shellext)
 +    endif()
@@ -330,7 +330,7 @@ index 8b860ff..c9a6a34 100644
      void requestHydration(const QString &requestId, const QString &path);
      void fileStatusChanged(const QString &systemFileName, OCC::SyncFileStatus fileStatus) override;
 diff --git a/test/testsynccfapi.cpp b/test/testsynccfapi.cpp
-index bb81740..876d972 100644
+index ea5fcd6..f6f1a39 100644
 --- a/test/testsynccfapi.cpp
 +++ b/test/testsynccfapi.cpp
 @@ -16,6 +16,8 @@
@@ -342,7 +342,7 @@ index bb81740..876d972 100644
  #include <QtTest>
  
  using namespace Qt::StringLiterals;
-@@ -2031,6 +2033,83 @@ private Q_SLOTS:
+@@ -2068,6 +2070,83 @@ private Q_SLOTS:
          QVERIFY(!subFolderNewName.exists());
      }
  

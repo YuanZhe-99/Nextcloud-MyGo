@@ -133,7 +133,8 @@ void margins() {
     if (row.proposed != (chosen.endpoint == "lan" && chosen.reason == "faster"))
       throw std::runtime_error(std::string("N09 row failed: ") + row.name);
   }
-  // Freshness: the same winning evidence 15.001 s old proposes nothing.
+  // Freshness: evidence stays fresh through the 60 s ±20% standby poll cycle
+  // (up to 90 s), and proposes nothing once older than 90 s.
   EndpointPolicy p;
   p.configure("wan", trusted(50));
   p.configure("lan", trusted(90));
@@ -141,7 +142,9 @@ void margins() {
   for (const qint64 at : {150000, 155000, 165000})
     require(probe(p, "wan", at) && probe(p, "lan", at), "freshness fixture");
   require(p.choose(165000).endpoint == "lan", "fresh winner not proposed");
-  require(p.choose(180001).endpoint.isEmpty(), "stale evidence proposed");
+  require(p.choose(237000).endpoint == "lan",
+          "standby-cycle evidence expired too early");
+  require(p.choose(255001).endpoint.isEmpty(), "stale evidence proposed");
   // Cooldown: right after a committed switch even a far better previous
   // address waits out the dwell (which includes the 60 s cooldown).
   p.activated("lan", 165000);

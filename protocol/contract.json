@@ -1,5 +1,5 @@
 {
-  "protocol": {"major": 1, "minor": 12},
+  "protocol": {"major": 1, "minor": 13},
   "limits": {"maxFrameBytes": 1048576, "maxDepth": 64, "maxInFlight": 32, "maxBatch": 32, "maxQueuedBytes": 4194304},
   "readMethods": ["session.hello", "state.bootstrap", "events.resume", "operations.get", "accounts.login.status", "accounts.list", "folders.inspect", "folders.list", "endpoints.list", "decisions.list", "activity.list", "diagnostics.snapshot"],
   "mutationMethods": ["accounts.login.start", "accounts.login.cancel", "accounts.reauthenticate", "accounts.remove", "folders.add", "folders.pause", "folders.resume", "folders.syncNow", "folders.remove", "folders.setAvailability", "endpoints.stage", "endpoints.approveOrigin", "endpoints.verify", "endpoints.setPolicy", "endpoints.requestSwitch", "endpoints.remove", "endpoints.rename", "decisions.resolve", "settings.update", "diagnostics.export", "daemon.shutdown", "daemon.prepareUpdate"],

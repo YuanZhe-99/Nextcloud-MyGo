@@ -327,6 +327,9 @@ struct EngineAdapter::State {
   /// populatedBefore marks that the previous cycle was excused this way: the
   /// next one is not, so a failure that repeats is reported.
   bool populatedBefore = false;
+  /// cycleBytesStart records cumulative upload+download bytes when the current
+  /// cycle started so cycleBytes() reports only the running cycle's progress.
+  quint64 cycleBytesStart = 0;
 };
 
 EngineAdapter::EngineAdapter(const Binding &binding)
@@ -615,6 +618,8 @@ void EngineAdapter::start() {
   };
   s.uploaded = s.downloaded = s.deletedRemote = s.done = 0;
   s.deletedLocal = s.renamedRemote = s.renamedLocal = 0;
+  const auto req = requests();
+  s.cycleBytesStart = req.uploadBytes + req.downloadBytes;
   s.populated.clear();
   s.otherFailure = false;
   s.cycleNetworkGeneration =
@@ -980,3 +985,15 @@ void EngineAdapter::stop() {
 }
 
 quint64 EngineAdapter::filesDone() const { return state_->done; }
+
+quint64 EngineAdapter::cycleBytes() const {
+  if (!state_->lifetime)
+    return 0;
+  const auto req = requests();
+  const auto total = req.uploadBytes + req.downloadBytes;
+  return total >= state_->cycleBytesStart ? total - state_->cycleBytesStart : 0;
+}
+
+bool EngineAdapter::hydrating() const {
+  return state_->onDemand && state_->onDemand->busy();
+}

@@ -8,6 +8,27 @@
 
 ## Windows
 
+Version 0.1.4 verification on native Windows 11 ARM64 (2026-12-01), protocol 1.13, Control schema
+13, MyGo v0.11.1, Nextcloud Desktop v35.0.5 (23 patches rebased, `build/cv/ae-FE74F40DC050` linked
+into `build/syncd-ARM64` and `build/cv/xe-FE74F40DC050` linked into `build/syncd-x64`):
+
+- Go verification: `gofmt`, `go vet ./...`, `go test ./...`, `CGO_ENABLED=0 go test ./...`,
+  `go tool mygo vet .`, `go tool mygo i18n check` (488 messages in `en`, `zh-Hans`), and
+  `go run ./tools/checkdocs` all passed.
+- Fast tier (`tools/test-all.ps1 -Tier fast`, including Go unit + real Go ↔ C++ Named Pipe + 25/25
+  SyncD CTest contracts): native ARM64 passed in 52.1 s; emulated x64 passed in 50.6 s (standalone
+  CTest 25/25: ARM64 37.80 s, emulated x64 52.55 s).
+- Real-server acceptance (disposable Nextcloud 35.0.3 via `wslc`):
+  - `tools/test-all.ps1 -Tier server -Architecture ARM64`: all 38 scenarios passed (553.3 s of
+    600 s budget).
+  - `tools/test-ondemand.ps1 -Architecture ARM64`: passed (52.9 s fixture, 150.9 s total).
+- Visual layout check: rendered screenshots inspected for Network (centered 32×32 `⋯` button,
+  inline Verify again button), Overview (live spinner, rate, bytes, queued, hydrating), and
+  Activity (**Happening now**).
+- Not yet verified locally for 0.1.4: native x64 hardware runtime, upstream `v35.0.5` `-Mode tests`
+  suite, Nextcloud 34.0.6 previous-major rerun, and signed release installers (built by CI on
+  `v0.1.4`).
+
 Backend completion for 0.1.0 on the same ARM64 host (2026-11-12), protocol 1.9 and Control schema
 11, SyncD rebuilt against `build/at-D0C17DFD07B7` (`build/syncd-ARM64`) and `build/xt-5F1D91E19629`
 (`build/syncd-x64`, run under emulation), disposable Nextcloud 35.0.2 containers (`wslc`):

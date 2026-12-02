@@ -91,6 +91,29 @@ func (a *App) requestPolicy(accountID string, pol syncd.Policy, fixed string) {
 	}, nil)
 }
 
+// requestSwitch asks SyncD to switch to endpointID at the next safe point
+// without changing an automatic policy to fixed.
+func (a *App) requestSwitch(e syncd.Endpoint) {
+	a.setToast(L.ToastSwitchRequested(e.Name))
+	a.do("policy", func() error {
+		_, err := a.client.RequestSwitch(e.AccountID, e.ID)
+		return err
+	}, nil)
+}
+
+// verifyEndpoint asks SyncD to re-verify an address (TLS + server identity +
+// folder roots) and reports progress and completion via toast.
+func (a *App) verifyEndpoint(e syncd.Endpoint) {
+	a.setToast(L.ToastVerifyingAddress(e.Name))
+	a.do("ep-"+e.ID, func() error { return a.client.VerifyEndpoint(e.ID) }, func(err error) {
+		if err == nil {
+			a.setToast(L.ToastAddressVerified(e.Name))
+		} else {
+			a.setToast(errText(err))
+		}
+	})
+}
+
 // accountTabs chooses the account whose addresses the page shows.
 func (a *App) accountTabs(c *ui.Context) {
 	p := pal(c)
@@ -224,9 +247,12 @@ func (a *App) endpointCard(c *ui.Context, e syncd.Endpoint, n syncd.Network) {
 			}
 			switch {
 			case failed:
+				if button(c, "ep-verify-"+e.ID, L.ActionVerifyAgain(), nil).Disabled(a.busy["ep-"+e.ID] || !live).Clicked() {
+					a.verifyEndpoint(e)
+				}
 			case e.Verified != syncd.VerifyVerified:
 				if button(c, "ep-verify-"+e.ID, L.ActionVerifyNow(), nil).Disabled(a.busy["ep-"+e.ID] || !live).Clicked() {
-					a.do("ep-"+e.ID, func() error { return a.client.VerifyEndpoint(e.ID) }, nil)
+					a.verifyEndpoint(e)
 				}
 			case n.Policy != syncd.PolicyAuto && !e.InUse && usable && !pending:
 				answers()
@@ -236,27 +262,49 @@ func (a *App) endpointCard(c *ui.Context, e syncd.Endpoint, n syncd.Network) {
 			default:
 				answers()
 			}
-			// Renaming needs protocol 1.12; SyncD keeps the main address and
-			// the one in use.
+			// Every address card exposes actions in its overflow menu: switch,
+			// always-use, verify again, open/copy URL, rename, and remove.
 			canRename := a.snap.Daemon.ProtocolMinor >= 12 && e.Approved
-			canRemove := !e.Main && !e.InUse
-			if !canRename && !canRemove {
-				return
-			}
 			button(c, "ep-more-"+e.ID, "", icMore).Label(L.ActionMore()).Tooltip(L.ActionMore()).PopoverMenuButton(func(m *ui.Menu) {
+				if !e.InUse {
+					if m.Item(L.MenuSwitchAddress()).Disabled(!usable || pending || a.busy["policy"] || n.RequestedEndpointID != "" || !live).Chosen() {
+						if n.Policy == syncd.PolicyAuto {
+							a.requestSwitch(e)
+						} else {
+							a.requestPolicy(e.AccountID, syncd.PolicyFixed, e.ID)
+						}
+					}
+				}
+				if n.Policy == syncd.PolicyAuto || n.FixedEndpointID != e.ID {
+					if m.Item(L.MenuAlwaysUseAddress()).Disabled(!usable || pending || a.busy["policy"] || n.RequestedEndpointID != "" || !live).Chosen() {
+						a.requestPolicy(e.AccountID, syncd.PolicyFixed, e.ID)
+					}
+				}
+				if m.Item(L.MenuVerifyAgain()).Disabled(a.busy["ep-"+e.ID] || !live).Chosen() {
+					a.verifyEndpoint(e)
+				}
+				m.Separator()
+				if m.Item(L.MenuOpenInBrowser()).Chosen() {
+					a.openBrowser(e.URL)
+				}
+				if m.Item(L.MenuCopyAddress()).Chosen() {
+					a.copyText(e.URL)
+					a.setToast(L.ToastAddressCopied())
+				}
 				if canRename && m.Item(L.MenuRenameAddress()).Disabled(a.busy["ep-"+e.ID] || !live).Chosen() {
 					a.rename = renameForm{open: true, id: e.ID, name: e.Name, kind: max(slices.Index(addrKinds, e.Kind), 0)}
 				}
-				if !canRemove {
-					return
-				}
-				if canRename {
+				if !e.Main {
 					m.Separator()
-				}
-				if m.Item(L.MenuRemoveAddress()).Danger().Disabled(a.busy["ep-"+e.ID] || !live || pending).Chosen() {
-					a.ask(L.ConfirmRemoveAddressTitle(e.Name), L.ConfirmRemoveAddressBody(), L.ActionRemove(), func() {
-						a.do("ep-"+e.ID, func() error { return a.client.RemoveEndpoint(e.ID) }, nil)
-					})
+					removeItem := m.Item(L.MenuRemoveAddress()).Danger().Disabled(a.busy["ep-"+e.ID] || !live || e.InUse || pending)
+					if e.InUse || pending {
+						removeItem.Tooltip(L.RemoveInUseTip())
+					}
+					if removeItem.Chosen() {
+						a.ask(L.ConfirmRemoveAddressTitle(e.Name), L.ConfirmRemoveAddressBody(), L.ActionRemove(), func() {
+							a.do("ep-"+e.ID, func() error { return a.client.RemoveEndpoint(e.ID) }, nil)
+						})
+					}
 				}
 			})
 		})

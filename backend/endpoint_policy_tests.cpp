@@ -46,7 +46,7 @@ void selection() {
   }
   require(p.choose(145000).endpoint == "lan",
           "stable improvement not proposed");
-  require(p.choose(160001).endpoint.isEmpty(), "stale evidence selected");
+  require(p.choose(235001).endpoint.isEmpty(), "stale evidence selected");
   auto bad = trusted(100);
   bad.tlsValid = false;
   p.configure("lan", bad);

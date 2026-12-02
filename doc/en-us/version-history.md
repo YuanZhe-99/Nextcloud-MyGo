@@ -1,5 +1,39 @@
 # Version history
 
+## 0.1.4
+
+Upstream upgrades, service-connection stability fixes, Network address controls, icon centering,
+and live sync feedback.
+
+- **Service-connection stability.** Fixed false disconnects between the interface and SyncD:
+  post-handshake RPC timeouts or caller cancellations no longer tear down the shared Named Pipe
+  (late replies are discarded safely), read-only RPCs remain responsive during nested event loops,
+  `PipeServer` resets peer stall timers after network/power transitions, reconnect uses fast
+  backoff, and the interface supervises SyncD relaunch unless the user explicitly stopped it.
+  Aligned `EndpointPolicy`'s freshness window (90 s) to the 60 s ±20% standby poll interval,
+  raised unauthenticated probe deadlines to 8 s for high-latency VPN/WAN links, and computed
+  `network.why` from live reachability and latency instead of stale switch history.
+- **Re-verify and fuller per-address options.** Quarantined addresses on the Network page now
+  offer an inline **Verify again** button; transient network errors during `endpoints.verify` no
+  longer mark an address `rejected` (`ENDPOINT_IDENTITY_MISMATCH`), and already-verified alternate
+  addresses re-verify in place. Every address card's `⋯` menu now provides **Switch to this
+  address**, **Always use this address**, **Verify again**, **Open in browser**, **Copy address**,
+  **Rename…**, and (for non-main addresses) **Remove this address** (disabled with explanation
+  while in use).
+- **Centered icon buttons.** Fixed icon-only buttons (`⋯`) rendering off-center in a wide button
+  due to an empty text slot; icon-only buttons now render as a centered 32×32 square with crisp
+  dots, and pills center their labels.
+- **Live sync feedback.** Added memory-only progress pushes (~500 ms, zero SQLite writes) carrying
+  `daemon.checkedAt` and per-folder `lastSync`, `queued`, `hydrating`, `transferredBytes`, and
+  `bytesPerSecond`. Overview, Accounts & folders, Sidebar, Tray flyout, and a new **Happening now**
+  section on Activity show animated spinners, indeterminate progress bars, live byte counts and
+  rates, queued/hydrating states, and auto-refreshing relative timestamps.
+
+Protocol 1.13 (`daemon.checkedAt`, `folder.{lastSync, queued, hydrating, transferredBytes,
+bytesPerSecond}`) and Control schema 13 (unchanged). Versions, checked 2026-12-01: MyGo moved to
+v0.11.1, Nextcloud Desktop moved to v35.0.5 (engine; 23 upstream patches rebased); unchanged:
+Go 1.27.4, Nextcloud servers 35.0.3 and 34.0.6 for tests.
+
 ## 0.1.3
 
 Fixes and small features the user reported on 2026-11-15 after using 0.1.2.

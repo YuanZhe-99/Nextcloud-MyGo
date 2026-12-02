@@ -46,6 +46,8 @@ type App struct {
 	async func(func())
 	// openURL opens a sign-in page in the system browser; tests record it.
 	openURL func(string)
+	// copyText writes text to the system clipboard; tests record it.
+	copyText func(string)
 
 	prefs  Prefs
 	snap   syncd.Snapshot
@@ -114,6 +116,7 @@ func New(client syncd.Client, dir string) *App {
 	a.later = a.onMain
 	a.async = func(fn func()) { go fn() }
 	a.openURL = func(url string) { _ = mygo.Shell.OpenExternal(url) }
+	a.copyText = func(text string) { mygo.Clipboard.WriteText(text) }
 	a.snap = client.Snapshot()
 	return a
 }
@@ -167,6 +170,30 @@ func (a *App) Start() {
 	})
 	a.setSnapshot(a.client.Snapshot())
 	go a.updateLoop()
+	go a.clockLoop()
+}
+
+// clockLoop refreshes relative timestamps ("Synced 2 minutes ago") every 30 s
+// while the main window or tray flyout is visible, avoiding idle wakeups.
+func (a *App) clockLoop() {
+	t := time.NewTicker(30 * time.Second)
+	defer t.Stop()
+	for {
+		select {
+		case <-a.ctx.Done():
+			return
+		case <-t.C:
+			a.later(func() {
+				// later already invalidates the window and tray on the main thread;
+				// skip extra work when both are hidden.
+				visible := (a.window != nil && a.window.IsVisible()) ||
+					(a.tray != nil && a.tray.flyout != nil && a.tray.flyout.IsVisible())
+				if !visible {
+					return
+				}
+			})
+		}
+	}
 }
 
 // Stop ends the background work.

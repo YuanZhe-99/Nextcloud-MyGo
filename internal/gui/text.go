@@ -78,6 +78,25 @@ const (
 	overallFinished
 )
 
+// rateDetail formats live transferred bytes and transfer speed for a syncing
+// folder, or "" when neither has moved yet. Never invents a total.
+func rateDetail(f syncd.Folder) string {
+	switch {
+	case f.TransferredBytes > 0 && f.BytesPerSecond > 0:
+		return size(f.TransferredBytes) + " · " + size(f.BytesPerSecond) + "/s"
+	case f.BytesPerSecond > 0:
+		return size(f.BytesPerSecond) + "/s"
+	case f.TransferredBytes > 0:
+		return size(f.TransferredBytes)
+	}
+	return ""
+}
+
+// folderActive tells whether a folder is actively syncing or hydrating.
+func folderActive(f syncd.Folder) bool {
+	return f.State == syncd.FolderSyncing || f.Hydrating
+}
+
 // overallOf never presents stale, unknown or unsupported backend state as
 // synchronized (PLAN.md §13.6, §13.7).
 func overallOf(s syncd.Snapshot) overall {
@@ -103,6 +122,9 @@ func overallOf(s syncd.Snapshot) overall {
 		case syncd.FolderNeedsReview, syncd.FolderWaitingSignIn, syncd.FolderError:
 			return overallNeedsYou
 		case syncd.FolderSyncing:
+			syncing = true
+		}
+		if f.Hydrating {
 			syncing = true
 		}
 		if quotaFull(f) {
@@ -332,6 +354,12 @@ func folderWord(f syncd.Folder, s syncd.Snapshot, p *palette) (string, ui.Color,
 			// The cycle finished; its uploads were refused.
 			return L.FolderStorageFull(), p.warn, false
 		}
+		if f.Hydrating {
+			return L.FolderHydrating(), p.accentText, false
+		}
+		if f.Queued {
+			return L.FolderQueued(), p.accentText, true
+		}
 		if !s.Daemon.Capabilities["fullSync"] {
 			// Not green while file sync is not a supported capability.
 			return L.StateFinished(), p.muted, false
@@ -346,13 +374,19 @@ func folderWord(f syncd.Folder, s syncd.Snapshot, p *palette) (string, ui.Color,
 func folderDetail(f syncd.Folder, s syncd.Snapshot) string {
 	switch f.State {
 	case syncd.FolderSyncing:
+		var base string
 		switch f.Phase {
 		case syncd.PhaseUploading:
-			return L.FolderUploading(f.FilesDone)
+			base = L.FolderUploading(f.FilesDone)
 		case syncd.PhaseDownloading:
-			return L.FolderDownloading(f.FilesDone)
+			base = L.FolderDownloading(f.FilesDone)
+		default:
+			base = L.FolderChecking()
 		}
-		return L.FolderChecking()
+		if rate := rateDetail(f); rate != "" {
+			return base + " · " + rate
+		}
+		return base
 	case syncd.FolderNeedsReview:
 		if d, ok := pendingReview(s, f.ID); ok {
 			return L.FolderDeletions(d.Count)
@@ -365,6 +399,15 @@ func folderDetail(f syncd.Folder, s syncd.Snapshot) string {
 		if quotaFull(f) {
 			// Short: the account's notice says what to do.
 			return L.FolderQuotaDetail()
+		}
+		if f.Hydrating {
+			return L.FolderHydrating()
+		}
+		if f.Queued {
+			return L.FolderQueuedDetail()
+		}
+		if !f.LastSync.IsZero() {
+			return L.FolderSyncedAgo(ago(f.LastSync, time.Now()))
 		}
 	}
 	return reasonText(f.ReasonCode)

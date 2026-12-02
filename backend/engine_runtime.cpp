@@ -302,17 +302,58 @@ void EngineRuntime::tick() {
       entry.auditAt = now + 86400000;
     }
   }
+  QSet<QString> hydratingNow, queuedNow;
+  for (const auto &[id, entry] : folders_) {
+    if (entry.adapter->hydrating())
+      hydratingNow.insert(id);
+    if (queued(id))
+      queuedNow.insert(id);
+  }
+  const bool statusChanged =
+      hydratingNow != publishedHydrating_ || queuedNow != publishedQueued_;
   if (active_) {
-    // Publish what the running cycle does, at most once a second.
+    const auto &adapter = *folders_.at(active_->folder).adapter;
+    const auto bytes = adapter.cycleBytes();
+    if (rateAt_ == 0) {
+      rateAt_ = now;
+      rateBytes_ = bytes;
+      bytesPerSecond_ = 0;
+    } else if (now - rateAt_ >= 500) {
+      const auto dt = now - rateAt_;
+      const auto delta = bytes >= rateBytes_ ? bytes - rateBytes_ : 0;
+      const auto instant = (delta * 1000) / quint64(dt);
+      if (delta > 0)
+        bytesPerSecond_ = bytesPerSecond_ == 0
+                              ? instant
+                              : (bytesPerSecond_ * 2 + instant * 3) / 5;
+      else if (now - rateAt_ >= 1500)
+        bytesPerSecond_ = 0;
+      rateAt_ = now;
+      rateBytes_ = bytes;
+    }
+    // Publish memory-only progress at most every ~500 ms (or immediately when
+    // hydrating/queued state changes).
     const auto current = progress(active_->folder);
-    if (progressed && current != published_ && now - progressAt_ >= 1000) {
+    if (progressed &&
+        (statusChanged || (current != published_ && now - progressAt_ >= 500))) {
       published_ = current;
+      publishedHydrating_ = hydratingNow;
+      publishedQueued_ = queuedNow;
       progressAt_ = now;
       progressed();
     }
     return;
   }
   published_.reset();
+  rateAt_ = 0;
+  rateBytes_ = 0;
+  bytesPerSecond_ = 0;
+  if (progressed && statusChanged) {
+    publishedHydrating_ = hydratingNow;
+    publishedQueued_ = queuedNow;
+    progressAt_ = now;
+    progressed();
+  }
   active_ = scheduler_.take(now);
   if (!active_)
     return;
@@ -372,5 +413,5 @@ EngineRuntime::progress(const QString &folder) const {
   return Progress{counts.activeUploads     ? QStringLiteral("uploading")
                   : counts.activeDownloads ? QStringLiteral("downloading")
                                            : QStringLiteral("checking"),
-                  adapter.filesDone()};
+                  adapter.filesDone(), adapter.cycleBytes(), bytesPerSecond_};
 }

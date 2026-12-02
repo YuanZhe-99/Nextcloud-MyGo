@@ -99,14 +99,29 @@ func (a *App) sidebar(c *ui.Context) {
 		o := overallOf(s)
 		b := ui.ButtonBase(c.Key("sb-status")).Padding(10).Margin(6, 0, 0, 0).Radius(radiusCtl).BorderWidth(1, 0, 0, 0).BorderColor(p.border).Label(o.word())
 		b.Children(func() {
-			ui.Row(c).Gap(10).Children(func() {
-				dot(c, o.color(p), false)
-				ui.Column(c).Children(func() {
+			ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
+				if o == overallSyncing {
+					ui.Spinner(c).FontSize(12).TextColor(o.color(p)).Label(o.word())
+				} else {
+					dot(c, o.color(p), false)
+				}
+				ui.Column(c).Grow(1).MinWidth(0).Children(func() {
 					ui.Text(c, o.word()).FontSize(13).FontWeight(600)
-					if len(s.Accounts) > 0 && s.Daemon.Connected {
+					if o == overallSyncing {
+						for _, f := range s.Folders {
+							if folderActive(f) {
+								sub := f.Name
+								if f.BytesPerSecond > 0 {
+									sub += " · " + size(f.BytesPerSecond) + "/s"
+								}
+								muted(c, sub, fontSmall).Ellipsis("…").MaxLines(1)
+								break
+							}
+						}
+					} else if len(s.Accounts) > 0 && s.Daemon.Connected {
 						// The account the Network page shows: the first unless chosen.
 						if e, _, ok := activeEndpoint(s, a.account); ok {
-							muted(c, L.SidebarThrough(e.Name), fontSmall)
+							muted(c, L.SidebarThrough(e.Name), fontSmall).Ellipsis("…").MaxLines(1)
 						}
 					}
 				})

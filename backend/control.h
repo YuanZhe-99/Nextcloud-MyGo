@@ -31,8 +31,9 @@ public:
   /// protocolMinor is the protocol 1.x minor version this build speaks.
   /// Notes: 1.11 adds each folder's conversion and conversionReason; 1.12
   /// adds folders.setAvailability, each folder's availability and
-  /// endpoints.rename.
-  static constexpr int protocolMinor = 12;
+  /// endpoints.rename; 1.13 adds daemon.checkedAt and live folder progress
+  /// (lastSync, queued, hydrating, transferredBytes, bytesPerSecond).
+  static constexpr int protocolMinor = 13;
   /// protocolVersion is the "1.<minor>" text Diagnostics and the startup
   /// report show; derived from protocolMinor so no copy can drift.
   static QString protocolVersion() {
@@ -68,6 +69,12 @@ public:
   QJsonObject projection() const;
   /// sequence returns the committed event cursor.
   qint64 sequence() const { return seq_; }
+  /// transientSequence returns the in-memory progress cursor pushed to live
+  /// subscribers without writing a SQLite outbox transaction (PLAN §13.6).
+  quint64 transientSequence() const { return transientSeq_; }
+  /// powerGeneration increments on network and power-resume notifications so
+  /// PipeServer resets stalled-I/O deadlines across sleep/wake boundaries.
+  quint64 powerGeneration() const { return powerGeneration_; }
   /// shutdownRequested follows a durable user shutdown or fail-closed storage
   /// termination.
   bool shutdownRequested() const { return shutdown_; }
@@ -394,6 +401,9 @@ private:
   void attachFolder(const QString &id);
   /// publishState commits a new snapshot event without a configuration edit.
   void publishState();
+  /// publishProgress notifies live pipe subscribers of transient runtime
+  /// progress (bytes, rate, hydration, queue state) without writing SQLite.
+  void publishProgress() { ++transientSeq_; }
   /// startupReport says what this start migrated from and whether its
   /// self-check passed, for the installer after an update (PLAN §16.2).
   QJsonObject startupReport() const;
@@ -429,6 +439,8 @@ private:
   bool publishActivation_ = false;
   QString boot_;
   qint64 seq_ = 0;
+  quint64 transientSeq_ = 0;
+  quint64 powerGeneration_ = 0;
   qint64 revision_ = 0;
   bool paused_ = false;
   bool shutdown_ = false;

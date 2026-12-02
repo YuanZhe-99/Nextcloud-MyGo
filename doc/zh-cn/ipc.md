@@ -2,7 +2,7 @@
 
 ## 契约
 
-协议 1.12 在本地 Named Pipe 上传输 JSON-RPC 2.0：四字节小端长度后跟 UTF-8 JSON，
+协议 1.13 在本地 Named Pipe 上传输 JSON-RPC 2.0：四字节小端长度后跟 UTF-8 JSON，
 最多 1 MiB、64 层嵌套容器。重复对象键无效。`protocol/contract.json` 记录方法及能力门槛。
 `protocol/fixtures.json` 由 Go 和 C++ 契约测试共享。线上状态投影使用小驼峰字段名。
 夹具的 `valid` 表示 JSON 边界接受与否；RPC 消息外形与方法校验单独测试。
@@ -22,6 +22,25 @@
 不支持的能力返回 `UNSUPPORTED_CAPABILITY`，不模拟成功。
 
 ## 实现范围
+
+协议 1.13 保持 Control schema 13 不变，是增量变更，聚焦连接稳定性、地址重新核验与实时同步动态：
+
+- **无磁盘写入的实时同步进度。** `daemon.checkedAt` 报告最近一次目录同步完成的时间。快照中的每个
+  `folder` 新增 `lastSync`（首次完成前省略）、`queued`（正在等待其他目录或防抖窗口）、`hydrating`
+  （正在按需下载占位文件）、`transferredBytes`（当前周期已传输字节数）和 `bytesPerSecond`（平滑
+  后的实时速率，空闲或检查时为 0；从不编造总量）。`EngineRuntime` 约每 500 ms 通过纯内存的
+  `Control::transientSequence()` 递增触发 `PipeServer` 推送进度，不再写入 SQLite `outbox`。
+- **稳健的 IPC 与进程看护。** 只读 RPC（`session.hello`、`state.get`、`state.subscribe`、
+  `operations.get`、`diagnostics.bundle`）在修改命令进入嵌套事件循环期间仍可响应。`PipeServer`
+  在网络或电源代次变更（`powerGeneration()`）时重置对端卡顿计时。Go 侧 `Remote` 在握手后调用
+  超时或调用方取消时不再断开共享管道（按 ID 丢弃迟到回复），使用 40 秒握手后调用超时与快速重连退避
+  （`100 ms → 250 ms → 500 ms → 1 s`），并在未显式调用 `Shutdown()` 时看护重启 SyncD
+  （`2 s → 5 s → 15 s → 60 s`）。
+- **地址健康度与重新核验。** `EndpointPolicy` 将新鲜度窗口对齐为 90 秒以覆盖 60 秒 ±20% 的备用轮询
+  周期，未认证的 `status.php` 探测截止时间提高至 8 秒以适配高延迟 VPN/WAN。`network.why` 根据当前
+  实时可达性与延迟计算，不再复用过期切换历史。`endpoints.verify` 仅在 TLS 或身份硬错误
+  （`TLS_ERROR`、`ENDPOINT_UNTRUSTED`、`ENDPOINT_IDENTITY_MISMATCH`）时将地址标为 `rejected`，
+  临时网络失败不具破坏性，且已核验备用地址支持原地重新核验。
 
 协议 1.12 搭配 Control schema 13，是增量变更。`folders.setAvailability`（`folderId`、`availability`；引擎构建）设置按需文件目录
 如何保留文件：`alwaysLocal` 下载所有文件并保留，`onlineOnly` 释放所有已下载的文件，`onDemand` 保留已下载的文件、新文件以仅在线

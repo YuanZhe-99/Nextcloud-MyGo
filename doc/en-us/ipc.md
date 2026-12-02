@@ -2,7 +2,7 @@
 
 ## Contract
 
-Protocol 1.12 uses JSON-RPC 2.0 over a local Named Pipe: a four-byte little-endian length followed
+Protocol 1.13 uses JSON-RPC 2.0 over a local Named Pipe: a four-byte little-endian length followed
 by UTF-8 JSON, at most 1 MiB and 64 nested containers. Duplicate object keys are invalid.
 `protocol/contract.json` records methods and capability gates. `protocol/fixtures.json` is shared
 by Go and C++ contract tests. The wire projection uses lower-camel-case field names.
@@ -25,6 +25,32 @@ uncertain; reconnect retries the same key. The client polls `operations.get` for
 Unsupported capabilities return `UNSUPPORTED_CAPABILITY`, never simulated success.
 
 ## Implementation scope
+
+Protocol 1.13, with Control schema 13 unchanged, is additive and focuses on connection stability,
+endpoint re-verification and live sync feedback:
+
+- **Live sync progress without disk writes.** `daemon.checkedAt` reports the latest completed
+  folder sync timestamp. Each snapshot `folder` gains `lastSync` (omitted before its first
+  completed cycle), `queued` (pending behind another active folder or debounce window), `hydrating`
+  (an on-demand placeholder download is active), `transferredBytes` (bytes transferred in the
+  current cycle so far) and `bytesPerSecond` (smoothed live rate, 0 when idle or checking; never an
+  invented total). `EngineRuntime` emits progress every ~500 ms via a memory-only
+  `Control::transientSequence()` bump so `PipeServer` pushes updates without writing SQLite
+  `outbox` rows.
+- **Resilient IPC and supervision.** Read-only RPCs (`session.hello`, `state.get`,
+  `state.subscribe`, `operations.get`, `diagnostics.bundle`) are admitted even while a mutation
+  runs nested event-loop work. `PipeServer` resets peer stall timers on network/power generation
+  changes (`powerGeneration()`). In Go, `Remote` keeps the shared pipe open when a post-handshake
+  call times out or its caller cancels (discarding any late reply by ID), uses a 40 s post-handshake
+  call timeout and fast reconnect backoff (`100 ms → 250 ms → 500 ms → 1 s`), and supervises SyncD
+  relaunch (`2 s → 5 s → 15 s → 60 s`) unless `Shutdown()` was called.
+- **Endpoint health and re-verification.** `EndpointPolicy` aligns its freshness window (90 s) to
+  cover the 60 s ±20% standby poll interval, and unauthenticated `status.php` probes use an 8 s
+  deadline for high-latency VPN/WAN links. `network.why` reflects current live endpoint reachability
+  and latency rather than stale switch history. `endpoints.verify` only marks an address `rejected`
+  on hard TLS or identity failures (`TLS_ERROR`, `ENDPOINT_UNTRUSTED`, `ENDPOINT_IDENTITY_MISMATCH`),
+  keeping transient network errors non-destructive, and re-verifies already-verified alternate
+  addresses in place.
 
 Protocol 1.12, with Control schema 13, is additive. `folders.setAvailability` (`folderId`,
 `availability`; engine builds) sets how an on-demand folder keeps its files: `alwaysLocal` downloads

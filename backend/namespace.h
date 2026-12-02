@@ -40,12 +40,13 @@ struct ServerCapabilities {
 /// interactive/background feature groups.
 ServerCapabilities syncCapabilities(const QJsonObject &response);
 /// metadataDeadline is how long one metadata request may take before it counts
-/// as NETWORK_UNAVAILABLE: four seconds without credentials (reaching the
-/// server), fifteen with them. Notes: a reachable server spends seconds on
-/// every request that authenticates afresh, more under concurrent sign-ins;
-/// that is load, not an unreachable address.
+/// as NETWORK_UNAVAILABLE: eight seconds without credentials (reaching the
+/// server, covering high-RTT VPN/WAN links within PLAN §21.2's 1–10 s bound),
+/// fifteen with them. Notes: a reachable server spends seconds on every request
+/// that authenticates afresh, more under concurrent sign-ins; that is load, not
+/// an unreachable address.
 constexpr int metadataDeadline(bool credentialed) {
-  return credentialed ? 15000 : 4000;
+  return credentialed ? 15000 : 8000;
 }
 /// readServerJson reads one bounded JSON response without redirects or
 /// unapproved credential forwarding. Notes: runs a control-thread event loop

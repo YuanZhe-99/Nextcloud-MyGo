@@ -107,7 +107,7 @@ var (
 	icDownload = svg(`<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>`)
 	icDoc      = svg(`<path d="M6 3h8l4 4v14H6z"/><path d="M9 12h6M9 16h6"/>`)
 	icSearch   = svg(`<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>`)
-	icMore     = svg(`<circle cx="5" cy="12" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="19" cy="12" r="1" fill="currentColor"/>`)
+	icMore     = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="19" cy="12" r="1.75"/></svg>`))
 	icClose    = svg(`<path d="M6 6l12 12M18 6L6 18"/>`)
 	icChevron  = svg(`<path d="M7 10l5 5 5-5"/>`)
 	icMonitor  = svg(`<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/>`)
@@ -157,21 +157,32 @@ func dot(c *ui.Context, col ui.Color, hollow bool) {
 
 // pill is a short label in a rounded pill.
 func pill(c *ui.Context, text string, bg, fg ui.Color) {
-	ui.Box(c).Padding(1, 8).Radius(10).Background(bg).Shrink(0).Children(func() {
+	ui.Box(c).Padding(1, 8).Radius(10).Background(bg).Shrink(0).Center().Children(func() {
 		ui.Text(c, text).FontSize(fontSmall).FontWeight(600).TextColor(fg).NoWrap()
 	})
 }
 
 // button is the design's secondary button: an outline on the pane.
+// Icon-only buttons (label == "") render as a centered 32x32 square without an
+// empty text node so the icon sits optically centered.
 // Returns: the button, whose Clicked tells a click.
 func button(c *ui.Context, key, label string, icon *ui.SVG) ui.Element {
 	p := pal(c)
-	b := ui.ButtonBase(c.Key(key)).Height(32).Padding(0, 14).Radius(radiusCtl).Border(1, p.border).Background(p.pane).Label(label)
+	b := ui.ButtonBase(c.Key(key)).Radius(radiusCtl).Border(1, p.border).Background(p.pane).Center().Label(label)
+	if label == "" && icon != nil {
+		b.Size(32, 32).Shrink(0)
+	} else {
+		b.Height(32).Padding(0, 14)
+	}
 	if b.Hovered() {
 		b.Background(p.hover)
 	}
 	b.Children(func() {
-		ui.Row(c).Gap(8).Children(func() {
+		if label == "" && icon != nil {
+			ui.Icon(c, icon).FontSize(16).TextColor(p.text)
+			return
+		}
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			if icon != nil {
 				ui.Icon(c, icon).FontSize(14).TextColor(p.text)
 			}
@@ -190,7 +201,12 @@ func primary(c *ui.Context, key, label string, icon *ui.SVG) ui.Element {
 // filled is a button filled with bg, its label in fg (the warning colour's
 // Review, the accent's primary).
 func filled(c *ui.Context, key, label string, icon *ui.SVG, bg, fg ui.Color) ui.Element {
-	b := ui.ButtonBase(c.Key(key)).Height(32).Padding(0, 14).Radius(radiusCtl).Background(bg).Label(label)
+	b := ui.ButtonBase(c.Key(key)).Radius(radiusCtl).Background(bg).Center().Label(label)
+	if label == "" && icon != nil {
+		b.Size(32, 32).Shrink(0)
+	} else {
+		b.Height(32).Padding(0, 14)
+	}
 	if b.Hovered() {
 		b.Opacity(0.9)
 	}
@@ -198,7 +214,11 @@ func filled(c *ui.Context, key, label string, icon *ui.SVG, bg, fg ui.Color) ui.
 		b.Opacity(0.45)
 	}
 	b.Children(func() {
-		ui.Row(c).Gap(8).Children(func() {
+		if label == "" && icon != nil {
+			ui.Icon(c, icon).FontSize(16).TextColor(fg)
+			return
+		}
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			if icon != nil {
 				ui.Icon(c, icon).FontSize(14).TextColor(fg)
 			}
