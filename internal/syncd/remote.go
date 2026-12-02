@@ -461,15 +461,32 @@ func (r *Remote) call(ctx context.Context, method string, params any, out any) e
 		r.bootstrapID = id
 	}
 	r.mu.Unlock()
-	stop := context.AfterFunc(ctx, func() { conn.Close() })
-	r.writeMu.Lock()
-	err := writeFrame(conn, map[string]any{"jsonrpc": "2.0", "id": id, "method": method, "params": params})
-	r.writeMu.Unlock()
-	if !handshake {
-		stop()
-	} else {
+	if handshake {
+		stop := context.AfterFunc(ctx, func() { conn.Close() })
 		defer stop()
 	}
+	r.writeMu.Lock()
+	if !handshake {
+		if err := ctx.Err(); err != nil {
+			r.writeMu.Unlock()
+			r.mu.Lock()
+			delete(r.pending, id)
+			r.mu.Unlock()
+			return err
+		}
+	}
+	var wd interface{ SetWriteDeadline(time.Time) error }
+	if !handshake {
+		if setter, ok := conn.(interface{ SetWriteDeadline(time.Time) error }); ok {
+			wd = setter
+			_ = wd.SetWriteDeadline(time.Now().Add(15 * time.Second))
+		}
+	}
+	err := writeFrame(conn, map[string]any{"jsonrpc": "2.0", "id": id, "method": method, "params": params})
+	if wd != nil {
+		_ = wd.SetWriteDeadline(time.Time{})
+	}
+	r.writeMu.Unlock()
 	if err != nil {
 		r.mu.Lock()
 		delete(r.pending, id)
