@@ -3,7 +3,7 @@
 The interface is a native MyGo application (`cmd/nextcloud-mygo`, `internal/gui`) for the person
 using Nextcloud MyGo, built from the screens in `design/`. It holds no sync state of its own: SyncD
 owns accounts, folders, addresses and decisions; the interface shows the snapshot SyncD reports
-and sends it commands through `internal/syncd.Remote` (protocol 1.11, see [IPC](ipc.md)). The paired
+and sends it commands through `internal/syncd.Remote` (protocol 1.13, see [IPC](ipc.md)). The paired
 SyncD executable is the default; `NEXTCLOUD_MYGO_MOCK=1` explicitly selects `syncd.Mock`, which
 labels its sample data, declares the capabilities it simulates, reports the protocol minor this
 client speaks, shows one folder SyncD switched to on-demand files and one still waiting, and changes
@@ -13,7 +13,13 @@ nothing on this PC.
 
 Every field of `gui.App` is read and written on the main thread. Views run there; a command to
 SyncD runs on its own goroutine (`App.do`) and hands its result back through `App.later`, which
-redraws the window and the tray. A command keeps its button disabled until it returns; a failure
+shows the change in the window, the flyout and the tray menu. The views follow MyGo 1.0: each runs
+once and is made of regions, each with a model taken from `App` (`App.region`, `show`, `App.each`);
+a change to `App` moves `App.rev`, and only the regions whose model changed are made again, so a
+snapshot event never takes an open menu, a focused field or a scroll position from another part of
+the window. A handler that changes `App` goes through `App.act`. What a control edits (the server
+address, a dialog's fields, Settings' search, setup's choices) is a signal its control holds. A
+command keeps its button disabled until it returns; a failure
 shows as a toast in words taken from SyncD's stable reason code, never the code itself. An
 accepted command is not shown as done: the next snapshot shows the outcome. The interface's own
 settings are in `gui.json` in `%AppData%\Nextcloud-MyGo`, written atomically; nothing about sync is
@@ -74,11 +80,12 @@ was dismissed (folders SyncD no longer lists are dropped the next time a note is
   stay on both sides; removing an account is one `accounts.remove`, which stops its folders itself
   after a running cycle.
 - **Network:** Automatic or Always use one address (only with `endpointAutoSwitch`); the account's
-  addresses, the one in use first and those that failed verification last, each with where it
-  leads (its kind, when the name does not say it), its two trust steps (approved, same server
-  verified), why it is blocked in words (its certificate, a different server, an address never
-  allowed, a sign-in, another network; a verification under way is its trust step), how fast it
-  answers (`latencyMs`), Verify now, Use this one, a pending switch, and in a menu Rename (every
+  addresses, the one in use first and those under a security quarantine last, each with where it
+  leads (its kind, when the name does not say it), its two trust steps (approved, then same server
+  verified, waiting for verification, or a sign-in not accepted at this address), why it is blocked
+  in words (its certificate, a different server, an address never allowed, a sign-in, another
+  network; a verification under way is its trust step), how fast it answers (`latencyMs`), Verify
+  now (Verify again for a quarantine), Use this one, a pending switch, and in a menu Rename (every
   approved address, the main one too, from protocol 1.12) and Remove this address (not the main
   address or the one in use); why
   the address in use was chosen (`network.why`: verified, faster with both answer times, stable,
@@ -86,6 +93,15 @@ was dismissed (folders SyncD no longer lists are dropped the next time a note is
   the last switch happened; the recent switches, with each requested switch that did not happen
   (`switchFailed`: "Switch to the address didn't happen", and why in words). A switch is requested
   (`endpoints.setPolicy`) and shown pending until SyncD reaches a safe point.
+- **Verification is SyncD's.** SyncD verifies approved addresses again by itself; the card turns
+  from waiting to verified when the snapshot says so, through an event or the snapshot fetched again
+  after a reconnect. The interface never asks for it on a timer (`endpoints.verify` only on Verify).
+  Three states stay apart: waiting for verification (`VERIFICATION_PENDING`, checked again
+  automatically, not used until it passes), a sign-in the address refused (`AUTH_REQUIRED`, not a
+  security block), and a security quarantine (`TLS_ERROR`, `ENDPOINT_IDENTITY_MISMATCH`,
+  `ENDPOINT_UNTRUSTED`, a hard block that only Verify again, the user's review, lifts). A Verify
+  whose operation fails after the snapshot already shows the address verified says it is verified:
+  the snapshot is newer than the receipt.
 - **Activity:** every deletion review (how many files, each direction with its count, the groups
   SyncD names with their file counts, when the proposal expires; Decide later first, Open folder,
   and Allow the deletions only after a second question; nothing else answers a review); conflicts,
@@ -195,7 +211,11 @@ sidebar, `multiAccount`, a duplicate account, account removal as one command, ph
 server, the folder mode with and without `virtualFiles` and on demand as the default for new folders, the
 conversion line and its dismissal kept across a restart, every blocked reason, the reasons for
 the address in use, several reviews and a conflict closed, the update's postponement, and the
-start report only in Diagnostics. The Mock's sample shows each of these states. With
+start report only in Diagnostics. `protocol113_test.go` checks the Network handoff: an address SyncD
+verifies by itself turns verified through an event and after a reconnect without the interface
+asking (`endpoints.verify` never called), a stale failed receipt never shows over a verified
+snapshot, and the three trust states read apart. `TestFlyout` renders the tray's flyout and pauses from it.
+The Mock's sample shows each of these states. With
 `SYNCD_TEST_EXE` set, `TestRealDaemonInterface` drives the interface against the compiled SyncD
 over the real pipe (setup on a fresh profile, pause, Diagnostics and its bundle, SyncD running
 after the interface closes; with `NEXTCLOUD_TEST_URL`, a browser sign-in started and cancelled).

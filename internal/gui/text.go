@@ -5,6 +5,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/YuanZhe-99/Nextcloud-MyGo/internal/syncd"
@@ -165,7 +166,7 @@ func (o overall) word() string {
 	return L.StateUpToDate()
 }
 
-func (o overall) color(p *palette) ui.Color {
+func (o overall) color(p *palette) style.Color {
 	switch o {
 	case overallSyncing:
 		return p.accentText
@@ -286,12 +287,27 @@ func kindWord(k syncd.EndpointKind) string {
 
 // quarantined tells whether an address is blocked for its security: its
 // certificate, a different server, or an origin never allowed (INV-04).
+// Only the user's explicit review (Verify again) lifts it; SyncD's own
+// retries never do.
+// Notes: a refused sign-in (AUTH_REQUIRED) is not a quarantine, even when
+// verification failed: SyncD tries the address again after the
+// credential is renewed. Only a SyncD before protocol 1.9, which gives no
+// reason, is read from a failed verification alone.
 func quarantined(e syncd.Endpoint) bool {
 	switch e.BlockedReason {
 	case "TLS_ERROR", "ENDPOINT_IDENTITY_MISMATCH", "ENDPOINT_UNTRUSTED":
 		return e.Blocked
+	case "":
+		return e.Verified == syncd.VerifyFailed
 	}
-	return e.Verified == syncd.VerifyFailed
+	return false
+}
+
+// signInRefused tells whether an address refused the account's sign-in
+// (AUTH_REQUIRED): not used until the credential is renewed, and not a
+// security block.
+func signInRefused(e syncd.Endpoint) bool {
+	return e.Blocked && e.BlockedReason == "AUTH_REQUIRED"
 }
 
 // blockedWords is why an address is not used, in words, or "" when its
@@ -332,7 +348,7 @@ func pendingReview(s syncd.Snapshot, folderID string) (syncd.Decision, bool) {
 // folderWord is a folder's state in words, its colour, and whether its dot
 // is hollow (waiting on something outside the app). Only a supported full
 // sync is ever green.
-func folderWord(f syncd.Folder, s syncd.Snapshot, p *palette) (string, ui.Color, bool) {
+func folderWord(f syncd.Folder, s syncd.Snapshot, p *palette) (string, style.Color, bool) {
 	switch f.State {
 	case syncd.FolderSyncing:
 		return L.FolderSyncing(), p.accentText, false

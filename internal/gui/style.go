@@ -1,59 +1,72 @@
 package gui
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
-// palette is the design's colours (design/README.md, "Tokens") for one
-// appearance. Views take it from pal, never from literals of their own.
+// palette is the design's colours (design/README.md, "Tokens"). Views take
+// it from pal, never from literals of their own.
 type palette struct {
-	base, pane, border, subtle, hover, text, muted ui.Color
+	base, pane, border, subtle, hover, text, muted s.Color
 	// accent fills primary buttons with onAccent on it; accentText is the
 	// accent as words and links; tint is the accent's pale background.
-	accent, onAccent, accentText, tint, tintBorder ui.Color
-	success                                        ui.Color
-	warn, warnBg, warnBorder, onWarn               ui.Color
-	danger, dangerBg, dangerBorder                 ui.Color
-	scrim                                          ui.Color
+	accent, onAccent, accentText, tint, tintBorder s.Color
+	success                                        s.Color
+	warn, warnBg, warnBorder, onWarn               s.Color
+	danger, dangerBg, dangerBorder                 s.Color
+	scrim                                          s.Color
 }
 
 var (
 	lightPal = palette{
-		base: ui.Hex("#E9EEF3"), pane: ui.Hex("#FFFFFF"), border: ui.Hex("#DCE2E8"), subtle: ui.Hex("#F6F8FA"), hover: ui.Hex("#EEF2F6"),
-		text: ui.Hex("#1B1D21"), muted: ui.Hex("#4A5260"),
-		accent: ui.Hex("#0072B5"), onAccent: ui.Hex("#FFFFFF"), accentText: ui.Hex("#0069A6"), tint: ui.Hex("#E3F1FA"), tintBorder: ui.Hex("#9CC9E6"),
-		success: ui.Hex("#0F7B3F"),
-		warn:    ui.Hex("#8A4B00"), warnBg: ui.Hex("#FFF6E5"), warnBorder: ui.Hex("#F1D49B"), onWarn: ui.Hex("#FFFFFF"),
-		danger: ui.Hex("#B42318"), dangerBg: ui.Hex("#FDF4F3"), dangerBorder: ui.Hex("#F0B8B2"),
-		scrim: ui.RGBA(20, 26, 34, 0.42),
+		base: s.Hex("#E9EEF3"), pane: s.Hex("#FFFFFF"), border: s.Hex("#DCE2E8"), subtle: s.Hex("#F6F8FA"), hover: s.Hex("#EEF2F6"),
+		text: s.Hex("#1B1D21"), muted: s.Hex("#4A5260"),
+		accent: s.Hex("#0072B5"), onAccent: s.Hex("#FFFFFF"), accentText: s.Hex("#0069A6"), tint: s.Hex("#E3F1FA"), tintBorder: s.Hex("#9CC9E6"),
+		success: s.Hex("#0F7B3F"),
+		warn:    s.Hex("#8A4B00"), warnBg: s.Hex("#FFF6E5"), warnBorder: s.Hex("#F1D49B"), onWarn: s.Hex("#FFFFFF"),
+		danger: s.Hex("#B42318"), dangerBg: s.Hex("#FDF4F3"), dangerBorder: s.Hex("#F0B8B2"),
+		scrim: s.RGBA(20, 26, 34, 0.42),
 	}
 	darkPal = palette{
-		base: ui.Hex("#1A1C21"), pane: ui.Hex("#23262C"), border: ui.Hex("#33363E"), subtle: ui.Hex("#2A2D34"), hover: ui.Hex("#30333B"),
-		text: ui.Hex("#EDEFF2"), muted: ui.Hex("#A9AFBA"),
-		accent: ui.Hex("#4DAEE8"), onAccent: ui.Hex("#06131C"), accentText: ui.Hex("#7CC6F2"), tint: ui.Hex("#173A52"), tintBorder: ui.Hex("#2B5B7C"),
-		success: ui.Hex("#4CC38A"),
-		warn:    ui.Hex("#F0B65A"), warnBg: ui.Hex("#352812"), warnBorder: ui.Hex("#6A4D1C"), onWarn: ui.Hex("#231703"),
-		danger: ui.Hex("#F2877B"), dangerBg: ui.Hex("#3A1F1C"), dangerBorder: ui.Hex("#6E3029"),
-		scrim: ui.RGBA(0, 0, 0, 0.55),
+		base: s.Hex("#1A1C21"), pane: s.Hex("#23262C"), border: s.Hex("#33363E"), subtle: s.Hex("#2A2D34"), hover: s.Hex("#30333B"),
+		text: s.Hex("#EDEFF2"), muted: s.Hex("#A9AFBA"),
+		accent: s.Hex("#4DAEE8"), onAccent: s.Hex("#06131C"), accentText: s.Hex("#7CC6F2"), tint: s.Hex("#173A52"), tintBorder: s.Hex("#2B5B7C"),
+		success: s.Hex("#4CC38A"),
+		warn:    s.Hex("#F0B65A"), warnBg: s.Hex("#352812"), warnBorder: s.Hex("#6A4D1C"), onWarn: s.Hex("#231703"),
+		danger: s.Hex("#F2877B"), dangerBg: s.Hex("#3A1F1C"), dangerBorder: s.Hex("#6E3029"),
+		scrim: s.RGBA(0, 0, 0, 0.55),
+	}
+	// shownPal pairs both: each colour shows as the window's appearance
+	// paints it, so nothing is made again when the appearance changes.
+	shownPal = palette{
+		base: s.LightDark(lightPal.base, darkPal.base), pane: s.LightDark(lightPal.pane, darkPal.pane),
+		border: s.LightDark(lightPal.border, darkPal.border), subtle: s.LightDark(lightPal.subtle, darkPal.subtle),
+		hover: s.LightDark(lightPal.hover, darkPal.hover), text: s.LightDark(lightPal.text, darkPal.text),
+		muted: s.LightDark(lightPal.muted, darkPal.muted), accent: s.LightDark(lightPal.accent, darkPal.accent),
+		onAccent: s.LightDark(lightPal.onAccent, darkPal.onAccent), accentText: s.LightDark(lightPal.accentText, darkPal.accentText),
+		tint: s.LightDark(lightPal.tint, darkPal.tint), tintBorder: s.LightDark(lightPal.tintBorder, darkPal.tintBorder),
+		success: s.LightDark(lightPal.success, darkPal.success), warn: s.LightDark(lightPal.warn, darkPal.warn),
+		warnBg: s.LightDark(lightPal.warnBg, darkPal.warnBg), warnBorder: s.LightDark(lightPal.warnBorder, darkPal.warnBorder),
+		onWarn: s.LightDark(lightPal.onWarn, darkPal.onWarn), danger: s.LightDark(lightPal.danger, darkPal.danger),
+		dangerBg: s.LightDark(lightPal.dangerBg, darkPal.dangerBg), dangerBorder: s.LightDark(lightPal.dangerBorder, darkPal.dangerBorder),
+		scrim: s.LightDark(lightPal.scrim, darkPal.scrim),
 	}
 )
 
-// pal is the palette of the appearance the window shows.
-func pal(c *ui.Context) *palette {
-	if c.Theme().Dark {
-		return &darkPal
-	}
-	return &lightPal
-}
+// pal is the palette, each colour following the window's appearance.
+func pal() *palette { return &shownPal }
 
 // applyTheme gives MyGo's own widgets (switches, check boxes, selects,
-// focus rings) the design's accent and ground.
-func applyTheme(c *ui.Context) {
-	p := pal(c)
-	t := *c.Theme()
-	t.Accent, t.AccentText, t.Background, t.Text, t.TextMuted, t.Border = p.accent, p.onAccent, p.pane, p.text, p.muted, p.border
-	t.Font = fontFamily
-	c.SetTheme(&t)
+// focus rings) the design's accent and ground in both appearances; the
+// window keeps following the appearance Settings chose.
+func applyTheme() {
+	themed := func(t *ui.Theme, p *palette) *ui.Theme {
+		t.Accent, t.AccentText, t.Background, t.Text, t.TextMuted, t.Border = p.accent, p.onAccent, p.pane, p.text, p.muted, p.border
+		t.Font = fontFamily
+		return t
+	}
+	ui.Current().SetThemes(themed(ui.LightTheme(), &lightPal), themed(ui.DarkTheme(), &darkPal))
 }
 
 // Sizes from the design (design/README.md): type, radii and the window's
@@ -130,129 +143,106 @@ var (
 )
 
 // mark is the app's mark on its accent tile, size points square.
-func mark(c *ui.Context, size float32) {
-	p := pal(c)
-	ui.Box(c).Size(size, size).Shrink(0).Radius(size * 0.22).Background(p.accent).Center().Children(func() {
-		ui.Icon(c, icMark).FontSize(size * 0.36).TextColor(p.onAccent)
-	})
+func mark(size float32) {
+	tile(icMark, size, pal().accent, pal().onAccent, 0.36)
 }
 
-// tile is an icon on a square tile, as Settings' rows and the hero start.
-func tile(c *ui.Context, icon *ui.SVG, size float32, bg, fg ui.Color) {
-	ui.Box(c).Size(size, size).Shrink(0).Radius(size * 0.22).Background(bg).Center().Children(func() {
-		ui.Icon(c, icon).FontSize(size * 0.5).TextColor(fg)
+// tile is an icon on a square tile, as Settings' rows and the hero start;
+// the icon is scale of the tile.
+func tile(icon *ui.SVG, size float32, bg, fg s.Color, scale ...float32) {
+	k := float32(0.5)
+	if len(scale) > 0 {
+		k = scale[0]
+	}
+	ui.Box().Style(s.Width(size), s.Height(size), s.NoShrink(true), s.Radius(size*0.22), s.Background(bg), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+		ui.Icon(icon).Style(s.FontSize(size*k), s.TextColor(fg))
 	})
 }
 
 // dot is a status dot; hollow for a state that waits on something
 // outside the app (signing in).
-func dot(c *ui.Context, col ui.Color, hollow bool) {
-	d := ui.Box(c).Size(8, 8).Shrink(0).Radius(4)
+func dot(col s.Color, hollow bool) {
+	look := s.Background(col)
 	if hollow {
-		d.Border(2, col)
-	} else {
-		d.Background(col)
+		look = s.Of(s.BorderWidth(2), s.BorderColor(col))
 	}
+	ui.Box().Style(s.Width(8), s.Height(8), s.NoShrink(true), s.Radius(4), look)
 }
 
 // pill is a short label in a rounded pill.
-func pill(c *ui.Context, text string, bg, fg ui.Color) {
-	ui.Box(c).Padding(1, 8).Radius(10).Background(bg).Shrink(0).Center().Children(func() {
-		ui.Text(c, text).FontSize(fontSmall).FontWeight(600).TextColor(fg).NoWrap()
+func pill(text string, bg, fg s.Color) {
+	ui.Box().Style(s.Padding(1, 8), s.Radius(10), s.Background(bg), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+		ui.Text(text).Style(s.FontSize(fontSmall), s.FontWeight(600), s.TextColor(fg), s.NoWrap(true))
+	})
+}
+
+// buttonShape sizes a button: an icon alone is a 32-point square, so the
+// icon sits optically centred; a label gets its padding.
+func buttonShape(label string, icon *ui.SVG) s.Attr {
+	if label == "" && icon != nil {
+		return s.Of(s.Width(32), s.Height(32), s.NoShrink(true))
+	}
+	return s.Of(s.Height(32), s.Padding(0, 14))
+}
+
+// buttonFace is what a button shows: its icon alone, or the icon and the
+// label in fg.
+func buttonFace(label string, icon *ui.SVG, fg s.Color, weight s.Weight) {
+	if label == "" && icon != nil {
+		ui.Icon(icon).Style(s.FontSize(16), s.TextColor(fg))
+		return
+	}
+	ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+		if icon != nil {
+			ui.Icon(icon).Style(s.FontSize(14), s.TextColor(fg))
+		}
+		ui.Text(label).Style(s.FontWeight(weight), s.TextColor(fg), s.NoWrap(true))
 	})
 }
 
 // button is the design's secondary button: an outline on the pane.
-// Icon-only buttons (label == "") render as a centered 32x32 square without an
-// empty text node so the icon sits optically centered.
-// Returns: the button, whose Clicked tells a click.
-func button(c *ui.Context, key, label string, icon *ui.SVG) ui.Element {
-	p := pal(c)
-	b := ui.ButtonBase(c.Key(key)).Radius(radiusCtl).Border(1, p.border).Background(p.pane).Center().Label(label)
-	if label == "" && icon != nil {
-		b.Size(32, 32).Shrink(0)
-	} else {
-		b.Height(32).Padding(0, 14)
-	}
-	if b.Hovered() {
-		b.Background(p.hover)
-	}
-	b.Children(func() {
-		if label == "" && icon != nil {
-			ui.Icon(c, icon).FontSize(16).TextColor(p.text)
-			return
-		}
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			if icon != nil {
-				ui.Icon(c, icon).FontSize(14).TextColor(p.text)
-			}
-			ui.Text(c, label).TextColor(p.text).NoWrap()
-		})
+// Returns: the button; OnClick acts on a click.
+func button(key, label string, icon *ui.SVG) ui.Element {
+	p := pal()
+	return ui.ButtonBase().Key(key).Label(label).Style(buttonShape(label, icon), s.Radius(radiusCtl), s.BorderWidth(1), s.BorderColor(p.border),
+		s.Background(p.pane), s.Hover(s.Background(p.hover)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+		buttonFace(label, icon, p.text, s.Regular)
 	})
-	return b
 }
 
 // primary is the design's primary button, filled with the accent.
-func primary(c *ui.Context, key, label string, icon *ui.SVG) ui.Element {
-	p := pal(c)
-	return filled(c, key, label, icon, p.accent, p.onAccent)
+func primary(key, label string, icon *ui.SVG) ui.Element {
+	p := pal()
+	return filled(key, label, icon, p.accent, p.onAccent)
 }
 
 // filled is a button filled with bg, its label in fg (the warning colour's
-// Review, the accent's primary).
-func filled(c *ui.Context, key, label string, icon *ui.SVG, bg, fg ui.Color) ui.Element {
-	b := ui.ButtonBase(c.Key(key)).Radius(radiusCtl).Background(bg).Center().Label(label)
-	if label == "" && icon != nil {
-		b.Size(32, 32).Shrink(0)
-	} else {
-		b.Height(32).Padding(0, 14)
-	}
-	if b.Hovered() {
-		b.Opacity(0.9)
-	}
-	if b.IsDisabled() {
-		b.Opacity(0.45)
-	}
-	b.Children(func() {
-		if label == "" && icon != nil {
-			ui.Icon(c, icon).FontSize(16).TextColor(fg)
-			return
-		}
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			if icon != nil {
-				ui.Icon(c, icon).FontSize(14).TextColor(fg)
-			}
-			ui.Text(c, label).FontWeight(600).TextColor(fg).NoWrap()
-		})
+// Review, the accent's primary). A disabled one is dimmed by MyGo.
+func filled(key, label string, icon *ui.SVG, bg, fg s.Color) ui.Element {
+	return ui.ButtonBase().Key(key).Label(label).Style(buttonShape(label, icon), s.Radius(radiusCtl), s.Background(bg),
+		s.Hover(s.Opacity(0.9)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+		buttonFace(label, icon, fg, s.Semibold)
 	})
-	return b
 }
 
 // link is words in the accent that act as a button.
-func link(c *ui.Context, key, label string) ui.Element {
-	p := pal(c)
-	b := ui.ButtonBase(c.Key(key)).Label(label)
-	b.Children(func() {
-		t := ui.Text(c, label).FontSize(13).TextColor(p.accentText)
-		if b.Hovered() {
-			t.Underline()
-		}
+func link(key, label string) ui.Element {
+	return ui.ButtonBase().Key(key).Label(label).Group().Children(func() {
+		ui.Text(label).Style(s.FontSize(13), s.TextColor(pal().accentText), s.GroupHover(s.Underline(true)))
 	})
-	return b
 }
 
 // card is a bordered box on the pane.
-func card(c *ui.Context) ui.Element {
-	p := pal(c)
-	return ui.Column(c).Border(1, p.border).Radius(radiusCard)
+func card() ui.Element {
+	return ui.Column().Style(s.BorderWidth(1), s.BorderColor(pal().border), s.Radius(radiusCard))
 }
 
 // sectionTitle is a section's heading on a page.
-func sectionTitle(c *ui.Context, text string) {
-	ui.Text(c, text).FontSize(fontSection).FontWeight(600).Level(2)
+func sectionTitle(text string) {
+	ui.Text(text).Style(s.FontSize(fontSection), s.FontWeight(600)).Level(2)
 }
 
 // muted is secondary text.
-func muted(c *ui.Context, text string, size float32) ui.Element {
-	return ui.Text(c, text).FontSize(size).TextColor(pal(c).muted)
+func muted(text string, size float32) ui.Element {
+	return ui.Text(text).Style(s.FontSize(size), s.TextColor(pal().muted))
 }

@@ -2,6 +2,7 @@ package gui
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/YuanZhe-99/Nextcloud-MyGo/internal/syncd"
@@ -28,11 +30,12 @@ const (
 	spDiagnostics
 )
 
-// settingsState is the Settings sheet while open.
+// settingsState is the Settings sheet while open; query is what its
+// search field holds.
 type settingsState struct {
 	open  bool
 	page  settingsPage
-	query string
+	query *ui.Signal[string]
 }
 
 // settingDef is one setting as search finds it.
@@ -99,29 +102,34 @@ func matches(query string) map[settingsPage]bool {
 
 // settingsSheet is Settings over the dimmed window: search and the pages
 // on the left, the page on the right (design/SettingsGeneral.html).
-func (a *App) settingsSheet(c *ui.Context) {
-	if !a.settings.open {
-		return
-	}
-	p := pal(c)
-	ui.DialogBase(c.Key("settings"), &a.settings.open, func(backdrop, panel ui.Element) {
-		backdrop.Background(p.scrim)
-		panel.WidthPercent(90).MaxWidth(1152).HeightPercent(90).MaxHeight(720).Radius(radiusDlg).Background(p.pane).Shadow(0, 18, 48, 0, ui.RGBA(10, 16, 24, 0.3)).Clip().Label(L.SettingsTitle()).Children(func() {
-			ui.Row(c).FillWidth().Height(52).Shrink(0).Padding(0, 12, 0, 20).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Children(func() {
-				ui.Text(c, L.SettingsTitle()).FontSize(16).FontWeight(600).Grow(1).Level(1)
-				b := ui.ButtonBase(c.Key("set-close")).Size(36, 36).Radius(radiusCtl).Center().Label(L.WindowClose())
-				if b.Hovered() {
-					b.Background(p.hover)
-				}
-				b.Children(func() { ui.Icon(c, icClose).FontSize(16) })
-				if b.Clicked() {
-					a.settings.open = false
-				}
-			})
-			ui.Row(c).Grow(1).FillWidth().AlignItems(ui.Stretch).Children(func() {
-				a.settingsNav(c)
-				ui.Scroll(c.Key("set-page")).Grow(1).MinWidth(0).Padding(28, 40).Gap(22).Children(func() {
-					a.settingsPageView(c)
+func (a *App) settingsSheet() {
+	p := pal()
+	show(a, func() bool { return a.settings.open }, func(shown bool) {
+		if !shown {
+			return
+		}
+		open := ui.NewSignal(true)
+		ui.Watch(open.Get, func(v, _ bool) {
+			if !v {
+				a.settings.open = false
+				a.changed()
+			}
+		})
+		ui.DialogBase(open, func(backdrop, panel ui.Element) {
+			backdrop.Style(s.Background(p.scrim))
+			panel.Style(s.Width(s.Percent(90)), s.MaxWidth(1152), s.Height(s.Percent(90)), s.MaxHeight(720), s.Radius(radiusDlg), s.Background(p.pane),
+				s.Shadow(s.BoxShadow{Y: 18, Blur: 48, Color: s.RGBA(10, 16, 24, 0.3)}), s.Overflow(s.Clip)).Label(L.SettingsTitle()).Children(func() {
+				ui.Row().Style(s.Width(s.Fill), s.Height(52), s.NoShrink(true), s.Padding(0, 12, 0, 20), s.BorderWidth(0, 0, 1, 0), s.BorderColor(p.border)).Children(func() {
+					ui.Text(L.SettingsTitle()).Style(s.FontSize(16), s.FontWeight(600), s.Grow(1)).Level(1)
+					ui.ButtonBase().Key("set-close").Label(L.WindowClose()).Style(s.Width(36), s.Height(36), s.Radius(radiusCtl), s.Align(s.Center), s.Justify(s.Center), s.Hover(s.Background(p.hover))).
+						Children(func() { ui.Icon(icClose).Style(s.FontSize(16)) }).
+						OnClick(func() { open.Set(false) })
+				})
+				ui.Row().Style(s.Grow(1), s.Width(s.Fill), s.Align(s.Stretch)).Children(func() {
+					a.settingsNav()
+					ui.ScrollView().Key("set-page").Style(s.Grow(1), s.MinWidth(0), s.Padding(28, 40), s.Gap(22)).Children(func() {
+						a.region(func() any { return a.settings.page }, a.settingsPageView)
+					})
 				})
 			})
 		})
@@ -129,95 +137,94 @@ func (a *App) settingsSheet(c *ui.Context) {
 }
 
 // settingsNav is search and the list of pages, or the pages search found.
-func (a *App) settingsNav(c *ui.Context) {
-	p := pal(c)
-	ui.Column(c).Width(248).Shrink(0).Padding(14, 12).Gap(2).Background(p.subtle).BorderWidth(0, 1, 0, 0).BorderColor(p.border).Children(func() {
-		ui.SearchField(c.Key("set-search"), &a.settings.query).Placeholder(L.SearchSettings()).Margin(0, 0, 12, 0)
-		found := matches(a.settings.query)
-		item := func(pg settingsPage, dotted bool) {
-			if a.settings.query != "" && !found[pg] {
-				return
-			}
-			on := a.settings.page == pg
-			b := ui.ButtonBase(c.Key("set-nav-"+itoa(int(pg)))).Height(34).Padding(0, 10).Radius(radiusCtl).Selected(on).Label(pg.name())
-			switch {
-			case on:
-				b.Background(p.tint)
-			case b.Hovered():
-				b.Background(p.hover)
-			}
-			b.Children(func() {
-				ui.Row(c).FillWidth().Gap(8).Children(func() {
-					t := ui.Text(c, pg.name()).Grow(1)
-					if on {
-						t.FontWeight(600).TextColor(p.accentText)
+// The field stays outside the list, so typing never makes it again.
+func (a *App) settingsNav() {
+	p := pal()
+	ui.Column().Style(s.Width(248), s.NoShrink(true), s.Padding(14, 12), s.Gap(2), s.Background(p.subtle), s.BorderWidth(0, 1, 0, 0), s.BorderColor(p.border)).Children(func() {
+		ui.SearchField(a.settings.query).Placeholder(L.SearchSettings()).Key("set-search").Style(s.Margin(0, 0, 12, 0))
+		a.region(func() any {
+			return fmt.Sprint(a.settings.page, a.settings.query.Get(), a.upd.available != nil)
+		}, func() {
+			query := a.settings.query.Peek()
+			found := matches(query)
+			item := func(pg settingsPage, dotted bool) {
+				if query != "" && !found[pg] {
+					return
+				}
+				on := a.settings.page == pg
+				// Selected draws the accent while checked; the design's tint is
+				// a Checked style over it.
+				look := s.Of(s.Hover(s.Background(p.hover)), s.Checked(s.Background(p.tint), s.TextColor(p.accentText)))
+				ui.ButtonBase().Key("set-nav-"+itoa(int(pg))).Label(pg.name()).Selected(on).Style(s.Height(34), s.Padding(0, 10), s.Radius(radiusCtl), look).Children(func() {
+					ui.Row().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
+						t := ui.Text(pg.name()).Style(s.Grow(1))
+						if on {
+							t.Style(s.FontWeight(600), s.TextColor(p.accentText))
+						}
+						if dotted {
+							dot(p.accent, false)
+						}
+					})
+				}).OnClick(a.act(func() {
+					a.settings.page = pg
+					if pg == spDiagnostics {
+						a.loadDiagnostics()
 					}
-					if dotted {
-						dot(c, p.accent, false)
-					}
-				})
-			})
-			if b.Clicked() {
-				a.settings.page = pg
-				if pg == spDiagnostics {
-					a.loadDiagnostics()
+				}))
+			}
+			group := func(name string) {
+				if query == "" {
+					muted(name, fontSmall).Style(s.FontWeight(600), s.Padding(10, 10, 4, 10))
 				}
 			}
-		}
-		group := func(name string) {
-			if a.settings.query == "" {
-				muted(c, name, fontSmall).FontWeight(600).Padding(10, 10, 4, 10)
+			if query != "" && len(found) == 0 {
+				muted(L.NoSettingsFound(), 13).Style(s.Padding(6, 10))
 			}
-		}
-		if a.settings.query != "" && len(found) == 0 {
-			muted(c, L.NoSettingsFound(), 13).Padding(6, 10)
-		}
-		group(L.GroupPreferences())
-		item(spGeneral, false)
-		item(spNotifications, false)
-		group(L.GroupSync())
-		item(spSync, false)
-		item(spNetwork, false)
-		group("Nextcloud MyGo")
-		item(spAbout, a.upd.available != nil)
-		item(spDiagnostics, false)
+			group(L.GroupPreferences())
+			item(spGeneral, false)
+			item(spNotifications, false)
+			group(L.GroupSync())
+			item(spSync, false)
+			item(spNetwork, false)
+			group("Nextcloud MyGo")
+			item(spAbout, a.upd.available != nil)
+			item(spDiagnostics, false)
+		})
 	})
 }
 
 // settingsPageView is the page chosen: a title and a sentence, then its
 // sections of rows.
-func (a *App) settingsPageView(c *ui.Context) {
+func (a *App) settingsPageView() {
 	head := func(about string) {
-		ui.Column(c).Gap(4).MaxWidth(720).FillWidth().Children(func() {
-			ui.Text(c, a.settings.page.name()).FontSize(22).FontWeight(600).Level(2)
-			muted(c, about, fontBody)
+		ui.Column().Style(s.Gap(4), s.MaxWidth(720), s.Width(s.Fill)).Children(func() {
+			ui.Text(a.settings.page.name()).Style(s.FontSize(22), s.FontWeight(600)).Level(2)
+			muted(about, fontBody)
 		})
 	}
 	switch a.settings.page {
 	case spNotifications:
 		head(L.NotificationsAbout())
-		a.notificationsPage(c)
+		a.notificationsPage()
 	case spSync:
 		head(L.SyncAbout())
-		a.syncSettingsPage(c)
+		a.syncSettingsPage()
 	case spNetwork:
 		head(L.NetworkSettingsAbout())
-		section(c, "", func(r *rows) {
-			r.row(c, "set-net", icGlobe, L.NetworkSettingsRow(), L.NetworkSettingsHint(), func() {
-				if button(c, "set-net-open", L.ActionOpenNetwork(), nil).Clicked() {
-					a.settings.open, a.page = false, pageNetwork
-				}
+		section("", func(r *rows) {
+			r.row("set-net", icGlobe, L.NetworkSettingsRow(), L.NetworkSettingsHint(), func() {
+				button("set-net-open", L.ActionOpenNetwork(), nil).OnClick(a.act(func() { a.settings.open, a.page = false, pageNetwork }))
 			})
 		})
 	case spAbout:
 		head(L.AboutAbout())
-		a.aboutPage(c)
+		a.aboutPage()
 	case spDiagnostics:
 		head(L.DiagnosticsAbout())
-		a.diagnosticsPage(c)
+		a.diagnosticsPage()
 	default:
 		head(L.GeneralAbout())
-		a.generalPage(c)
+		a.generalPage()
 	}
 }
 
@@ -227,43 +234,42 @@ type rows struct {
 }
 
 // row is an icon tile, a title over one sentence, and its control.
-func (r *rows) row(c *ui.Context, key string, icon *ui.SVG, title, hint string, control func()) {
-
-	p := pal(c)
-	e := ui.Row(c.Key(key)).FillWidth().Gap(14).Padding(12, 16)
+func (r *rows) row(key string, icon *ui.SVG, title, hint string, control func()) {
+	p := pal()
+	look := s.Of()
 	if r.n > 0 {
-		e.BorderWidth(1, 0, 0, 0).BorderColor(p.hover)
+		look = s.Of(s.BorderWidth(1, 0, 0, 0), s.BorderColor(p.hover))
 	}
 	r.n++
-	e.Children(func() {
-		tile(c, icon, 32, p.hover, p.text)
-		ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-			ui.Text(c, title).FontWeight(600)
+	ui.Row().Key(key).Style(s.Width(s.Fill), s.Gap(14), s.Padding(12, 16), look).Children(func() {
+		tile(icon, 32, p.hover, p.text)
+		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+			ui.Text(title).Style(s.FontWeight(600))
 			if hint != "" {
-				muted(c, hint, 13).Wrap()
+				muted(hint, 13).Style(s.Wrap(true))
 			}
 		})
-		ui.Row(c).Gap(8).Shrink(0).Children(control)
+		ui.Row().Style(s.Gap(8), s.NoShrink(true)).Children(control)
 	})
 }
 
 // section is a muted title over a rounded list of rows.
-func section(c *ui.Context, title string, build func(r *rows)) {
-	p := pal(c)
-	ui.Column(c).Gap(8).MaxWidth(720).FillWidth().Children(func() {
+func section(title string, build func(r *rows)) {
+	p := pal()
+	ui.Column().Style(s.Gap(8), s.MaxWidth(720), s.Width(s.Fill)).Children(func() {
 		if title != "" {
-			muted(c, title, 13).FontWeight(600)
+			muted(title, 13).Style(s.FontWeight(600))
 		}
-		ui.Column(c).FillWidth().Border(1, p.border).Radius(radiusCard).Clip().Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.BorderWidth(1), s.BorderColor(p.border), s.Radius(radiusCard), s.Overflow(s.Clip)).Children(func() {
 			build(&rows{})
 		})
 	})
 }
 
-func (a *App) generalPage(c *ui.Context) {
-	section(c, L.SectionLanguageLook(), func(r *rows) {
-		r.row(c, "set-lang", icLanguage, L.Language(), L.LanguageHint(), func() { a.languageSelect(c, "set-lang-sel") })
-		r.row(c, "set-theme", icContrast, L.Appearance(), L.AppearanceHint(), func() {
+func (a *App) generalPage() {
+	section(L.SectionLanguageLook(), func(r *rows) {
+		r.row("set-lang", icLanguage, L.Language(), L.LanguageHint(), func() { a.languageSelect("set-lang-sel") })
+		r.row("set-theme", icContrast, L.Appearance(), L.AppearanceHint(), func() {
 			themes := []string{"system", "light", "dark"}
 			cur := 0
 			for i, t := range themes {
@@ -271,58 +277,73 @@ func (a *App) generalPage(c *ui.Context) {
 					cur = i
 				}
 			}
-			if ui.Segmented(c.Key("set-theme-seg"), &cur, L.ThemeSystem(), L.ThemeLight(), L.ThemeDark()).Label(L.Appearance()).Changed() {
+			sel := ui.NewSignal(cur)
+			ui.Segmented(sel, L.ThemeSystem(), L.ThemeLight(), L.ThemeDark()).Key("set-theme-seg").Label(L.Appearance()).OnChange(a.act(func() {
 				pr := a.prefs
-				pr.Theme = themes[cur]
+				pr.Theme = themes[sel.Peek()]
 				a.setPrefs(pr)
 				ApplyTheme(pr.Theme)
-			}
+			}))
 		})
 	})
-	section(c, L.SectionStartClose(), func(r *rows) {
-		r.row(c, "set-login", icPower, L.OpenAtSignIn(), L.OpenAtSignInHint(), func() {
-			on := a.openAtLogin()
-			// The switch reads Windows' Run entry each frame, so one that
-			// could not be changed shows as it is, and says so.
-			if ui.Switch(c.Key("set-login-sw"), &on).Label(L.OpenAtSignIn()).Changed() && a.window != nil {
-				if err := mygo.App.SetOpenAtLogin(on); err != nil {
+	section(L.SectionStartClose(), func(r *rows) {
+		r.row("set-login", icPower, L.OpenAtSignIn(), L.OpenAtSignInHint(), func() {
+			// The switch starts from Windows' Run entry, and goes back to it
+			// when it could not be changed, saying so.
+			on := ui.NewSignal(a.openAtLogin())
+			ui.Switch(on, "").Key("set-login-sw").Label(L.OpenAtSignIn()).OnChange(a.act(func() {
+				if a.window == nil {
+					return
+				}
+				if err := mygo.App.SetOpenAtLogin(on.Peek()); err != nil {
+					on.Set(a.openAtLogin())
 					a.setToast(L.ToastFailed())
 				}
-			}
+			}))
 		})
-		r.row(c, "set-tray", icTray, L.StartInTray(), L.StartInTrayHint(), func() {
-			on := a.prefs.StartInTray
-			if ui.Switch(c.Key("set-tray-sw"), &on).Label(L.StartInTray()).Changed() {
-				pr := a.prefs
-				pr.StartInTray = on
-				a.setPrefs(pr)
-			}
+		r.row("set-tray", icTray, L.StartInTray(), L.StartInTrayHint(), func() {
+			a.prefSwitch("set-tray-sw", L.StartInTray(), func(p *Prefs) *bool { return &p.StartInTray })
 		})
-		r.row(c, "set-close", icWinX, L.CloseButton(), L.CloseButtonHint(), func() {
+		r.row("set-close", icWinX, L.CloseButton(), L.CloseButtonHint(), func() {
 			opts := []string{L.CloseKeepsTray(), L.CloseCloses()}
 			cur := opts[0]
 			if a.prefs.CloseQuits {
 				cur = opts[1]
 			}
-			if ui.Select(c.Key("set-close-sel"), &cur, opts).Label(L.CloseButton()).MinWidth(200).Changed() {
+			sel := ui.NewSignal(cur)
+			ui.Select(sel, opts).Key("set-close-sel").Label(L.CloseButton()).Style(s.MinWidth(200)).OnChange(a.act(func() {
 				pr := a.prefs
-				pr.CloseQuits = cur == opts[1]
+				pr.CloseQuits = sel.Peek() == opts[1]
 				a.setPrefs(pr)
-			}
+			}))
 		})
 	})
-	section(c, L.SectionSetup(), func(r *rows) {
-		hint := L.AddAnotherAccountHint()
-		if !a.canAddAccount() {
-			hint = L.OneAccountOnly()
-		}
-		r.row(c, "set-add", icPlus, L.AddAnotherAccount(), hint, func() {
-			if button(c, "set-add-btn", L.ActionAddAccountShort(), nil).Disabled(!a.canAddAccount()).Clicked() {
-				a.settings.open = false
-				a.startSetup()
+	show(a, a.canAddAccount, func(can bool) {
+		section(L.SectionSetup(), func(r *rows) {
+			hint := L.AddAnotherAccountHint()
+			if !can {
+				hint = L.OneAccountOnly()
 			}
+			r.row("set-add", icPlus, L.AddAnotherAccount(), hint, func() {
+				button("set-add-btn", L.ActionAddAccountShort(), nil).Disabled(!can).OnClick(a.act(func() {
+					a.settings.open = false
+					a.startSetup()
+				}))
+			})
 		})
 	})
+}
+
+// prefSwitch is a switch of one setting: it edits a copy of the settings,
+// then saves it whole.
+func (a *App) prefSwitch(key, label string, field func(*Prefs) *bool) {
+	pr := a.prefs
+	on := ui.NewSignal(*field(&pr))
+	ui.Switch(on, "").Key(key).Label(label).OnChange(a.act(func() {
+		pr := a.prefs
+		*field(&pr) = on.Peek()
+		a.setPrefs(pr)
+	}))
 }
 
 // openAtLogin reads whether Windows starts the app at sign-in; tests have
@@ -334,16 +355,10 @@ func (a *App) openAtLogin() bool {
 	return mygo.App.OpenAtLogin()
 }
 
-func (a *App) notificationsPage(c *ui.Context) {
-	section(c, L.SectionNotify(), func(r *rows) {
-		// Each switch edits a copy of the settings, then saves it whole.
+func (a *App) notificationsPage() {
+	section(L.SectionNotify(), func(r *rows) {
 		toggle := func(key string, icon *ui.SVG, title, hint string, field func(*Prefs) *bool) {
-			r.row(c, key, icon, title, hint, func() {
-				pr := a.prefs
-				if ui.Switch(c.Key(key+"-sw"), field(&pr)).Label(title).Changed() {
-					a.setPrefs(pr)
-				}
-			})
+			r.row(key, icon, title, hint, func() { a.prefSwitch(key+"-sw", title, field) })
 		}
 		toggle("n-dec", icTrash, L.NotifyDecisions(), L.NotifyDecisionsHint(), func(p *Prefs) *bool { return &p.NotifyDecisions })
 		toggle("n-sign", icLock, L.NotifySignIn(), L.NotifySignInHint(), func(p *Prefs) *bool { return &p.NotifySignIn })
@@ -352,99 +367,117 @@ func (a *App) notificationsPage(c *ui.Context) {
 	})
 }
 
-func (a *App) syncSettingsPage(c *ui.Context) {
-	p := pal(c)
-	section(c, L.SectionSyncAll(), func(r *rows) {
-		r.row(c, "set-pause", icPause, L.PauseEverything(), L.PauseEverythingHint(), func() {
-			on := a.snap.Daemon.AllPaused
-			if ui.Switch(c.Key("set-pause-sw"), &on).Label(L.PauseEverything()).Disabled(a.busy["all"]).Changed() {
-				cmd := a.client.ResumeAll
-				if on {
-					cmd = a.client.PauseAll
-				}
-				a.do("all", cmd, nil)
-			}
+func (a *App) syncSettingsPage() {
+	p := pal()
+	section(L.SectionSyncAll(), func(r *rows) {
+		r.row("set-pause", icPause, L.PauseEverything(), L.PauseEverythingHint(), func() {
+			// Pause all also changes from the tray: the switch follows SyncD.
+			show(a, func() bool { return a.snap.Daemon.AllPaused }, func(paused bool) {
+				on := ui.NewSignal(paused)
+				ui.Switch(on, "").Key("set-pause-sw").Label(L.PauseEverything()).Disabled(follow(a, func() bool { return a.busy["all"] })).OnChange(a.act(func() {
+					cmd := a.client.ResumeAll
+					if on.Peek() {
+						cmd = a.client.PauseAll
+					}
+					a.do("all", cmd, nil)
+				}))
+			})
 		})
-		r.row(c, "set-protect", icShield, L.DeletionProtection(), L.DeletionProtectionHint(), func() {
-			pill(c, L.AlwaysOn(), p.tint, p.accentText)
+		r.row("set-protect", icShield, L.DeletionProtection(), L.DeletionProtectionHint(), func() {
+			pill(L.AlwaysOn(), p.tint, p.accentText)
 		})
 	})
 }
 
-func (a *App) aboutPage(c *ui.Context) {
-	p := pal(c)
-	u := &a.upd
-	ui.Column(c).Gap(8).MaxWidth(720).FillWidth().Children(func() {
-		muted(c, L.SectionUpdates(), 13).FontWeight(600)
-		switch {
-		case !updatesEnabled():
-			ui.Row(c).FillWidth().Gap(10).Padding(12, 16).Radius(radiusCard).Background(p.subtle).Children(func() {
-				ui.Icon(c, icInfo).FontSize(16).TextColor(p.muted)
-				muted(c, L.UpdatesOff(), 13).Wrap()
-			})
-		case u.available != nil:
-			ui.Row(c).FillWidth().Gap(14).Padding(14, 16).Radius(radiusCard).Border(1, p.tintBorder).Background(p.tint.Alpha(0.35)).Children(func() {
-				tile(c, icDownload, 32, p.accent, p.onAccent)
-				ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-					ui.Text(c, L.UpdateAvailable(u.available.Version)).FontWeight(600)
-					muted(c, L.UpdateAvailableHint(), 13).Wrap()
-					if u.postponed {
-						ui.Text(c, waitWords(u.deletion)).FontSize(13).TextColor(p.warn).Wrap()
-					}
-				})
-				if u.postponed && u.deletion && button(c, "upd-review", L.ActionReview(), nil).Clicked() {
-					a.settings.open, a.page = false, pageActivity
-				}
-				label := L.ActionInstallRestart()
-				if u.installing {
-					label = L.Installing()
-				}
-				if primary(c, "upd-install", label, nil).Disabled(u.installing).Clicked() {
-					a.installUpdate()
-				}
-			})
-		}
-		section(c, "", func(r *rows) {
-			hint := L.NotChecked()
+// updateLook is what the About page's updates part shows.
+type updateLook struct {
+	enabled, checking, installing bool
+	available                     string
+	postponed, deletion           bool
+	hint                          string
+}
+
+func (a *App) aboutPage() {
+	p := pal()
+	ui.Column().Style(s.Gap(8), s.MaxWidth(720), s.Width(s.Fill)).Children(func() {
+		muted(L.SectionUpdates(), 13).Style(s.FontWeight(600))
+		show(a, func() updateLook {
+			u := a.upd
+			l := updateLook{enabled: updatesEnabled(), checking: u.checking, installing: u.installing, postponed: u.postponed, deletion: u.deletion}
+			if u.available != nil {
+				l.available = u.available.Version
+			}
+			l.hint = L.NotChecked()
 			if !a.prefs.CheckedAt.IsZero() {
-				hint = L.LastChecked(ago(a.prefs.CheckedAt, time.Now()))
-			}
-			if u.available == nil && !a.prefs.CheckedAt.IsZero() {
-				hint = L.UpToDateApp() + " " + hint
-			}
-			r.row(c, "upd-daily", icRefresh, L.CheckDaily(), hint, func() {
-				if button(c, "upd-check", L.ActionCheckNow(), nil).Disabled(!updatesEnabled() || u.checking).Clicked() {
-					a.checkUpdate()
+				l.hint = L.LastChecked(ago(a.prefs.CheckedAt, time.Now()))
+				if u.available == nil {
+					l.hint = L.UpToDateApp() + " " + l.hint
 				}
-				on := a.prefs.CheckUpdates
-				if ui.Switch(c.Key("upd-daily-sw"), &on).Label(L.CheckDaily()).Disabled(!updatesEnabled()).Changed() {
-					pr := a.prefs
-					pr.CheckUpdates = on
-					a.setPrefs(pr)
-				}
-			})
-			r.row(c, "upd-auto", icClock, L.AutoInstall(), L.AutoInstallHint(), func() {
-				modes := []string{"never", "idle", "daily"}
-				opts := []string{L.AutoNever(), L.AutoIdle(), L.AutoDaily()}
-				cur := opts[0]
-				for i, m := range modes {
-					if m == a.prefs.AutoInstall {
-						cur = opts[i]
+			}
+			return l
+		}, func(l updateLook) {
+			switch {
+			case !l.enabled:
+				ui.Row().Style(s.Width(s.Fill), s.Gap(10), s.Padding(12, 16), s.Radius(radiusCard), s.Background(p.subtle)).Children(func() {
+					ui.Icon(icInfo).Style(s.FontSize(16), s.TextColor(p.muted))
+					muted(L.UpdatesOff(), 13).Style(s.Wrap(true))
+				})
+			case l.available != "":
+				ui.Row().Style(s.Width(s.Fill), s.Gap(14), s.Padding(14, 16), s.Radius(radiusCard), s.BorderWidth(1), s.BorderColor(p.tintBorder), s.Background(p.tint.Alpha(0.35))).Children(func() {
+					tile(icDownload, 32, p.accent, p.onAccent)
+					ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+						ui.Text(L.UpdateAvailable(l.available)).Style(s.FontWeight(600))
+						muted(L.UpdateAvailableHint(), 13).Style(s.Wrap(true))
+						if l.postponed {
+							ui.Text(waitWords(l.deletion)).Style(s.FontSize(13), s.TextColor(p.warn), s.Wrap(true))
+						}
+					})
+					if l.postponed && l.deletion {
+						button("upd-review", L.ActionReview(), nil).OnClick(a.act(func() { a.settings.open, a.page = false, pageActivity }))
 					}
-				}
-				if ui.Select(c.Key("upd-auto-sel"), &cur, opts).Label(L.AutoInstall()).MinWidth(210).Disabled(!a.prefs.CheckUpdates || !updatesEnabled()).Changed() {
-					for i, o := range opts {
-						if o == cur {
-							pr := a.prefs
-							pr.AutoInstall = modes[i]
-							a.setPrefs(pr)
+					label := L.ActionInstallRestart()
+					if l.installing {
+						label = L.Installing()
+					}
+					primary("upd-install", label, nil).Disabled(l.installing).OnClick(a.act(a.installUpdate))
+				})
+			}
+			section("", func(r *rows) {
+				r.row("upd-daily", icRefresh, L.CheckDaily(), l.hint, func() {
+					button("upd-check", L.ActionCheckNow(), nil).Disabled(!l.enabled || l.checking).OnClick(a.act(a.checkUpdate))
+					on := ui.NewSignal(a.prefs.CheckUpdates)
+					ui.Switch(on, "").Key("upd-daily-sw").Label(L.CheckDaily()).Disabled(!l.enabled).OnChange(a.act(func() {
+						pr := a.prefs
+						pr.CheckUpdates = on.Peek()
+						a.setPrefs(pr)
+					}))
+				})
+				r.row("upd-auto", icClock, L.AutoInstall(), L.AutoInstallHint(), func() {
+					modes := []string{"never", "idle", "daily"}
+					opts := []string{L.AutoNever(), L.AutoIdle(), L.AutoDaily()}
+					cur := opts[0]
+					for i, m := range modes {
+						if m == a.prefs.AutoInstall {
+							cur = opts[i]
 						}
 					}
-				}
+					sel := ui.NewSignal(cur)
+					ui.Select(sel, opts).Key("upd-auto-sel").Label(L.AutoInstall()).Style(s.MinWidth(210)).
+						Disabled(follow(a, func() bool { return !a.prefs.CheckUpdates || !updatesEnabled() })).OnChange(a.act(func() {
+						for i, o := range opts {
+							if o == sel.Peek() {
+								pr := a.prefs
+								pr.AutoInstall = modes[i]
+								a.setPrefs(pr)
+							}
+						}
+					}))
+				})
 			})
 		})
 	})
-	section(c, "Nextcloud MyGo", func(r *rows) {
+	type about struct{ version, state string }
+	show(a, func() about {
 		d := a.snap.Daemon
 		state := L.SyncdNotConnected()
 		switch {
@@ -455,15 +488,17 @@ func (a *App) aboutPage(c *ui.Context) {
 		case d.StartupState != "":
 			state = L.SyncdWithoutState()
 		}
-		r.row(c, "ab-version", icInfo, L.VersionRow(version.Version), L.VersionHint(platformName(), a.snap.Daemon.Version, state), func() {
-			if link(c, "ab-source", L.ActionSourceCode()).Clicked() {
-				a.async(func() { _ = mygo.Shell.OpenExternal(sourceURL) })
-			}
-		})
-		r.row(c, "ab-license", icDoc, L.LicenseRow(), L.LicenseHint(), func() {
-			if button(c, "ab-licenses", L.ActionLicenses(), nil).Clicked() {
-				a.async(func() { _ = mygo.Shell.OpenExternal(sourceURL + "/blob/main/THIRD_PARTY_NOTICES.md") })
-			}
+		return about{d.Version, state}
+	}, func(ab about) {
+		section("Nextcloud MyGo", func(r *rows) {
+			r.row("ab-version", icInfo, L.VersionRow(version.Version), L.VersionHint(platformName(), ab.version, ab.state), func() {
+				link("ab-source", L.ActionSourceCode()).OnClick(func() { a.async(func() { _ = mygo.Shell.OpenExternal(sourceURL) }) })
+			})
+			r.row("ab-license", icDoc, L.LicenseRow(), L.LicenseHint(), func() {
+				button("ab-licenses", L.ActionLicenses(), nil).OnClick(func() {
+					a.async(func() { _ = mygo.Shell.OpenExternal(sourceURL + "/blob/main/THIRD_PARTY_NOTICES.md") })
+				})
+			})
 		})
 	})
 }
@@ -508,52 +543,61 @@ func (a *App) loadDiagnostics() {
 // diagnosticsPage is SyncD's own state as it reports it, and the support
 // bundle it makes. Diagnostics may show codes, IDs, epochs and paths; the
 // rest of the interface never does.
-func (a *App) diagnosticsPage(c *ui.Context) {
-	p := pal(c)
-	section(c, L.SectionDiagnostics(), func(r *rows) {
-		r.row(c, "dg-syncd", icPulse, L.SyncServiceRow(), L.SyncServiceHint(), func() {
-			if button(c, "dg-refresh", L.ActionRefresh(), icRefresh).Disabled(a.busy["diag"]).Clicked() {
-				a.loadDiagnostics()
-			}
+func (a *App) diagnosticsPage() {
+	p := pal()
+	section(L.SectionDiagnostics(), func(r *rows) {
+		r.row("dg-syncd", icPulse, L.SyncServiceRow(), L.SyncServiceHint(), func() {
+			button("dg-refresh", L.ActionRefresh(), icRefresh).Disabled(follow(a, func() bool { return a.busy["diag"] })).OnClick(a.act(a.loadDiagnostics))
 		})
-		r.row(c, "dg-bundle", icArchive, L.SupportBundle(), L.SupportBundleHint(), func() {
-			if button(c, "dg-export", L.ActionExport(), nil).Disabled(a.busy["export"] || a.snap.Daemon.Demo || a.snap.Daemon.StartupState == "").Clicked() {
-				a.do("export", a.exportBundle, nil)
-			}
+		r.row("dg-bundle", icArchive, L.SupportBundle(), L.SupportBundleHint(), func() {
+			button("dg-export", L.ActionExport(), nil).Disabled(follow(a, func() bool {
+				return a.busy["export"] || a.snap.Daemon.Demo || a.snap.Daemon.StartupState == ""
+			})).OnClick(a.act(func() { a.do("export", a.exportBundle, nil) }))
 		})
 	})
-	if a.diag.bundle != "" {
-		ui.Row(c).MaxWidth(720).FillWidth().Gap(10).Padding(12, 16).Radius(radiusCard).Background(p.subtle).Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-				ui.Text(c, L.BundleSaved()).FontSize(13).FontWeight(600)
-				muted(c, a.diag.bundle, fontSmall).Wrap()
+	a.region(func() any { return a.diag.bundle }, func() {
+		bundle := a.diag.bundle
+		if bundle == "" {
+			return
+		}
+		ui.Row().Style(s.MaxWidth(720), s.Width(s.Fill), s.Gap(10), s.Padding(12, 16), s.Radius(radiusCard), s.Background(p.subtle)).Children(func() {
+			ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+				ui.Text(L.BundleSaved()).Style(s.FontSize(13), s.FontWeight(600))
+				muted(bundle, fontSmall).Style(s.Wrap(true))
 			})
-			if button(c, "dg-bundle-open", L.ActionOpenFolder(), nil).Clicked() {
-				a.openPath(filepath.Dir(a.diag.bundle))
-			}
-			if button(c, "dg-bundle-copy", L.ActionCopyPath(), nil).Clicked() {
-				mygo.Clipboard.WriteText(a.diag.bundle)
+			button("dg-bundle-open", L.ActionOpenFolder(), nil).OnClick(func() { a.openPath(filepath.Dir(bundle)) })
+			button("dg-bundle-copy", L.ActionCopyPath(), nil).OnClick(a.act(func() {
+				a.copyText(bundle)
 				a.setToast(L.ToastCopied())
-			}
+			}))
 		})
-	}
-	if a.diag.failed != "" {
-		ui.Text(c, a.diag.failed).FontSize(13).TextColor(p.danger).Wrap().MaxWidth(720)
-	}
+	})
+	a.region(func() any { return a.diag.failed }, func() {
+		if a.diag.failed != "" {
+			ui.Text(a.diag.failed).Style(s.FontSize(13), s.TextColor(p.danger), s.Wrap(true), s.MaxWidth(720))
+		}
+	})
 	grid := func(rows [][2]string) {
-		ui.Grid(c).ColumnTracks(ui.Fixed(170), ui.Fr(1)).GapY(6).GapX(12).MaxWidth(720).FillWidth().Padding(12, 16).Radius(radiusCard).Border(1, p.border).Children(func() {
+		ui.Box().Style(s.Columns(s.Tracks(s.Fixed(170), s.Fr(1))), s.GapY(6), s.GapX(12), s.MaxWidth(720), s.Width(s.Fill), s.Padding(12, 16),
+			s.Radius(radiusCard), s.BorderWidth(1), s.BorderColor(p.border)).Children(func() {
 			for _, r := range rows {
-				muted(c, r[0], 13)
-				ui.Text(c, r[1]).FontSize(13).Selectable().Wrap()
+				muted(r[0], 13)
+				ui.Text(r[1]).Style(s.FontSize(13), s.Wrap(true)).Selectable()
 			}
 		})
 	}
 	// What this start of SyncD migrated from and its self-check (1.9), and
 	// why the last connection ended: for support, never shown elsewhere.
-	if rows := connectionRows(a.snap.Daemon.StartupReport, a.client); len(rows) > 0 {
-		grid(rows)
-	}
-	if d := a.diag.reading; d != nil {
+	a.region(func() any { return fmt.Sprint(connectionRows(a.snap.Daemon.StartupReport, a.client)) }, func() {
+		if rows := connectionRows(a.snap.Daemon.StartupReport, a.client); len(rows) > 0 {
+			grid(rows)
+		}
+	})
+	a.region(func() any { return a.diag.reading }, func() {
+		d := a.diag.reading
+		if d == nil {
+			return
+		}
 		grid([][2]string{
 			{L.DiagVersion(), d.Version + " · " + d.Protocol},
 			{L.DiagStartup(), string(d.StartupState) + " · " + strconv.FormatBool(d.StateAvailable) + " " + d.ReasonCode},
@@ -570,7 +614,7 @@ func (a *App) diagnosticsPage(c *ui.Context) {
 				{L.DiagTotals(), L.DiagTotalsValue(u(f.Requests), u(f.TransportFailures), size(int64(f.UploadBytes)), size(int64(f.DownloadBytes)))},
 			})
 		}
-	}
+	})
 }
 
 // connectionRows are Diagnostics' rows for SyncD's start report and, for

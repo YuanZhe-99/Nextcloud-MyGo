@@ -42,7 +42,10 @@ func recApp(t *testing.T) (*App, *recClient) {
 	t.Helper()
 	rc := &recClient{Mock: syncd.NewMock(true, nil)}
 	a := New(rc, "")
-	a.later = func(fn func()) { fn() }
+	a.later = func(fn func()) {
+		fn()
+		a.changed()
+	}
 	a.async = func(fn func()) { fn() }
 	a.openURL = func(string) {}
 	a.Start()
@@ -146,10 +149,11 @@ func TestDuplicateAccountSaysSo(t *testing.T) {
 	a, rc := recApp(t)
 	rc.loginErr = syncd.ErrAccountExists
 	a.startSetup()
-	a.setup.server = "cloud.example.com"
+	a.setup.server.Set("cloud.example.com")
 	tt := ui.NewTester(a.view, 1200, 780)
 	tt.Frame()
 	a.beginLogin()
+	a.changed()
 	tt.Frame()
 	if a.setup.step != stepServer || a.setup.failed != L.ReasonAccountExists() {
 		t.Fatalf("step %d, failed %q", a.setup.step, a.setup.failed)
@@ -208,6 +212,7 @@ func TestFolderStates(t *testing.T) {
 			tt := ui.NewTester(a.view, 1200, 780)
 			for _, pg := range []page{pageOverview, pageFolders} {
 				a.page = pg
+				a.changed()
 				tt.Frame()
 				if !slices.ContainsFunc(c.texts, tt.HasText) {
 					t.Fatalf("page %d shows none of %q", pg, c.texts)
@@ -251,8 +256,9 @@ func TestFolderModeOffered(t *testing.T) {
 			}
 			a.setup.chosen = map[string]bool{"/Work": true}
 			if c.choose != "" {
-				a.setup.mode = slices.Index(folderModes, c.choose)
+				a.setup.mode.Set(slices.Index(folderModes, c.choose))
 			}
+			a.changed()
 			tt.Frame()
 			if err := tt.Click(L.ActionStartSyncing()); err != nil {
 				t.Fatal(err)
@@ -264,6 +270,7 @@ func TestFolderModeOffered(t *testing.T) {
 						t.Fatalf("mode = %q, want %q", f.Mode, c.want)
 					}
 					a.page = pageFolders
+					a.changed()
 					tt.Frame()
 					if c.virtual && !tt.HasText(modeWord(f)) {
 						t.Fatal("the folder's mode is not shown")
@@ -420,12 +427,14 @@ func TestDiagnosticsStartupAndDisconnect(t *testing.T) {
 	tt := ui.NewTester(a.view, 1200, 780)
 	for _, pg := range []page{pageOverview, pageFolders, pageNetwork, pageActivity} {
 		a.page = pg
+		a.changed()
 		tt.Frame()
 		if tt.HasText(L.DiagSelfCheck()) || tt.HasText(L.DiagDisconnect()) {
 			t.Fatalf("page %d shows Diagnostics' rows", pg)
 		}
 	}
 	a.openSettings(spDiagnostics)
+	a.changed()
 	tt.Frame()
 	for _, want := range []string{L.DiagSelfCheck(), L.DiagUpgradeValue("—", "10", "11"), L.DiagDisconnect(), "eof"} {
 		if !tt.HasText(want) {
@@ -445,13 +454,13 @@ func TestDiagnosticsStartupAndDisconnect(t *testing.T) {
 func TestNewFolderDefaultsOnDemand(t *testing.T) {
 	a, _ := testApp(t, true)
 	a.startSetup()
-	if folderModes[a.setup.mode] != syncd.FolderOnDemand {
-		t.Fatalf("first-run setup starts with %q", folderModes[a.setup.mode])
+	if folderModes[a.setup.mode.Peek()] != syncd.FolderOnDemand {
+		t.Fatalf("first-run setup starts with %q", folderModes[a.setup.mode.Peek()])
 	}
-	a.setup.mode = slices.Index(folderModes, syncd.FolderFull)
+	a.setup.mode.Set(slices.Index(folderModes, syncd.FolderFull))
 	a.startAddFolders("a-home")
-	if folderModes[a.setup.mode] != syncd.FolderOnDemand {
-		t.Fatalf("adding a folder starts with %q", folderModes[a.setup.mode])
+	if folderModes[a.setup.mode.Peek()] != syncd.FolderOnDemand {
+		t.Fatalf("adding a folder starts with %q", folderModes[a.setup.mode.Peek()])
 	}
 }
 
@@ -502,7 +511,10 @@ func TestConversionNoteStaysClosed(t *testing.T) {
 	dir := t.TempDir()
 	open := func() (*App, *ui.Tester) {
 		a := New(syncd.NewMock(true, nil), dir)
-		a.later = func(fn func()) { fn() }
+		a.later = func(fn func()) {
+			fn()
+			a.changed()
+		}
 		a.async = func(fn func()) { fn() }
 		a.openURL = func(string) {}
 		a.Start()

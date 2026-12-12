@@ -36,7 +36,9 @@ func In(locale string) Messages { return Messages{locale} }
 
 // NavOverview says "Overview"
 // in the language the app shows.
-func NavOverview() string { return In(i18n.Locale()).NavOverview() }
+func NavOverview() string {
+	return i18n.Say(func(l string) string { return In(l).NavOverview() })
+}
 
 // NavOverview says "Overview"
 // in the language of msgs.
@@ -46,7 +48,9 @@ func (msgs Messages) NavOverview() string {
 
 // NavFolders says "Accounts & folders"
 // in the language the app shows.
-func NavFolders() string { return In(i18n.Locale()).NavFolders() }
+func NavFolders() string {
+	return i18n.Say(func(l string) string { return In(l).NavFolders() })
+}
 
 // NavFolders says "Accounts & folders"
 // in the language of msgs.
@@ -56,7 +60,9 @@ func (msgs Messages) NavFolders() string {
 
 // NavNetwork says "Network"
 // in the language the app shows.
-func NavNetwork() string { return In(i18n.Locale()).NavNetwork() }
+func NavNetwork() string {
+	return i18n.Say(func(l string) string { return In(l).NavNetwork() })
+}
 
 // NavNetwork says "Network"
 // in the language of msgs.
@@ -66,7 +72,9 @@ func (msgs Messages) NavNetwork() string {
 
 // NavActivity says "Activity"
 // in the language the app shows.
-func NavActivity() string { return In(i18n.Locale()).NavActivity() }
+func NavActivity() string {
+	return i18n.Say(func(l string) string { return In(l).NavActivity() })
+}
 
 // NavActivity says "Activity"
 // in the language of msgs.
@@ -76,7 +84,9 @@ func (msgs Messages) NavActivity() string {
 
 // NavSettings says "Settings"
 // in the language the app shows.
-func NavSettings() string { return In(i18n.Locale()).NavSettings() }
+func NavSettings() string {
+	return i18n.Say(func(l string) string { return In(l).NavSettings() })
+}
 
 // NavSettings says "Settings"
 // in the language of msgs.
@@ -86,7 +96,9 @@ func (msgs Messages) NavSettings() string {
 
 // WindowMinimize says "Minimize"
 // in the language the app shows.
-func WindowMinimize() string { return In(i18n.Locale()).WindowMinimize() }
+func WindowMinimize() string {
+	return i18n.Say(func(l string) string { return In(l).WindowMinimize() })
+}
 
 // WindowMinimize says "Minimize"
 // in the language of msgs.
@@ -96,7 +108,9 @@ func (msgs Messages) WindowMinimize() string {
 
 // WindowMaximize says "Maximize"
 // in the language the app shows.
-func WindowMaximize() string { return In(i18n.Locale()).WindowMaximize() }
+func WindowMaximize() string {
+	return i18n.Say(func(l string) string { return In(l).WindowMaximize() })
+}
 
 // WindowMaximize says "Maximize"
 // in the language of msgs.
@@ -106,7 +120,9 @@ func (msgs Messages) WindowMaximize() string {
 
 // WindowRestore says "Restore"
 // in the language the app shows.
-func WindowRestore() string { return In(i18n.Locale()).WindowRestore() }
+func WindowRestore() string {
+	return i18n.Say(func(l string) string { return In(l).WindowRestore() })
+}
 
 // WindowRestore says "Restore"
 // in the language of msgs.
@@ -116,7 +132,9 @@ func (msgs Messages) WindowRestore() string {
 
 // WindowClose says "Close"
 // in the language the app shows.
-func WindowClose() string { return In(i18n.Locale()).WindowClose() }
+func WindowClose() string {
+	return i18n.Say(func(l string) string { return In(l).WindowClose() })
+}
 
 // WindowClose says "Close"
 // in the language of msgs.
@@ -126,7 +144,9 @@ func (msgs Messages) WindowClose() string {
 
 // DemoBanner says "Sample data: no sync service is connected, and nothing on this PC or any server changes."
 // in the language the app shows.
-func DemoBanner() string { return In(i18n.Locale()).DemoBanner() }
+func DemoBanner() string {
+	return i18n.Say(func(l string) string { return In(l).DemoBanner() })
+}
 
 // DemoBanner says "Sample data: no sync service is connected, and nothing on this PC or any server changes."
 // in the language of msgs.
@@ -136,7 +156,9 @@ func (msgs Messages) DemoBanner() string {
 
 // DaemonDisconnected says "Connecting to the background sync service…"
 // in the language the app shows.
-func DaemonDisconnected() string { return In(i18n.Locale()).DaemonDisconnected() }
+func DaemonDisconnected() string {
+	return i18n.Say(func(l string) string { return In(l).DaemonDisconnected() })
+}
 
 // DaemonDisconnected says "Connecting to the background sync service…"
 // in the language of msgs.
@@ -146,7 +168,9 @@ func (msgs Messages) DaemonDisconnected() string {
 
 // LoginUnavailable says "This development build does not support sign-in yet."
 // in the language the app shows.
-func LoginUnavailable() string { return In(i18n.Locale()).LoginUnavailable() }
+func LoginUnavailable() string {
+	return i18n.Say(func(l string) string { return In(l).LoginUnavailable() })
+}
 
 // LoginUnavailable says "This development build does not support sign-in yet."
 // in the language of msgs.
@@ -157,7 +181,7 @@ func (msgs Messages) LoginUnavailable() string {
 // AccountRemovedRevocationUnconfirmed says "Account removed from this PC. We could not confirm revoking its app password; you can remove it in your server's secu…"
 // in the language the app shows.
 func AccountRemovedRevocationUnconfirmed() string {
-	return In(i18n.Locale()).AccountRemovedRevocationUnconfirmed()
+	return i18n.Say(func(l string) string { return In(l).AccountRemovedRevocationUnconfirmed() })
 }
 
 // AccountRemovedRevocationUnconfirmed says "Account removed from this PC. We could not confirm revoking its app password; you can remove it in your server's secu…"
@@ -168,7 +192,9 @@ func (msgs Messages) AccountRemovedRevocationUnconfirmed() string {
 
 // CredentialCleanupUnconfirmed says "We could not confirm revoking the app password. Please remove it in your server's security settings."
 // in the language the app shows.
-func CredentialCleanupUnconfirmed() string { return In(i18n.Locale()).CredentialCleanupUnconfirmed() }
+func CredentialCleanupUnconfirmed() string {
+	return i18n.Say(func(l string) string { return In(l).CredentialCleanupUnconfirmed() })
+}
 
 // CredentialCleanupUnconfirmed says "We could not confirm revoking the app password. Please remove it in your server's security settings."
 // in the language of msgs.
@@ -178,7 +204,9 @@ func (msgs Messages) CredentialCleanupUnconfirmed() string {
 
 // SidebarThrough says "Through {name}"
 // in the language the app shows.
-func SidebarThrough(name string) string { return In(i18n.Locale()).SidebarThrough(name) }
+func SidebarThrough(name string) string {
+	return i18n.Say(func(l string) string { return In(l).SidebarThrough(name) })
+}
 
 // SidebarThrough says "Through {name}"
 // in the language of msgs.
@@ -188,7 +216,9 @@ func (msgs Messages) SidebarThrough(name string) string {
 
 // StateUpToDate says "Up to date"
 // in the language the app shows.
-func StateUpToDate() string { return In(i18n.Locale()).StateUpToDate() }
+func StateUpToDate() string {
+	return i18n.Say(func(l string) string { return In(l).StateUpToDate() })
+}
 
 // StateUpToDate says "Up to date"
 // in the language of msgs.
@@ -198,7 +228,9 @@ func (msgs Messages) StateUpToDate() string {
 
 // StateSyncing says "Syncing"
 // in the language the app shows.
-func StateSyncing() string { return In(i18n.Locale()).StateSyncing() }
+func StateSyncing() string {
+	return i18n.Say(func(l string) string { return In(l).StateSyncing() })
+}
 
 // StateSyncing says "Syncing"
 // in the language of msgs.
@@ -208,7 +240,9 @@ func (msgs Messages) StateSyncing() string {
 
 // StatePaused says "Paused"
 // in the language the app shows.
-func StatePaused() string { return In(i18n.Locale()).StatePaused() }
+func StatePaused() string {
+	return i18n.Say(func(l string) string { return In(l).StatePaused() })
+}
 
 // StatePaused says "Paused"
 // in the language of msgs.
@@ -218,7 +252,9 @@ func (msgs Messages) StatePaused() string {
 
 // StateNeedsYou says "Needs you"
 // in the language the app shows.
-func StateNeedsYou() string { return In(i18n.Locale()).StateNeedsYou() }
+func StateNeedsYou() string {
+	return i18n.Say(func(l string) string { return In(l).StateNeedsYou() })
+}
 
 // StateNeedsYou says "Needs you"
 // in the language of msgs.
@@ -228,7 +264,9 @@ func (msgs Messages) StateNeedsYou() string {
 
 // StateOffline says "Offline"
 // in the language the app shows.
-func StateOffline() string { return In(i18n.Locale()).StateOffline() }
+func StateOffline() string {
+	return i18n.Say(func(l string) string { return In(l).StateOffline() })
+}
 
 // StateOffline says "Offline"
 // in the language of msgs.
@@ -238,7 +276,9 @@ func (msgs Messages) StateOffline() string {
 
 // ActionPauseSync says "Pause sync"
 // in the language the app shows.
-func ActionPauseSync() string { return In(i18n.Locale()).ActionPauseSync() }
+func ActionPauseSync() string {
+	return i18n.Say(func(l string) string { return In(l).ActionPauseSync() })
+}
 
 // ActionPauseSync says "Pause sync"
 // in the language of msgs.
@@ -248,7 +288,9 @@ func (msgs Messages) ActionPauseSync() string {
 
 // ActionResumeSync says "Resume sync"
 // in the language the app shows.
-func ActionResumeSync() string { return In(i18n.Locale()).ActionResumeSync() }
+func ActionResumeSync() string {
+	return i18n.Say(func(l string) string { return In(l).ActionResumeSync() })
+}
 
 // ActionResumeSync says "Resume sync"
 // in the language of msgs.
@@ -258,7 +300,9 @@ func (msgs Messages) ActionResumeSync() string {
 
 // ActionCheckNow says "Check now"
 // in the language the app shows.
-func ActionCheckNow() string { return In(i18n.Locale()).ActionCheckNow() }
+func ActionCheckNow() string {
+	return i18n.Say(func(l string) string { return In(l).ActionCheckNow() })
+}
 
 // ActionCheckNow says "Check now"
 // in the language of msgs.
@@ -268,7 +312,9 @@ func (msgs Messages) ActionCheckNow() string {
 
 // ActionReview says "Review"
 // in the language the app shows.
-func ActionReview() string { return In(i18n.Locale()).ActionReview() }
+func ActionReview() string {
+	return i18n.Say(func(l string) string { return In(l).ActionReview() })
+}
 
 // ActionReview says "Review"
 // in the language of msgs.
@@ -278,7 +324,9 @@ func (msgs Messages) ActionReview() string {
 
 // ActionSignInBrowser says "Sign in in browser"
 // in the language the app shows.
-func ActionSignInBrowser() string { return In(i18n.Locale()).ActionSignInBrowser() }
+func ActionSignInBrowser() string {
+	return i18n.Say(func(l string) string { return In(l).ActionSignInBrowser() })
+}
 
 // ActionSignInBrowser says "Sign in in browser"
 // in the language of msgs.
@@ -288,7 +336,9 @@ func (msgs Messages) ActionSignInBrowser() string {
 
 // ActionManageFolders says "Manage folders"
 // in the language the app shows.
-func ActionManageFolders() string { return In(i18n.Locale()).ActionManageFolders() }
+func ActionManageFolders() string {
+	return i18n.Say(func(l string) string { return In(l).ActionManageFolders() })
+}
 
 // ActionManageFolders says "Manage folders"
 // in the language of msgs.
@@ -298,7 +348,9 @@ func (msgs Messages) ActionManageFolders() string {
 
 // ActionAddAccount says "Add an account"
 // in the language the app shows.
-func ActionAddAccount() string { return In(i18n.Locale()).ActionAddAccount() }
+func ActionAddAccount() string {
+	return i18n.Say(func(l string) string { return In(l).ActionAddAccount() })
+}
 
 // ActionAddAccount says "Add an account"
 // in the language of msgs.
@@ -308,7 +360,9 @@ func (msgs Messages) ActionAddAccount() string {
 
 // ActionAddFolder says "Add a folder"
 // in the language the app shows.
-func ActionAddFolder() string { return In(i18n.Locale()).ActionAddFolder() }
+func ActionAddFolder() string {
+	return i18n.Say(func(l string) string { return In(l).ActionAddFolder() })
+}
 
 // ActionAddFolder says "Add a folder"
 // in the language of msgs.
@@ -318,7 +372,9 @@ func (msgs Messages) ActionAddFolder() string {
 
 // ActionOpen says "Open"
 // in the language the app shows.
-func ActionOpen() string { return In(i18n.Locale()).ActionOpen() }
+func ActionOpen() string {
+	return i18n.Say(func(l string) string { return In(l).ActionOpen() })
+}
 
 // ActionOpen says "Open"
 // in the language of msgs.
@@ -328,7 +384,9 @@ func (msgs Messages) ActionOpen() string {
 
 // ActionPause says "Pause"
 // in the language the app shows.
-func ActionPause() string { return In(i18n.Locale()).ActionPause() }
+func ActionPause() string {
+	return i18n.Say(func(l string) string { return In(l).ActionPause() })
+}
 
 // ActionPause says "Pause"
 // in the language of msgs.
@@ -338,7 +396,9 @@ func (msgs Messages) ActionPause() string {
 
 // ActionResume says "Resume"
 // in the language the app shows.
-func ActionResume() string { return In(i18n.Locale()).ActionResume() }
+func ActionResume() string {
+	return i18n.Say(func(l string) string { return In(l).ActionResume() })
+}
 
 // ActionResume says "Resume"
 // in the language of msgs.
@@ -348,7 +408,9 @@ func (msgs Messages) ActionResume() string {
 
 // ActionRemove says "Remove"
 // in the language the app shows.
-func ActionRemove() string { return In(i18n.Locale()).ActionRemove() }
+func ActionRemove() string {
+	return i18n.Say(func(l string) string { return In(l).ActionRemove() })
+}
 
 // ActionRemove says "Remove"
 // in the language of msgs.
@@ -358,7 +420,9 @@ func (msgs Messages) ActionRemove() string {
 
 // ActionCancel says "Cancel"
 // in the language the app shows.
-func ActionCancel() string { return In(i18n.Locale()).ActionCancel() }
+func ActionCancel() string {
+	return i18n.Say(func(l string) string { return In(l).ActionCancel() })
+}
 
 // ActionCancel says "Cancel"
 // in the language of msgs.
@@ -368,7 +432,9 @@ func (msgs Messages) ActionCancel() string {
 
 // ActionBack says "Back"
 // in the language the app shows.
-func ActionBack() string { return In(i18n.Locale()).ActionBack() }
+func ActionBack() string {
+	return i18n.Say(func(l string) string { return In(l).ActionBack() })
+}
 
 // ActionBack says "Back"
 // in the language of msgs.
@@ -378,7 +444,9 @@ func (msgs Messages) ActionBack() string {
 
 // ActionContinue says "Continue"
 // in the language the app shows.
-func ActionContinue() string { return In(i18n.Locale()).ActionContinue() }
+func ActionContinue() string {
+	return i18n.Say(func(l string) string { return In(l).ActionContinue() })
+}
 
 // ActionContinue says "Continue"
 // in the language of msgs.
@@ -388,7 +456,9 @@ func (msgs Messages) ActionContinue() string {
 
 // ActionVerifyNow says "Verify now"
 // in the language the app shows.
-func ActionVerifyNow() string { return In(i18n.Locale()).ActionVerifyNow() }
+func ActionVerifyNow() string {
+	return i18n.Say(func(l string) string { return In(l).ActionVerifyNow() })
+}
 
 // ActionVerifyNow says "Verify now"
 // in the language of msgs.
@@ -398,7 +468,9 @@ func (msgs Messages) ActionVerifyNow() string {
 
 // ActionUseThis says "Use this one"
 // in the language the app shows.
-func ActionUseThis() string { return In(i18n.Locale()).ActionUseThis() }
+func ActionUseThis() string {
+	return i18n.Say(func(l string) string { return In(l).ActionUseThis() })
+}
 
 // ActionUseThis says "Use this one"
 // in the language of msgs.
@@ -408,7 +480,9 @@ func (msgs Messages) ActionUseThis() string {
 
 // ActionAddAddress says "Add an address"
 // in the language the app shows.
-func ActionAddAddress() string { return In(i18n.Locale()).ActionAddAddress() }
+func ActionAddAddress() string {
+	return i18n.Say(func(l string) string { return In(l).ActionAddAddress() })
+}
 
 // ActionAddAddress says "Add an address"
 // in the language of msgs.
@@ -418,7 +492,9 @@ func (msgs Messages) ActionAddAddress() string {
 
 // ActionShowInFolder says "Show in folder"
 // in the language the app shows.
-func ActionShowInFolder() string { return In(i18n.Locale()).ActionShowInFolder() }
+func ActionShowInFolder() string {
+	return i18n.Say(func(l string) string { return In(l).ActionShowInFolder() })
+}
 
 // ActionShowInFolder says "Show in folder"
 // in the language of msgs.
@@ -428,7 +504,9 @@ func (msgs Messages) ActionShowInFolder() string {
 
 // ActionMarkResolved says "Mark as resolved"
 // in the language the app shows.
-func ActionMarkResolved() string { return In(i18n.Locale()).ActionMarkResolved() }
+func ActionMarkResolved() string {
+	return i18n.Say(func(l string) string { return In(l).ActionMarkResolved() })
+}
 
 // ActionMarkResolved says "Mark as resolved"
 // in the language of msgs.
@@ -438,7 +516,9 @@ func (msgs Messages) ActionMarkResolved() string {
 
 // ActionMore says "More"
 // in the language the app shows.
-func ActionMore() string { return In(i18n.Locale()).ActionMore() }
+func ActionMore() string {
+	return i18n.Say(func(l string) string { return In(l).ActionMore() })
+}
 
 // ActionMore says "More"
 // in the language of msgs.
@@ -448,7 +528,9 @@ func (msgs Messages) ActionMore() string {
 
 // OverviewSyncing says "Syncing"
 // in the language the app shows.
-func OverviewSyncing() string { return In(i18n.Locale()).OverviewSyncing() }
+func OverviewSyncing() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewSyncing() })
+}
 
 // OverviewSyncing says "Syncing"
 // in the language of msgs.
@@ -458,7 +540,9 @@ func (msgs Messages) OverviewSyncing() string {
 
 // OverviewUpToDate says "Up to date"
 // in the language the app shows.
-func OverviewUpToDate() string { return In(i18n.Locale()).OverviewUpToDate() }
+func OverviewUpToDate() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewUpToDate() })
+}
 
 // OverviewUpToDate says "Up to date"
 // in the language of msgs.
@@ -468,7 +552,9 @@ func (msgs Messages) OverviewUpToDate() string {
 
 // OverviewPaused says "Paused"
 // in the language the app shows.
-func OverviewPaused() string { return In(i18n.Locale()).OverviewPaused() }
+func OverviewPaused() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewPaused() })
+}
 
 // OverviewPaused says "Paused"
 // in the language of msgs.
@@ -478,7 +564,9 @@ func (msgs Messages) OverviewPaused() string {
 
 // OverviewNeedsYou says "Waiting for you"
 // in the language the app shows.
-func OverviewNeedsYou() string { return In(i18n.Locale()).OverviewNeedsYou() }
+func OverviewNeedsYou() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewNeedsYou() })
+}
 
 // OverviewNeedsYou says "Waiting for you"
 // in the language of msgs.
@@ -489,7 +577,7 @@ func (msgs Messages) OverviewNeedsYou() string {
 // DetailUploading says "Uploading changes in {folder}: {count, plural, =0 {starting} one {# file so far} other {# files so far}}"
 // in the language the app shows.
 func DetailUploading(folder string, count int) string {
-	return In(i18n.Locale()).DetailUploading(folder, count)
+	return i18n.Say(func(l string) string { return In(l).DetailUploading(folder, count) })
 }
 
 // DetailUploading says "Uploading changes in {folder}: {count, plural, =0 {starting} one {# file so far} other {# files so far}}"
@@ -501,7 +589,7 @@ func (msgs Messages) DetailUploading(folder string, count int) string {
 // DetailDownloading says "Downloading changes to {folder}: {count, plural, =0 {starting} one {# file so far} other {# files so far}}"
 // in the language the app shows.
 func DetailDownloading(folder string, count int) string {
-	return In(i18n.Locale()).DetailDownloading(folder, count)
+	return i18n.Say(func(l string) string { return In(l).DetailDownloading(folder, count) })
 }
 
 // DetailDownloading says "Downloading changes to {folder}: {count, plural, =0 {starting} one {# file so far} other {# files so far}}"
@@ -512,7 +600,9 @@ func (msgs Messages) DetailDownloading(folder string, count int) string {
 
 // DetailChecking says "Checking {folder} for changes"
 // in the language the app shows.
-func DetailChecking(folder string) string { return In(i18n.Locale()).DetailChecking(folder) }
+func DetailChecking(folder string) string {
+	return i18n.Say(func(l string) string { return In(l).DetailChecking(folder) })
+}
 
 // DetailChecking says "Checking {folder} for changes"
 // in the language of msgs.
@@ -522,7 +612,9 @@ func (msgs Messages) DetailChecking(folder string) string {
 
 // DetailAllUpToDate says "Every folder is up to date"
 // in the language the app shows.
-func DetailAllUpToDate() string { return In(i18n.Locale()).DetailAllUpToDate() }
+func DetailAllUpToDate() string {
+	return i18n.Say(func(l string) string { return In(l).DetailAllUpToDate() })
+}
 
 // DetailAllUpToDate says "Every folder is up to date"
 // in the language of msgs.
@@ -532,7 +624,9 @@ func (msgs Messages) DetailAllUpToDate() string {
 
 // DetailAllPaused says "You paused sync. Nothing moves until you resume it."
 // in the language the app shows.
-func DetailAllPaused() string { return In(i18n.Locale()).DetailAllPaused() }
+func DetailAllPaused() string {
+	return i18n.Say(func(l string) string { return In(l).DetailAllPaused() })
+}
 
 // DetailAllPaused says "You paused sync. Nothing moves until you resume it."
 // in the language of msgs.
@@ -542,7 +636,9 @@ func (msgs Messages) DetailAllPaused() string {
 
 // DetailWaiting says "Some folders wait for you; the others are up to date"
 // in the language the app shows.
-func DetailWaiting() string { return In(i18n.Locale()).DetailWaiting() }
+func DetailWaiting() string {
+	return i18n.Say(func(l string) string { return In(l).DetailWaiting() })
+}
 
 // DetailWaiting says "Some folders wait for you; the others are up to date"
 // in the language of msgs.
@@ -552,7 +648,9 @@ func (msgs Messages) DetailWaiting() string {
 
 // DetailLastCheck says "Last full check {ago}"
 // in the language the app shows.
-func DetailLastCheck(ago string) string { return In(i18n.Locale()).DetailLastCheck(ago) }
+func DetailLastCheck(ago string) string {
+	return i18n.Say(func(l string) string { return In(l).DetailLastCheck(ago) })
+}
 
 // DetailLastCheck says "Last full check {ago}"
 // in the language of msgs.
@@ -562,7 +660,9 @@ func (msgs Messages) DetailLastCheck(ago string) string {
 
 // AgoJustNow says "just now"
 // in the language the app shows.
-func AgoJustNow() string { return In(i18n.Locale()).AgoJustNow() }
+func AgoJustNow() string {
+	return i18n.Say(func(l string) string { return In(l).AgoJustNow() })
+}
 
 // AgoJustNow says "just now"
 // in the language of msgs.
@@ -572,7 +672,9 @@ func (msgs Messages) AgoJustNow() string {
 
 // AgoMinutes says "{count, plural, one {# minute ago} other {# minutes ago}}"
 // in the language the app shows.
-func AgoMinutes(count int) string { return In(i18n.Locale()).AgoMinutes(count) }
+func AgoMinutes(count int) string {
+	return i18n.Say(func(l string) string { return In(l).AgoMinutes(count) })
+}
 
 // AgoMinutes says "{count, plural, one {# minute ago} other {# minutes ago}}"
 // in the language of msgs.
@@ -582,7 +684,9 @@ func (msgs Messages) AgoMinutes(count int) string {
 
 // AgoHours says "{count, plural, one {# hour ago} other {# hours ago}}"
 // in the language the app shows.
-func AgoHours(count int) string { return In(i18n.Locale()).AgoHours(count) }
+func AgoHours(count int) string {
+	return i18n.Say(func(l string) string { return In(l).AgoHours(count) })
+}
 
 // AgoHours says "{count, plural, one {# hour ago} other {# hours ago}}"
 // in the language of msgs.
@@ -592,7 +696,9 @@ func (msgs Messages) AgoHours(count int) string {
 
 // AgoDays says "{count, plural, one {yesterday} other {# days ago}}"
 // in the language the app shows.
-func AgoDays(count int) string { return In(i18n.Locale()).AgoDays(count) }
+func AgoDays(count int) string {
+	return i18n.Say(func(l string) string { return In(l).AgoDays(count) })
+}
 
 // AgoDays says "{count, plural, one {yesterday} other {# days ago}}"
 // in the language of msgs.
@@ -602,7 +708,9 @@ func (msgs Messages) AgoDays(count int) string {
 
 // Yesterday says "Yesterday"
 // in the language the app shows.
-func Yesterday() string { return In(i18n.Locale()).Yesterday() }
+func Yesterday() string {
+	return i18n.Say(func(l string) string { return In(l).Yesterday() })
+}
 
 // Yesterday says "Yesterday"
 // in the language of msgs.
@@ -612,7 +720,9 @@ func (msgs Messages) Yesterday() string {
 
 // ConnectedThrough says "Connected through"
 // in the language the app shows.
-func ConnectedThrough() string { return In(i18n.Locale()).ConnectedThrough() }
+func ConnectedThrough() string {
+	return i18n.Say(func(l string) string { return In(l).ConnectedThrough() })
+}
 
 // ConnectedThrough says "Connected through"
 // in the language of msgs.
@@ -622,7 +732,9 @@ func (msgs Messages) ConnectedThrough() string {
 
 // PolicyAuto says "Automatic"
 // in the language the app shows.
-func PolicyAuto() string { return In(i18n.Locale()).PolicyAuto() }
+func PolicyAuto() string {
+	return i18n.Say(func(l string) string { return In(l).PolicyAuto() })
+}
 
 // PolicyAuto says "Automatic"
 // in the language of msgs.
@@ -632,7 +744,9 @@ func (msgs Messages) PolicyAuto() string {
 
 // PolicyFixed says "One address"
 // in the language the app shows.
-func PolicyFixed() string { return In(i18n.Locale()).PolicyFixed() }
+func PolicyFixed() string {
+	return i18n.Say(func(l string) string { return In(l).PolicyFixed() })
+}
 
 // PolicyFixed says "One address"
 // in the language of msgs.
@@ -642,7 +756,9 @@ func (msgs Messages) PolicyFixed() string {
 
 // VerifiedAs says "{host} · verified as your server"
 // in the language the app shows.
-func VerifiedAs(host string) string { return In(i18n.Locale()).VerifiedAs(host) }
+func VerifiedAs(host string) string {
+	return i18n.Say(func(l string) string { return In(l).VerifiedAs(host) })
+}
 
 // VerifiedAs says "{host} · verified as your server"
 // in the language of msgs.
@@ -652,7 +768,9 @@ func (msgs Messages) VerifiedAs(host string) string {
 
 // SwitchedAgo says "Switched {ago}: {reason}"
 // in the language the app shows.
-func SwitchedAgo(ago string, reason string) string { return In(i18n.Locale()).SwitchedAgo(ago, reason) }
+func SwitchedAgo(ago string, reason string) string {
+	return i18n.Say(func(l string) string { return In(l).SwitchedAgo(ago, reason) })
+}
 
 // SwitchedAgo says "Switched {ago}: {reason}"
 // in the language of msgs.
@@ -662,7 +780,9 @@ func (msgs Messages) SwitchedAgo(ago string, reason string) string {
 
 // ReasonSentenceJoined says "you joined this network, and it answers faster than the main address."
 // in the language the app shows.
-func ReasonSentenceJoined() string { return In(i18n.Locale()).ReasonSentenceJoined() }
+func ReasonSentenceJoined() string {
+	return i18n.Say(func(l string) string { return In(l).ReasonSentenceJoined() })
+}
 
 // ReasonSentenceJoined says "you joined this network, and it answers faster than the main address."
 // in the language of msgs.
@@ -672,7 +792,9 @@ func (msgs Messages) ReasonSentenceJoined() string {
 
 // ReasonSentenceUnreachable says "the address used before stopped answering."
 // in the language the app shows.
-func ReasonSentenceUnreachable() string { return In(i18n.Locale()).ReasonSentenceUnreachable() }
+func ReasonSentenceUnreachable() string {
+	return i18n.Say(func(l string) string { return In(l).ReasonSentenceUnreachable() })
+}
 
 // ReasonSentenceUnreachable says "the address used before stopped answering."
 // in the language of msgs.
@@ -682,7 +804,9 @@ func (msgs Messages) ReasonSentenceUnreachable() string {
 
 // ReasonSentenceFaster says "it answers faster."
 // in the language the app shows.
-func ReasonSentenceFaster() string { return In(i18n.Locale()).ReasonSentenceFaster() }
+func ReasonSentenceFaster() string {
+	return i18n.Say(func(l string) string { return In(l).ReasonSentenceFaster() })
+}
 
 // ReasonSentenceFaster says "it answers faster."
 // in the language of msgs.
@@ -692,7 +816,9 @@ func (msgs Messages) ReasonSentenceFaster() string {
 
 // ReasonSentenceUser says "you chose it."
 // in the language the app shows.
-func ReasonSentenceUser() string { return In(i18n.Locale()).ReasonSentenceUser() }
+func ReasonSentenceUser() string {
+	return i18n.Say(func(l string) string { return In(l).ReasonSentenceUser() })
+}
 
 // ReasonSentenceUser says "you chose it."
 // in the language of msgs.
@@ -702,7 +828,9 @@ func (msgs Messages) ReasonSentenceUser() string {
 
 // ReasonSentencePostponed says "a transfer had to finish first."
 // in the language the app shows.
-func ReasonSentencePostponed() string { return In(i18n.Locale()).ReasonSentencePostponed() }
+func ReasonSentencePostponed() string {
+	return i18n.Say(func(l string) string { return In(l).ReasonSentencePostponed() })
+}
 
 // ReasonSentencePostponed says "a transfer had to finish first."
 // in the language of msgs.
@@ -712,7 +840,9 @@ func (msgs Messages) ReasonSentencePostponed() string {
 
 // OnlyAddress says "The only address of this server so far."
 // in the language the app shows.
-func OnlyAddress() string { return In(i18n.Locale()).OnlyAddress() }
+func OnlyAddress() string {
+	return i18n.Say(func(l string) string { return In(l).OnlyAddress() })
+}
 
 // OnlyAddress says "The only address of this server so far."
 // in the language of msgs.
@@ -722,7 +852,9 @@ func (msgs Messages) OnlyAddress() string {
 
 // NeedsAttention says "Needs your attention"
 // in the language the app shows.
-func NeedsAttention() string { return In(i18n.Locale()).NeedsAttention() }
+func NeedsAttention() string {
+	return i18n.Say(func(l string) string { return In(l).NeedsAttention() })
+}
 
 // NeedsAttention says "Needs your attention"
 // in the language of msgs.
@@ -732,7 +864,9 @@ func (msgs Messages) NeedsAttention() string {
 
 // AttnDeletionsBody says "Sync of {folder} waits for your review. Nothing is deleted until you decide."
 // in the language the app shows.
-func AttnDeletionsBody(folder string) string { return In(i18n.Locale()).AttnDeletionsBody(folder) }
+func AttnDeletionsBody(folder string) string {
+	return i18n.Say(func(l string) string { return In(l).AttnDeletionsBody(folder) })
+}
 
 // AttnDeletionsBody says "Sync of {folder} waits for your review. Nothing is deleted until you decide."
 // in the language of msgs.
@@ -742,7 +876,9 @@ func (msgs Messages) AttnDeletionsBody(folder string) string {
 
 // AttnSignInTitle says "Sign in again to {account}"
 // in the language the app shows.
-func AttnSignInTitle(account string) string { return In(i18n.Locale()).AttnSignInTitle(account) }
+func AttnSignInTitle(account string) string {
+	return i18n.Say(func(l string) string { return In(l).AttnSignInTitle(account) })
+}
 
 // AttnSignInTitle says "Sign in again to {account}"
 // in the language of msgs.
@@ -752,7 +888,9 @@ func (msgs Messages) AttnSignInTitle(account string) string {
 
 // AttnSignInBody says "The server no longer accepts this app's password. Its folders wait; your files are safe."
 // in the language the app shows.
-func AttnSignInBody() string { return In(i18n.Locale()).AttnSignInBody() }
+func AttnSignInBody() string {
+	return i18n.Say(func(l string) string { return In(l).AttnSignInBody() })
+}
 
 // AttnSignInBody says "The server no longer accepts this app's password. Its folders wait; your files are safe."
 // in the language of msgs.
@@ -762,7 +900,9 @@ func (msgs Messages) AttnSignInBody() string {
 
 // AttnConflictTitle says "{file} changed in both places"
 // in the language the app shows.
-func AttnConflictTitle(file string) string { return In(i18n.Locale()).AttnConflictTitle(file) }
+func AttnConflictTitle(file string) string {
+	return i18n.Say(func(l string) string { return In(l).AttnConflictTitle(file) })
+}
 
 // AttnConflictTitle says "{file} changed in both places"
 // in the language of msgs.
@@ -773,7 +913,7 @@ func (msgs Messages) AttnConflictTitle(file string) string {
 // AttnConflictBody says "Both versions were kept. Your copy is “{copy}” in {folder}."
 // in the language the app shows.
 func AttnConflictBody(copy string, folder string) string {
-	return In(i18n.Locale()).AttnConflictBody(copy, folder)
+	return i18n.Say(func(l string) string { return In(l).AttnConflictBody(copy, folder) })
 }
 
 // AttnConflictBody says "Both versions were kept. Your copy is “{copy}” in {folder}."
@@ -784,7 +924,9 @@ func (msgs Messages) AttnConflictBody(copy string, folder string) string {
 
 // FoldersTitle says "Folders"
 // in the language the app shows.
-func FoldersTitle() string { return In(i18n.Locale()).FoldersTitle() }
+func FoldersTitle() string {
+	return i18n.Say(func(l string) string { return In(l).FoldersTitle() })
+}
 
 // FoldersTitle says "Folders"
 // in the language of msgs.
@@ -794,7 +936,9 @@ func (msgs Messages) FoldersTitle() string {
 
 // FolderUpToDate says "Up to date"
 // in the language the app shows.
-func FolderUpToDate() string { return In(i18n.Locale()).FolderUpToDate() }
+func FolderUpToDate() string {
+	return i18n.Say(func(l string) string { return In(l).FolderUpToDate() })
+}
 
 // FolderUpToDate says "Up to date"
 // in the language of msgs.
@@ -804,7 +948,9 @@ func (msgs Messages) FolderUpToDate() string {
 
 // FolderSyncing says "Syncing"
 // in the language the app shows.
-func FolderSyncing() string { return In(i18n.Locale()).FolderSyncing() }
+func FolderSyncing() string {
+	return i18n.Say(func(l string) string { return In(l).FolderSyncing() })
+}
 
 // FolderSyncing says "Syncing"
 // in the language of msgs.
@@ -814,7 +960,9 @@ func (msgs Messages) FolderSyncing() string {
 
 // FolderPausedByYou says "Paused by you"
 // in the language the app shows.
-func FolderPausedByYou() string { return In(i18n.Locale()).FolderPausedByYou() }
+func FolderPausedByYou() string {
+	return i18n.Say(func(l string) string { return In(l).FolderPausedByYou() })
+}
 
 // FolderPausedByYou says "Paused by you"
 // in the language of msgs.
@@ -824,7 +972,9 @@ func (msgs Messages) FolderPausedByYou() string {
 
 // FolderPaused says "Paused"
 // in the language the app shows.
-func FolderPaused() string { return In(i18n.Locale()).FolderPaused() }
+func FolderPaused() string {
+	return i18n.Say(func(l string) string { return In(l).FolderPaused() })
+}
 
 // FolderPaused says "Paused"
 // in the language of msgs.
@@ -834,7 +984,9 @@ func (msgs Messages) FolderPaused() string {
 
 // FolderNeedsReview says "Waiting for your review"
 // in the language the app shows.
-func FolderNeedsReview() string { return In(i18n.Locale()).FolderNeedsReview() }
+func FolderNeedsReview() string {
+	return i18n.Say(func(l string) string { return In(l).FolderNeedsReview() })
+}
 
 // FolderNeedsReview says "Waiting for your review"
 // in the language of msgs.
@@ -844,7 +996,9 @@ func (msgs Messages) FolderNeedsReview() string {
 
 // FolderWaitingSignIn says "Waiting for sign-in"
 // in the language the app shows.
-func FolderWaitingSignIn() string { return In(i18n.Locale()).FolderWaitingSignIn() }
+func FolderWaitingSignIn() string {
+	return i18n.Say(func(l string) string { return In(l).FolderWaitingSignIn() })
+}
 
 // FolderWaitingSignIn says "Waiting for sign-in"
 // in the language of msgs.
@@ -854,7 +1008,9 @@ func (msgs Messages) FolderWaitingSignIn() string {
 
 // FolderOffline says "Offline"
 // in the language the app shows.
-func FolderOffline() string { return In(i18n.Locale()).FolderOffline() }
+func FolderOffline() string {
+	return i18n.Say(func(l string) string { return In(l).FolderOffline() })
+}
 
 // FolderOffline says "Offline"
 // in the language of msgs.
@@ -864,7 +1020,9 @@ func (msgs Messages) FolderOffline() string {
 
 // FolderError says "Could not sync"
 // in the language the app shows.
-func FolderError() string { return In(i18n.Locale()).FolderError() }
+func FolderError() string {
+	return i18n.Say(func(l string) string { return In(l).FolderError() })
+}
 
 // FolderError says "Could not sync"
 // in the language of msgs.
@@ -874,7 +1032,9 @@ func (msgs Messages) FolderError() string {
 
 // FolderUploading says "Uploading · {count, plural, =0 {starting} one {# file so far} other {# files so far}}"
 // in the language the app shows.
-func FolderUploading(count int) string { return In(i18n.Locale()).FolderUploading(count) }
+func FolderUploading(count int) string {
+	return i18n.Say(func(l string) string { return In(l).FolderUploading(count) })
+}
 
 // FolderUploading says "Uploading · {count, plural, =0 {starting} one {# file so far} other {# files so far}}"
 // in the language of msgs.
@@ -884,7 +1044,9 @@ func (msgs Messages) FolderUploading(count int) string {
 
 // FolderDownloading says "Downloading · {count, plural, =0 {starting} one {# file so far} other {# files so far}}"
 // in the language the app shows.
-func FolderDownloading(count int) string { return In(i18n.Locale()).FolderDownloading(count) }
+func FolderDownloading(count int) string {
+	return i18n.Say(func(l string) string { return In(l).FolderDownloading(count) })
+}
 
 // FolderDownloading says "Downloading · {count, plural, =0 {starting} one {# file so far} other {# files so far}}"
 // in the language of msgs.
@@ -894,7 +1056,9 @@ func (msgs Messages) FolderDownloading(count int) string {
 
 // FolderChecking says "Checking for changes"
 // in the language the app shows.
-func FolderChecking() string { return In(i18n.Locale()).FolderChecking() }
+func FolderChecking() string {
+	return i18n.Say(func(l string) string { return In(l).FolderChecking() })
+}
 
 // FolderChecking says "Checking for changes"
 // in the language of msgs.
@@ -904,7 +1068,9 @@ func (msgs Messages) FolderChecking() string {
 
 // FolderDeletions says "{count, plural, one {# deletion} other {# deletions}} to review"
 // in the language the app shows.
-func FolderDeletions(count int) string { return In(i18n.Locale()).FolderDeletions(count) }
+func FolderDeletions(count int) string {
+	return i18n.Say(func(l string) string { return In(l).FolderDeletions(count) })
+}
 
 // FolderDeletions says "{count, plural, one {# deletion} other {# deletions}} to review"
 // in the language of msgs.
@@ -914,7 +1080,9 @@ func (msgs Messages) FolderDeletions(count int) string {
 
 // FolderStaysPaused says "Stays paused until you resume it"
 // in the language the app shows.
-func FolderStaysPaused() string { return In(i18n.Locale()).FolderStaysPaused() }
+func FolderStaysPaused() string {
+	return i18n.Say(func(l string) string { return In(l).FolderStaysPaused() })
+}
 
 // FolderStaysPaused says "Stays paused until you resume it"
 // in the language of msgs.
@@ -924,7 +1092,9 @@ func (msgs Messages) FolderStaysPaused() string {
 
 // NoFolders says "No folders sync yet."
 // in the language the app shows.
-func NoFolders() string { return In(i18n.Locale()).NoFolders() }
+func NoFolders() string {
+	return i18n.Say(func(l string) string { return In(l).NoFolders() })
+}
 
 // NoFolders says "No folders sync yet."
 // in the language of msgs.
@@ -934,7 +1104,9 @@ func (msgs Messages) NoFolders() string {
 
 // ColFolder says "Folder"
 // in the language the app shows.
-func ColFolder() string { return In(i18n.Locale()).ColFolder() }
+func ColFolder() string {
+	return i18n.Say(func(l string) string { return In(l).ColFolder() })
+}
 
 // ColFolder says "Folder"
 // in the language of msgs.
@@ -944,7 +1116,9 @@ func (msgs Messages) ColFolder() string {
 
 // ColPaths says "On this PC ⇄ On the server"
 // in the language the app shows.
-func ColPaths() string { return In(i18n.Locale()).ColPaths() }
+func ColPaths() string {
+	return i18n.Say(func(l string) string { return In(l).ColPaths() })
+}
 
 // ColPaths says "On this PC ⇄ On the server"
 // in the language of msgs.
@@ -954,7 +1128,9 @@ func (msgs Messages) ColPaths() string {
 
 // ColStatus says "Status"
 // in the language the app shows.
-func ColStatus() string { return In(i18n.Locale()).ColStatus() }
+func ColStatus() string {
+	return i18n.Say(func(l string) string { return In(l).ColStatus() })
+}
 
 // ColStatus says "Status"
 // in the language of msgs.
@@ -964,7 +1140,9 @@ func (msgs Messages) ColStatus() string {
 
 // AccountSignedIn says "Signed in · {count, plural, one {# address} other {# addresses}} verified"
 // in the language the app shows.
-func AccountSignedIn(count int) string { return In(i18n.Locale()).AccountSignedIn(count) }
+func AccountSignedIn(count int) string {
+	return i18n.Say(func(l string) string { return In(l).AccountSignedIn(count) })
+}
 
 // AccountSignedIn says "Signed in · {count, plural, one {# address} other {# addresses}} verified"
 // in the language of msgs.
@@ -974,7 +1152,9 @@ func (msgs Messages) AccountSignedIn(count int) string {
 
 // AccountSignedOut says "Signed out by the server: its folders wait until you sign in again"
 // in the language the app shows.
-func AccountSignedOut() string { return In(i18n.Locale()).AccountSignedOut() }
+func AccountSignedOut() string {
+	return i18n.Say(func(l string) string { return In(l).AccountSignedOut() })
+}
 
 // AccountSignedOut says "Signed out by the server: its folders wait until you sign in again"
 // in the language of msgs.
@@ -984,7 +1164,9 @@ func (msgs Messages) AccountSignedOut() string {
 
 // RemoveNote says "Removing a folder or an account stops syncing it. Your files stay on this PC and on the server."
 // in the language the app shows.
-func RemoveNote() string { return In(i18n.Locale()).RemoveNote() }
+func RemoveNote() string {
+	return i18n.Say(func(l string) string { return In(l).RemoveNote() })
+}
 
 // RemoveNote says "Removing a folder or an account stops syncing it. Your files stay on this PC and on the server."
 // in the language of msgs.
@@ -994,7 +1176,9 @@ func (msgs Messages) RemoveNote() string {
 
 // MenuStopFolder says "Stop syncing {folder}"
 // in the language the app shows.
-func MenuStopFolder(folder string) string { return In(i18n.Locale()).MenuStopFolder(folder) }
+func MenuStopFolder(folder string) string {
+	return i18n.Say(func(l string) string { return In(l).MenuStopFolder(folder) })
+}
 
 // MenuStopFolder says "Stop syncing {folder}"
 // in the language of msgs.
@@ -1004,7 +1188,9 @@ func (msgs Messages) MenuStopFolder(folder string) string {
 
 // MenuRemoveAccount says "Remove this account"
 // in the language the app shows.
-func MenuRemoveAccount() string { return In(i18n.Locale()).MenuRemoveAccount() }
+func MenuRemoveAccount() string {
+	return i18n.Say(func(l string) string { return In(l).MenuRemoveAccount() })
+}
 
 // MenuRemoveAccount says "Remove this account"
 // in the language of msgs.
@@ -1015,7 +1201,7 @@ func (msgs Messages) MenuRemoveAccount() string {
 // ConfirmStopFolderTitle says "Stop syncing {folder}?"
 // in the language the app shows.
 func ConfirmStopFolderTitle(folder string) string {
-	return In(i18n.Locale()).ConfirmStopFolderTitle(folder)
+	return i18n.Say(func(l string) string { return In(l).ConfirmStopFolderTitle(folder) })
 }
 
 // ConfirmStopFolderTitle says "Stop syncing {folder}?"
@@ -1026,7 +1212,9 @@ func (msgs Messages) ConfirmStopFolderTitle(folder string) string {
 
 // ConfirmStopFolderBody says "Its files stay on this PC and on the server."
 // in the language the app shows.
-func ConfirmStopFolderBody() string { return In(i18n.Locale()).ConfirmStopFolderBody() }
+func ConfirmStopFolderBody() string {
+	return i18n.Say(func(l string) string { return In(l).ConfirmStopFolderBody() })
+}
 
 // ConfirmStopFolderBody says "Its files stay on this PC and on the server."
 // in the language of msgs.
@@ -1036,7 +1224,9 @@ func (msgs Messages) ConfirmStopFolderBody() string {
 
 // ConfirmStopFolder says "Stop syncing"
 // in the language the app shows.
-func ConfirmStopFolder() string { return In(i18n.Locale()).ConfirmStopFolder() }
+func ConfirmStopFolder() string {
+	return i18n.Say(func(l string) string { return In(l).ConfirmStopFolder() })
+}
 
 // ConfirmStopFolder says "Stop syncing"
 // in the language of msgs.
@@ -1047,7 +1237,7 @@ func (msgs Messages) ConfirmStopFolder() string {
 // ConfirmRemoveAccountTitle says "Remove {account}?"
 // in the language the app shows.
 func ConfirmRemoveAccountTitle(account string) string {
-	return In(i18n.Locale()).ConfirmRemoveAccountTitle(account)
+	return i18n.Say(func(l string) string { return In(l).ConfirmRemoveAccountTitle(account) })
 }
 
 // ConfirmRemoveAccountTitle says "Remove {account}?"
@@ -1058,7 +1248,9 @@ func (msgs Messages) ConfirmRemoveAccountTitle(account string) string {
 
 // ConfirmRemoveAccountBody says "Its folders stop syncing, after a sync under way finishes. Every file stays on this PC and on the server."
 // in the language the app shows.
-func ConfirmRemoveAccountBody() string { return In(i18n.Locale()).ConfirmRemoveAccountBody() }
+func ConfirmRemoveAccountBody() string {
+	return i18n.Say(func(l string) string { return In(l).ConfirmRemoveAccountBody() })
+}
 
 // ConfirmRemoveAccountBody says "Its folders stop syncing, after a sync under way finishes. Every file stays on this PC and on the server."
 // in the language of msgs.
@@ -1068,7 +1260,9 @@ func (msgs Messages) ConfirmRemoveAccountBody() string {
 
 // ConfirmRemoveAccount says "Remove account"
 // in the language the app shows.
-func ConfirmRemoveAccount() string { return In(i18n.Locale()).ConfirmRemoveAccount() }
+func ConfirmRemoveAccount() string {
+	return i18n.Say(func(l string) string { return In(l).ConfirmRemoveAccount() })
+}
 
 // ConfirmRemoveAccount says "Remove account"
 // in the language of msgs.
@@ -1078,7 +1272,9 @@ func (msgs Messages) ConfirmRemoveAccount() string {
 
 // NetworkModeAuto says "Automatic"
 // in the language the app shows.
-func NetworkModeAuto() string { return In(i18n.Locale()).NetworkModeAuto() }
+func NetworkModeAuto() string {
+	return i18n.Say(func(l string) string { return In(l).NetworkModeAuto() })
+}
 
 // NetworkModeAuto says "Automatic"
 // in the language of msgs.
@@ -1088,7 +1284,9 @@ func (msgs Messages) NetworkModeAuto() string {
 
 // NetworkModeFixed says "Always use one address"
 // in the language the app shows.
-func NetworkModeFixed() string { return In(i18n.Locale()).NetworkModeFixed() }
+func NetworkModeFixed() string {
+	return i18n.Say(func(l string) string { return In(l).NetworkModeFixed() })
+}
 
 // NetworkModeFixed says "Always use one address"
 // in the language of msgs.
@@ -1098,7 +1296,9 @@ func (msgs Messages) NetworkModeFixed() string {
 
 // NetworkHowChosen says "How the address is chosen"
 // in the language the app shows.
-func NetworkHowChosen() string { return In(i18n.Locale()).NetworkHowChosen() }
+func NetworkHowChosen() string {
+	return i18n.Say(func(l string) string { return In(l).NetworkHowChosen() })
+}
 
 // NetworkHowChosen says "How the address is chosen"
 // in the language of msgs.
@@ -1108,7 +1308,9 @@ func (msgs Messages) NetworkHowChosen() string {
 
 // AddressesOf says "Addresses of this server"
 // in the language the app shows.
-func AddressesOf() string { return In(i18n.Locale()).AddressesOf() }
+func AddressesOf() string {
+	return i18n.Say(func(l string) string { return In(l).AddressesOf() })
+}
 
 // AddressesOf says "Addresses of this server"
 // in the language of msgs.
@@ -1118,7 +1320,9 @@ func (msgs Messages) AddressesOf() string {
 
 // EndpointInUse says "In use"
 // in the language the app shows.
-func EndpointInUse() string { return In(i18n.Locale()).EndpointInUse() }
+func EndpointInUse() string {
+	return i18n.Say(func(l string) string { return In(l).EndpointInUse() })
+}
 
 // EndpointInUse says "In use"
 // in the language of msgs.
@@ -1128,7 +1332,9 @@ func (msgs Messages) EndpointInUse() string {
 
 // EndpointMain says "Main address"
 // in the language the app shows.
-func EndpointMain() string { return In(i18n.Locale()).EndpointMain() }
+func EndpointMain() string {
+	return i18n.Say(func(l string) string { return In(l).EndpointMain() })
+}
 
 // EndpointMain says "Main address"
 // in the language of msgs.
@@ -1138,7 +1344,9 @@ func (msgs Messages) EndpointMain() string {
 
 // TrustApproved says "Address approved"
 // in the language the app shows.
-func TrustApproved() string { return In(i18n.Locale()).TrustApproved() }
+func TrustApproved() string {
+	return i18n.Say(func(l string) string { return In(l).TrustApproved() })
+}
 
 // TrustApproved says "Address approved"
 // in the language of msgs.
@@ -1148,7 +1356,9 @@ func (msgs Messages) TrustApproved() string {
 
 // TrustVerified says "Same server verified"
 // in the language the app shows.
-func TrustVerified() string { return In(i18n.Locale()).TrustVerified() }
+func TrustVerified() string {
+	return i18n.Say(func(l string) string { return In(l).TrustVerified() })
+}
 
 // TrustVerified says "Same server verified"
 // in the language of msgs.
@@ -1156,19 +1366,35 @@ func (msgs Messages) TrustVerified() string {
 	return Catalog.Format(msgs.locale, "TrustVerified", nil)
 }
 
-// TrustPending says "Not verified yet: not used until it is"
+// TrustPending says "Waiting for verification: checked again automatically, not used until it passes"
 // in the language the app shows.
-func TrustPending() string { return In(i18n.Locale()).TrustPending() }
+func TrustPending() string {
+	return i18n.Say(func(l string) string { return In(l).TrustPending() })
+}
 
-// TrustPending says "Not verified yet: not used until it is"
+// TrustPending says "Waiting for verification: checked again automatically, not used until it passes"
 // in the language of msgs.
 func (msgs Messages) TrustPending() string {
 	return Catalog.Format(msgs.locale, "TrustPending", nil)
 }
 
+// TrustSignIn says "Sign-in not accepted at this address"
+// in the language the app shows.
+func TrustSignIn() string {
+	return i18n.Say(func(l string) string { return In(l).TrustSignIn() })
+}
+
+// TrustSignIn says "Sign-in not accepted at this address"
+// in the language of msgs.
+func (msgs Messages) TrustSignIn() string {
+	return Catalog.Format(msgs.locale, "TrustSignIn", nil)
+}
+
 // TrustBlocked says "Blocked: this address answers as a different server. Your sign-in is never sent there."
 // in the language the app shows.
-func TrustBlocked() string { return In(i18n.Locale()).TrustBlocked() }
+func TrustBlocked() string {
+	return i18n.Say(func(l string) string { return In(l).TrustBlocked() })
+}
 
 // TrustBlocked says "Blocked: this address answers as a different server. Your sign-in is never sent there."
 // in the language of msgs.
@@ -1178,7 +1404,9 @@ func (msgs Messages) TrustBlocked() string {
 
 // LatencyFastest says "Fastest"
 // in the language the app shows.
-func LatencyFastest() string { return In(i18n.Locale()).LatencyFastest() }
+func LatencyFastest() string {
+	return i18n.Say(func(l string) string { return In(l).LatencyFastest() })
+}
 
 // LatencyFastest says "Fastest"
 // in the language of msgs.
@@ -1188,7 +1416,9 @@ func (msgs Messages) LatencyFastest() string {
 
 // LatencyReachable says "Reachable"
 // in the language the app shows.
-func LatencyReachable() string { return In(i18n.Locale()).LatencyReachable() }
+func LatencyReachable() string {
+	return i18n.Say(func(l string) string { return In(l).LatencyReachable() })
+}
 
 // LatencyReachable says "Reachable"
 // in the language of msgs.
@@ -1198,7 +1428,9 @@ func (msgs Messages) LatencyReachable() string {
 
 // LatencyMs says "{ms} ms"
 // in the language the app shows.
-func LatencyMs(ms string) string { return In(i18n.Locale()).LatencyMs(ms) }
+func LatencyMs(ms string) string {
+	return i18n.Say(func(l string) string { return In(l).LatencyMs(ms) })
+}
 
 // LatencyMs says "{ms} ms"
 // in the language of msgs.
@@ -1208,7 +1440,9 @@ func (msgs Messages) LatencyMs(ms string) string {
 
 // Unreachable says "Not reachable"
 // in the language the app shows.
-func Unreachable() string { return In(i18n.Locale()).Unreachable() }
+func Unreachable() string {
+	return i18n.Say(func(l string) string { return In(l).Unreachable() })
+}
 
 // Unreachable says "Not reachable"
 // in the language of msgs.
@@ -1218,7 +1452,9 @@ func (msgs Messages) Unreachable() string {
 
 // WhyTitle says "Why {name}"
 // in the language the app shows.
-func WhyTitle(name string) string { return In(i18n.Locale()).WhyTitle(name) }
+func WhyTitle(name string) string {
+	return i18n.Say(func(l string) string { return In(l).WhyTitle(name) })
+}
 
 // WhyTitle says "Why {name}"
 // in the language of msgs.
@@ -1228,7 +1464,9 @@ func (msgs Messages) WhyTitle(name string) string {
 
 // WhyVerified says "Verified as the same server, with the same files, as the main address"
 // in the language the app shows.
-func WhyVerified() string { return In(i18n.Locale()).WhyVerified() }
+func WhyVerified() string {
+	return i18n.Say(func(l string) string { return In(l).WhyVerified() })
+}
 
 // WhyVerified says "Verified as the same server, with the same files, as the main address"
 // in the language of msgs.
@@ -1238,7 +1476,9 @@ func (msgs Messages) WhyVerified() string {
 
 // WhyFaster says "Answers about {count} times faster than the main address"
 // in the language the app shows.
-func WhyFaster(count int) string { return In(i18n.Locale()).WhyFaster(count) }
+func WhyFaster(count int) string {
+	return i18n.Say(func(l string) string { return In(l).WhyFaster(count) })
+}
 
 // WhyFaster says "Answers about {count} times faster than the main address"
 // in the language of msgs.
@@ -1248,7 +1488,9 @@ func (msgs Messages) WhyFaster(count int) string {
 
 // WhyStable says "No failures since it was chosen"
 // in the language the app shows.
-func WhyStable() string { return In(i18n.Locale()).WhyStable() }
+func WhyStable() string {
+	return i18n.Say(func(l string) string { return In(l).WhyStable() })
+}
 
 // WhyStable says "No failures since it was chosen"
 // in the language of msgs.
@@ -1258,7 +1500,9 @@ func (msgs Messages) WhyStable() string {
 
 // WhyUser says "You chose to always use it"
 // in the language the app shows.
-func WhyUser() string { return In(i18n.Locale()).WhyUser() }
+func WhyUser() string {
+	return i18n.Say(func(l string) string { return In(l).WhyUser() })
+}
 
 // WhyUser says "You chose to always use it"
 // in the language of msgs.
@@ -1268,7 +1512,9 @@ func (msgs Messages) WhyUser() string {
 
 // WhyNote says "Switches happen only between transfers, so nothing is uploaded twice."
 // in the language the app shows.
-func WhyNote() string { return In(i18n.Locale()).WhyNote() }
+func WhyNote() string {
+	return i18n.Say(func(l string) string { return In(l).WhyNote() })
+}
 
 // WhyNote says "Switches happen only between transfers, so nothing is uploaded twice."
 // in the language of msgs.
@@ -1278,7 +1524,9 @@ func (msgs Messages) WhyNote() string {
 
 // Switching says "Changing the address at the next safe point, between transfers."
 // in the language the app shows.
-func Switching() string { return In(i18n.Locale()).Switching() }
+func Switching() string {
+	return i18n.Say(func(l string) string { return In(l).Switching() })
+}
 
 // Switching says "Changing the address at the next safe point, between transfers."
 // in the language of msgs.
@@ -1288,7 +1536,9 @@ func (msgs Messages) Switching() string {
 
 // RecentSwitches says "Recent switches"
 // in the language the app shows.
-func RecentSwitches() string { return In(i18n.Locale()).RecentSwitches() }
+func RecentSwitches() string {
+	return i18n.Say(func(l string) string { return In(l).RecentSwitches() })
+}
 
 // RecentSwitches says "Recent switches"
 // in the language of msgs.
@@ -1298,7 +1548,9 @@ func (msgs Messages) RecentSwitches() string {
 
 // NoSwitches says "No switches yet."
 // in the language the app shows.
-func NoSwitches() string { return In(i18n.Locale()).NoSwitches() }
+func NoSwitches() string {
+	return i18n.Say(func(l string) string { return In(l).NoSwitches() })
+}
 
 // NoSwitches says "No switches yet."
 // in the language of msgs.
@@ -1308,7 +1560,9 @@ func (msgs Messages) NoSwitches() string {
 
 // SwitchJoined says "You joined this network; it is faster."
 // in the language the app shows.
-func SwitchJoined() string { return In(i18n.Locale()).SwitchJoined() }
+func SwitchJoined() string {
+	return i18n.Say(func(l string) string { return In(l).SwitchJoined() })
+}
 
 // SwitchJoined says "You joined this network; it is faster."
 // in the language of msgs.
@@ -1318,7 +1572,9 @@ func (msgs Messages) SwitchJoined() string {
 
 // SwitchUnreachable says "The address before was no longer reachable."
 // in the language the app shows.
-func SwitchUnreachable() string { return In(i18n.Locale()).SwitchUnreachable() }
+func SwitchUnreachable() string {
+	return i18n.Say(func(l string) string { return In(l).SwitchUnreachable() })
+}
 
 // SwitchUnreachable says "The address before was no longer reachable."
 // in the language of msgs.
@@ -1328,7 +1584,9 @@ func (msgs Messages) SwitchUnreachable() string {
 
 // SwitchUser says "You chose this address."
 // in the language the app shows.
-func SwitchUser() string { return In(i18n.Locale()).SwitchUser() }
+func SwitchUser() string {
+	return i18n.Say(func(l string) string { return In(l).SwitchUser() })
+}
 
 // SwitchUser says "You chose this address."
 // in the language of msgs.
@@ -1338,7 +1596,9 @@ func (msgs Messages) SwitchUser() string {
 
 // SwitchPostponedTitle says "Switch postponed {count, plural, one {# minute} other {# minutes}}"
 // in the language the app shows.
-func SwitchPostponedTitle(count int) string { return In(i18n.Locale()).SwitchPostponedTitle(count) }
+func SwitchPostponedTitle(count int) string {
+	return i18n.Say(func(l string) string { return In(l).SwitchPostponedTitle(count) })
+}
 
 // SwitchPostponedTitle says "Switch postponed {count, plural, one {# minute} other {# minutes}}"
 // in the language of msgs.
@@ -1348,7 +1608,9 @@ func (msgs Messages) SwitchPostponedTitle(count int) string {
 
 // SwitchPostponedBody says "Waited for a large upload to finish."
 // in the language the app shows.
-func SwitchPostponedBody() string { return In(i18n.Locale()).SwitchPostponedBody() }
+func SwitchPostponedBody() string {
+	return i18n.Say(func(l string) string { return In(l).SwitchPostponedBody() })
+}
 
 // SwitchPostponedBody says "Waited for a large upload to finish."
 // in the language of msgs.
@@ -1358,7 +1620,9 @@ func (msgs Messages) SwitchPostponedBody() string {
 
 // FilterAll says "All"
 // in the language the app shows.
-func FilterAll() string { return In(i18n.Locale()).FilterAll() }
+func FilterAll() string {
+	return i18n.Say(func(l string) string { return In(l).FilterAll() })
+}
 
 // FilterAll says "All"
 // in the language of msgs.
@@ -1368,7 +1632,9 @@ func (msgs Messages) FilterAll() string {
 
 // FilterAttention says "Needs attention · {count}"
 // in the language the app shows.
-func FilterAttention(count int) string { return In(i18n.Locale()).FilterAttention(count) }
+func FilterAttention(count int) string {
+	return i18n.Say(func(l string) string { return In(l).FilterAttention(count) })
+}
 
 // FilterAttention says "Needs attention · {count}"
 // in the language of msgs.
@@ -1378,7 +1644,9 @@ func (msgs Messages) FilterAttention(count int) string {
 
 // FilterFiles says "Files"
 // in the language the app shows.
-func FilterFiles() string { return In(i18n.Locale()).FilterFiles() }
+func FilterFiles() string {
+	return i18n.Say(func(l string) string { return In(l).FilterFiles() })
+}
 
 // FilterFiles says "Files"
 // in the language of msgs.
@@ -1388,7 +1656,9 @@ func (msgs Messages) FilterFiles() string {
 
 // FilterNetwork says "Network"
 // in the language the app shows.
-func FilterNetwork() string { return In(i18n.Locale()).FilterNetwork() }
+func FilterNetwork() string {
+	return i18n.Say(func(l string) string { return In(l).FilterNetwork() })
+}
 
 // FilterNetwork says "Network"
 // in the language of msgs.
@@ -1398,7 +1668,9 @@ func (msgs Messages) FilterNetwork() string {
 
 // ProtectionLabel says "DELETION PROTECTION · {folder}"
 // in the language the app shows.
-func ProtectionLabel(folder string) string { return In(i18n.Locale()).ProtectionLabel(folder) }
+func ProtectionLabel(folder string) string {
+	return i18n.Say(func(l string) string { return In(l).ProtectionLabel(folder) })
+}
 
 // ProtectionLabel says "DELETION PROTECTION · {folder}"
 // in the language of msgs.
@@ -1408,7 +1680,9 @@ func (msgs Messages) ProtectionLabel(folder string) string {
 
 // ReviewTitle says "{count, plural, one {# file would be deleted} other {# files would be deleted}}"
 // in the language the app shows.
-func ReviewTitle(count int) string { return In(i18n.Locale()).ReviewTitle(count) }
+func ReviewTitle(count int) string {
+	return i18n.Say(func(l string) string { return In(l).ReviewTitle(count) })
+}
 
 // ReviewTitle says "{count, plural, one {# file would be deleted} other {# files would be deleted}}"
 // in the language of msgs.
@@ -1418,7 +1692,9 @@ func (msgs Messages) ReviewTitle(count int) string {
 
 // ReviewBody says "Deletion protection stopped this sync of {folder} before anything was deleted. It waits until you choose."
 // in the language the app shows.
-func ReviewBody(folder string) string { return In(i18n.Locale()).ReviewBody(folder) }
+func ReviewBody(folder string) string {
+	return i18n.Say(func(l string) string { return In(l).ReviewBody(folder) })
+}
 
 // ReviewBody says "Deletion protection stopped this sync of {folder} before anything was deleted. It waits until you choose."
 // in the language of msgs.
@@ -1428,7 +1704,9 @@ func (msgs Messages) ReviewBody(folder string) string {
 
 // ThisPC says "This PC"
 // in the language the app shows.
-func ThisPC() string { return In(i18n.Locale()).ThisPC() }
+func ThisPC() string {
+	return i18n.Say(func(l string) string { return In(l).ThisPC() })
+}
 
 // ThisPC says "This PC"
 // in the language of msgs.
@@ -1438,7 +1716,9 @@ func (msgs Messages) ThisPC() string {
 
 // ReviewWhat says "WHAT WOULD BE DELETED"
 // in the language the app shows.
-func ReviewWhat() string { return In(i18n.Locale()).ReviewWhat() }
+func ReviewWhat() string {
+	return i18n.Say(func(l string) string { return In(l).ReviewWhat() })
+}
 
 // ReviewWhat says "WHAT WOULD BE DELETED"
 // in the language of msgs.
@@ -1448,7 +1728,9 @@ func (msgs Messages) ReviewWhat() string {
 
 // ReviewGroup says "{count, plural, one {# file} other {# files}} · {size}"
 // in the language the app shows.
-func ReviewGroup(count int, size string) string { return In(i18n.Locale()).ReviewGroup(count, size) }
+func ReviewGroup(count int, size string) string {
+	return i18n.Say(func(l string) string { return In(l).ReviewGroup(count, size) })
+}
 
 // ReviewGroup says "{count, plural, one {# file} other {# files}} · {size}"
 // in the language of msgs.
@@ -1459,7 +1741,7 @@ func (msgs Messages) ReviewGroup(count int, size string) string {
 // ReviewLoose says "{count, plural, one {# file} other {# files}} in {folder}"
 // in the language the app shows.
 func ReviewLoose(count int, folder string) string {
-	return In(i18n.Locale()).ReviewLoose(count, folder)
+	return i18n.Say(func(l string) string { return In(l).ReviewLoose(count, folder) })
 }
 
 // ReviewLoose says "{count, plural, one {# file} other {# files}} in {folder}"
@@ -1470,7 +1752,9 @@ func (msgs Messages) ReviewLoose(count int, folder string) string {
 
 // ActionDecideLater says "Decide later"
 // in the language the app shows.
-func ActionDecideLater() string { return In(i18n.Locale()).ActionDecideLater() }
+func ActionDecideLater() string {
+	return i18n.Say(func(l string) string { return In(l).ActionDecideLater() })
+}
 
 // ActionDecideLater says "Decide later"
 // in the language of msgs.
@@ -1480,7 +1764,9 @@ func (msgs Messages) ActionDecideLater() string {
 
 // ConfirmDeleteTitle says "Allow deleting {count, plural, one {# file} other {# files}}?"
 // in the language the app shows.
-func ConfirmDeleteTitle(count int) string { return In(i18n.Locale()).ConfirmDeleteTitle(count) }
+func ConfirmDeleteTitle(count int) string {
+	return i18n.Say(func(l string) string { return In(l).ConfirmDeleteTitle(count) })
+}
 
 // ConfirmDeleteTitle says "Allow deleting {count, plural, one {# file} other {# files}}?"
 // in the language of msgs.
@@ -1490,7 +1776,9 @@ func (msgs Messages) ConfirmDeleteTitle(count int) string {
 
 // ConfirmDeleteBody says "The deletions go ahead in {folder}, on this PC and on the server as shown. Files deleted on the server stay in its tr…"
 // in the language the app shows.
-func ConfirmDeleteBody(folder string) string { return In(i18n.Locale()).ConfirmDeleteBody(folder) }
+func ConfirmDeleteBody(folder string) string {
+	return i18n.Say(func(l string) string { return In(l).ConfirmDeleteBody(folder) })
+}
 
 // ConfirmDeleteBody says "The deletions go ahead in {folder}, on this PC and on the server as shown. Files deleted on the server stay in its tr…"
 // in the language of msgs.
@@ -1500,7 +1788,9 @@ func (msgs Messages) ConfirmDeleteBody(folder string) string {
 
 // ConfirmDelete says "Allow the deletions"
 // in the language the app shows.
-func ConfirmDelete() string { return In(i18n.Locale()).ConfirmDelete() }
+func ConfirmDelete() string {
+	return i18n.Say(func(l string) string { return In(l).ConfirmDelete() })
+}
 
 // ConfirmDelete says "Allow the deletions"
 // in the language of msgs.
@@ -1510,7 +1800,9 @@ func (msgs Messages) ConfirmDelete() string {
 
 // AlsoNeedsAttention says "Also needs attention"
 // in the language the app shows.
-func AlsoNeedsAttention() string { return In(i18n.Locale()).AlsoNeedsAttention() }
+func AlsoNeedsAttention() string {
+	return i18n.Say(func(l string) string { return In(l).AlsoNeedsAttention() })
+}
 
 // AlsoNeedsAttention says "Also needs attention"
 // in the language of msgs.
@@ -1520,7 +1812,9 @@ func (msgs Messages) AlsoNeedsAttention() string {
 
 // Recent says "Recent"
 // in the language the app shows.
-func Recent() string { return In(i18n.Locale()).Recent() }
+func Recent() string {
+	return i18n.Say(func(l string) string { return In(l).Recent() })
+}
 
 // Recent says "Recent"
 // in the language of msgs.
@@ -1530,7 +1824,9 @@ func (msgs Messages) Recent() string {
 
 // NothingNeedsYou says "Nothing needs your attention."
 // in the language the app shows.
-func NothingNeedsYou() string { return In(i18n.Locale()).NothingNeedsYou() }
+func NothingNeedsYou() string {
+	return i18n.Say(func(l string) string { return In(l).NothingNeedsYou() })
+}
 
 // NothingNeedsYou says "Nothing needs your attention."
 // in the language of msgs.
@@ -1540,7 +1836,9 @@ func (msgs Messages) NothingNeedsYou() string {
 
 // NothingYet says "Nothing yet."
 // in the language the app shows.
-func NothingYet() string { return In(i18n.Locale()).NothingYet() }
+func NothingYet() string {
+	return i18n.Say(func(l string) string { return In(l).NothingYet() })
+}
 
 // NothingYet says "Nothing yet."
 // in the language of msgs.
@@ -1550,7 +1848,9 @@ func (msgs Messages) NothingYet() string {
 
 // ActUploaded says "Uploaded {name}"
 // in the language the app shows.
-func ActUploaded(name string) string { return In(i18n.Locale()).ActUploaded(name) }
+func ActUploaded(name string) string {
+	return i18n.Say(func(l string) string { return In(l).ActUploaded(name) })
+}
 
 // ActUploaded says "Uploaded {name}"
 // in the language of msgs.
@@ -1560,7 +1860,9 @@ func (msgs Messages) ActUploaded(name string) string {
 
 // ActUploadedN says "Uploaded {count, plural, one {# file} other {# files}}"
 // in the language the app shows.
-func ActUploadedN(count int) string { return In(i18n.Locale()).ActUploadedN(count) }
+func ActUploadedN(count int) string {
+	return i18n.Say(func(l string) string { return In(l).ActUploadedN(count) })
+}
 
 // ActUploadedN says "Uploaded {count, plural, one {# file} other {# files}}"
 // in the language of msgs.
@@ -1570,7 +1872,9 @@ func (msgs Messages) ActUploadedN(count int) string {
 
 // ActDownloaded says "Downloaded {name}"
 // in the language the app shows.
-func ActDownloaded(name string) string { return In(i18n.Locale()).ActDownloaded(name) }
+func ActDownloaded(name string) string {
+	return i18n.Say(func(l string) string { return In(l).ActDownloaded(name) })
+}
 
 // ActDownloaded says "Downloaded {name}"
 // in the language of msgs.
@@ -1580,7 +1884,9 @@ func (msgs Messages) ActDownloaded(name string) string {
 
 // ActDownloadedN says "Downloaded {count, plural, one {# file} other {# files}}"
 // in the language the app shows.
-func ActDownloadedN(count int) string { return In(i18n.Locale()).ActDownloadedN(count) }
+func ActDownloadedN(count int) string {
+	return i18n.Say(func(l string) string { return In(l).ActDownloadedN(count) })
+}
 
 // ActDownloadedN says "Downloaded {count, plural, one {# file} other {# files}}"
 // in the language of msgs.
@@ -1590,7 +1896,9 @@ func (msgs Messages) ActDownloadedN(count int) string {
 
 // ActDeleted says "Deleted {name} on the server"
 // in the language the app shows.
-func ActDeleted(name string) string { return In(i18n.Locale()).ActDeleted(name) }
+func ActDeleted(name string) string {
+	return i18n.Say(func(l string) string { return In(l).ActDeleted(name) })
+}
 
 // ActDeleted says "Deleted {name} on the server"
 // in the language of msgs.
@@ -1600,7 +1908,9 @@ func (msgs Messages) ActDeleted(name string) string {
 
 // ActDeletedN says "Deleted {count, plural, one {# file} other {# files}} on the server"
 // in the language the app shows.
-func ActDeletedN(count int) string { return In(i18n.Locale()).ActDeletedN(count) }
+func ActDeletedN(count int) string {
+	return i18n.Say(func(l string) string { return In(l).ActDeletedN(count) })
+}
 
 // ActDeletedN says "Deleted {count, plural, one {# file} other {# files}} on the server"
 // in the language of msgs.
@@ -1610,7 +1920,9 @@ func (msgs Messages) ActDeletedN(count int) string {
 
 // ActSwitched says "Switched to {name}"
 // in the language the app shows.
-func ActSwitched(name string) string { return In(i18n.Locale()).ActSwitched(name) }
+func ActSwitched(name string) string {
+	return i18n.Say(func(l string) string { return In(l).ActSwitched(name) })
+}
 
 // ActSwitched says "Switched to {name}"
 // in the language of msgs.
@@ -1620,7 +1932,9 @@ func (msgs Messages) ActSwitched(name string) string {
 
 // ActDeletedDetail says "{folder} · deleted on this PC"
 // in the language the app shows.
-func ActDeletedDetail(folder string) string { return In(i18n.Locale()).ActDeletedDetail(folder) }
+func ActDeletedDetail(folder string) string {
+	return i18n.Say(func(l string) string { return In(l).ActDeletedDetail(folder) })
+}
 
 // ActDeletedDetail says "{folder} · deleted on this PC"
 // in the language of msgs.
@@ -1630,7 +1944,9 @@ func (msgs Messages) ActDeletedDetail(folder string) string {
 
 // ActDeletedLocalN says "Deleted {count, plural, one {# file} other {# files}} on this PC"
 // in the language the app shows.
-func ActDeletedLocalN(count int) string { return In(i18n.Locale()).ActDeletedLocalN(count) }
+func ActDeletedLocalN(count int) string {
+	return i18n.Say(func(l string) string { return In(l).ActDeletedLocalN(count) })
+}
 
 // ActDeletedLocalN says "Deleted {count, plural, one {# file} other {# files}} on this PC"
 // in the language of msgs.
@@ -1641,7 +1957,7 @@ func (msgs Messages) ActDeletedLocalN(count int) string {
 // ActDeletedLocalDetail says "{folder} · deleted on the server"
 // in the language the app shows.
 func ActDeletedLocalDetail(folder string) string {
-	return In(i18n.Locale()).ActDeletedLocalDetail(folder)
+	return i18n.Say(func(l string) string { return In(l).ActDeletedLocalDetail(folder) })
 }
 
 // ActDeletedLocalDetail says "{folder} · deleted on the server"
@@ -1652,7 +1968,9 @@ func (msgs Messages) ActDeletedLocalDetail(folder string) string {
 
 // ActRenamedRemoteN says "Renamed {count, plural, one {# item} other {# items}} on the server"
 // in the language the app shows.
-func ActRenamedRemoteN(count int) string { return In(i18n.Locale()).ActRenamedRemoteN(count) }
+func ActRenamedRemoteN(count int) string {
+	return i18n.Say(func(l string) string { return In(l).ActRenamedRemoteN(count) })
+}
 
 // ActRenamedRemoteN says "Renamed {count, plural, one {# item} other {# items}} on the server"
 // in the language of msgs.
@@ -1663,7 +1981,7 @@ func (msgs Messages) ActRenamedRemoteN(count int) string {
 // ActRenamedRemoteDetail says "{folder} · renamed on this PC"
 // in the language the app shows.
 func ActRenamedRemoteDetail(folder string) string {
-	return In(i18n.Locale()).ActRenamedRemoteDetail(folder)
+	return i18n.Say(func(l string) string { return In(l).ActRenamedRemoteDetail(folder) })
 }
 
 // ActRenamedRemoteDetail says "{folder} · renamed on this PC"
@@ -1674,7 +1992,9 @@ func (msgs Messages) ActRenamedRemoteDetail(folder string) string {
 
 // ActRenamedLocalN says "Renamed {count, plural, one {# item} other {# items}} on this PC"
 // in the language the app shows.
-func ActRenamedLocalN(count int) string { return In(i18n.Locale()).ActRenamedLocalN(count) }
+func ActRenamedLocalN(count int) string {
+	return i18n.Say(func(l string) string { return In(l).ActRenamedLocalN(count) })
+}
 
 // ActRenamedLocalN says "Renamed {count, plural, one {# item} other {# items}} on this PC"
 // in the language of msgs.
@@ -1685,7 +2005,7 @@ func (msgs Messages) ActRenamedLocalN(count int) string {
 // ActRenamedLocalDetail says "{folder} · renamed on the server"
 // in the language the app shows.
 func ActRenamedLocalDetail(folder string) string {
-	return In(i18n.Locale()).ActRenamedLocalDetail(folder)
+	return i18n.Say(func(l string) string { return In(l).ActRenamedLocalDetail(folder) })
 }
 
 // ActRenamedLocalDetail says "{folder} · renamed on the server"
@@ -1696,7 +2016,9 @@ func (msgs Messages) ActRenamedLocalDetail(folder string) string {
 
 // ActSwitchFailed says "Switch to {name} didn't happen."
 // in the language the app shows.
-func ActSwitchFailed(name string) string { return In(i18n.Locale()).ActSwitchFailed(name) }
+func ActSwitchFailed(name string) string {
+	return i18n.Say(func(l string) string { return In(l).ActSwitchFailed(name) })
+}
 
 // ActSwitchFailed says "Switch to {name} didn't happen."
 // in the language of msgs.
@@ -1707,7 +2029,7 @@ func (msgs Messages) ActSwitchFailed(name string) string {
 // ActSwitchFailedWhy says "Switch to {name} didn't happen: {reason}"
 // in the language the app shows.
 func ActSwitchFailedWhy(name string, reason string) string {
-	return In(i18n.Locale()).ActSwitchFailedWhy(name, reason)
+	return i18n.Say(func(l string) string { return In(l).ActSwitchFailedWhy(name, reason) })
 }
 
 // ActSwitchFailedWhy says "Switch to {name} didn't happen: {reason}"
@@ -1718,7 +2040,9 @@ func (msgs Messages) ActSwitchFailedWhy(name string, reason string) string {
 
 // ReasonSafePoint says "Sync didn't reach a safe point in time."
 // in the language the app shows.
-func ReasonSafePoint() string { return In(i18n.Locale()).ReasonSafePoint() }
+func ReasonSafePoint() string {
+	return i18n.Say(func(l string) string { return In(l).ReasonSafePoint() })
+}
 
 // ReasonSafePoint says "Sync didn't reach a safe point in time."
 // in the language of msgs.
@@ -1728,7 +2052,9 @@ func (msgs Messages) ReasonSafePoint() string {
 
 // AddAddressTitle says "Add an address"
 // in the language the app shows.
-func AddAddressTitle() string { return In(i18n.Locale()).AddAddressTitle() }
+func AddAddressTitle() string {
+	return i18n.Say(func(l string) string { return In(l).AddAddressTitle() })
+}
 
 // AddAddressTitle says "Add an address"
 // in the language of msgs.
@@ -1738,7 +2064,9 @@ func (msgs Messages) AddAddressTitle() string {
 
 // AddAddressSubtitle says "Another way to reach the same server for {account}"
 // in the language the app shows.
-func AddAddressSubtitle(account string) string { return In(i18n.Locale()).AddAddressSubtitle(account) }
+func AddAddressSubtitle(account string) string {
+	return i18n.Say(func(l string) string { return In(l).AddAddressSubtitle(account) })
+}
 
 // AddAddressSubtitle says "Another way to reach the same server for {account}"
 // in the language of msgs.
@@ -1748,7 +2076,9 @@ func (msgs Messages) AddAddressSubtitle(account string) string {
 
 // StepAddress says "Address"
 // in the language the app shows.
-func StepAddress() string { return In(i18n.Locale()).StepAddress() }
+func StepAddress() string {
+	return i18n.Say(func(l string) string { return In(l).StepAddress() })
+}
 
 // StepAddress says "Address"
 // in the language of msgs.
@@ -1758,7 +2088,9 @@ func (msgs Messages) StepAddress() string {
 
 // StepApprove says "Approve"
 // in the language the app shows.
-func StepApprove() string { return In(i18n.Locale()).StepApprove() }
+func StepApprove() string {
+	return i18n.Say(func(l string) string { return In(l).StepApprove() })
+}
 
 // StepApprove says "Approve"
 // in the language of msgs.
@@ -1768,7 +2100,9 @@ func (msgs Messages) StepApprove() string {
 
 // StepVerify says "Verify"
 // in the language the app shows.
-func StepVerify() string { return In(i18n.Locale()).StepVerify() }
+func StepVerify() string {
+	return i18n.Say(func(l string) string { return In(l).StepVerify() })
+}
 
 // StepVerify says "Verify"
 // in the language of msgs.
@@ -1778,7 +2112,9 @@ func (msgs Messages) StepVerify() string {
 
 // FieldName says "Name"
 // in the language the app shows.
-func FieldName() string { return In(i18n.Locale()).FieldName() }
+func FieldName() string {
+	return i18n.Say(func(l string) string { return In(l).FieldName() })
+}
 
 // FieldName says "Name"
 // in the language of msgs.
@@ -1788,7 +2124,9 @@ func (msgs Messages) FieldName() string {
 
 // FieldNamePlaceholder says "Home, VPN, office…"
 // in the language the app shows.
-func FieldNamePlaceholder() string { return In(i18n.Locale()).FieldNamePlaceholder() }
+func FieldNamePlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).FieldNamePlaceholder() })
+}
 
 // FieldNamePlaceholder says "Home, VPN, office…"
 // in the language of msgs.
@@ -1798,7 +2136,9 @@ func (msgs Messages) FieldNamePlaceholder() string {
 
 // FieldAddress says "Address"
 // in the language the app shows.
-func FieldAddress() string { return In(i18n.Locale()).FieldAddress() }
+func FieldAddress() string {
+	return i18n.Say(func(l string) string { return In(l).FieldAddress() })
+}
 
 // FieldAddress says "Address"
 // in the language of msgs.
@@ -1808,7 +2148,9 @@ func (msgs Messages) FieldAddress() string {
 
 // ActionCheckAddress says "Check address"
 // in the language the app shows.
-func ActionCheckAddress() string { return In(i18n.Locale()).ActionCheckAddress() }
+func ActionCheckAddress() string {
+	return i18n.Say(func(l string) string { return In(l).ActionCheckAddress() })
+}
 
 // ActionCheckAddress says "Check address"
 // in the language of msgs.
@@ -1818,7 +2160,9 @@ func (msgs Messages) ActionCheckAddress() string {
 
 // AddressInvalid says "Enter an address such as cloud.example.com."
 // in the language the app shows.
-func AddressInvalid() string { return In(i18n.Locale()).AddressInvalid() }
+func AddressInvalid() string {
+	return i18n.Say(func(l string) string { return In(l).AddressInvalid() })
+}
 
 // AddressInvalid says "Enter an address such as cloud.example.com."
 // in the language of msgs.
@@ -1828,7 +2172,9 @@ func (msgs Messages) AddressInvalid() string {
 
 // AddressChecking says "Looking at the address. Nothing of your sign-in is sent."
 // in the language the app shows.
-func AddressChecking() string { return In(i18n.Locale()).AddressChecking() }
+func AddressChecking() string {
+	return i18n.Say(func(l string) string { return In(l).AddressChecking() })
+}
 
 // AddressChecking says "Looking at the address. Nothing of your sign-in is sent."
 // in the language of msgs.
@@ -1838,7 +2184,9 @@ func (msgs Messages) AddressChecking() string {
 
 // ApproveTitle says "Step 2 · Approve this address"
 // in the language the app shows.
-func ApproveTitle() string { return In(i18n.Locale()).ApproveTitle() }
+func ApproveTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ApproveTitle() })
+}
 
 // ApproveTitle says "Step 2 · Approve this address"
 // in the language of msgs.
@@ -1848,7 +2196,9 @@ func (msgs Messages) ApproveTitle() string {
 
 // ApproveBody says "It answered over a secure connection. Nothing of your sign-in has been sent to it yet."
 // in the language the app shows.
-func ApproveBody() string { return In(i18n.Locale()).ApproveBody() }
+func ApproveBody() string {
+	return i18n.Say(func(l string) string { return In(l).ApproveBody() })
+}
 
 // ApproveBody says "It answered over a secure connection. Nothing of your sign-in has been sent to it yet."
 // in the language of msgs.
@@ -1858,7 +2208,9 @@ func (msgs Messages) ApproveBody() string {
 
 // ApproveInsecure says "Its certificate is not valid, so this address cannot be used."
 // in the language the app shows.
-func ApproveInsecure() string { return In(i18n.Locale()).ApproveInsecure() }
+func ApproveInsecure() string {
+	return i18n.Say(func(l string) string { return In(l).ApproveInsecure() })
+}
 
 // ApproveInsecure says "Its certificate is not valid, so this address cannot be used."
 // in the language of msgs.
@@ -1868,7 +2220,9 @@ func (msgs Messages) ApproveInsecure() string {
 
 // CertConnection says "Connection"
 // in the language the app shows.
-func CertConnection() string { return In(i18n.Locale()).CertConnection() }
+func CertConnection() string {
+	return i18n.Say(func(l string) string { return In(l).CertConnection() })
+}
 
 // CertConnection says "Connection"
 // in the language of msgs.
@@ -1878,7 +2232,9 @@ func (msgs Messages) CertConnection() string {
 
 // CertSecure says "Secure, certificate valid"
 // in the language the app shows.
-func CertSecure() string { return In(i18n.Locale()).CertSecure() }
+func CertSecure() string {
+	return i18n.Say(func(l string) string { return In(l).CertSecure() })
+}
 
 // CertSecure says "Secure, certificate valid"
 // in the language of msgs.
@@ -1888,7 +2244,9 @@ func (msgs Messages) CertSecure() string {
 
 // CertInsecure says "Not secure"
 // in the language the app shows.
-func CertInsecure() string { return In(i18n.Locale()).CertInsecure() }
+func CertInsecure() string {
+	return i18n.Say(func(l string) string { return In(l).CertInsecure() })
+}
 
 // CertInsecure says "Not secure"
 // in the language of msgs.
@@ -1898,7 +2256,9 @@ func (msgs Messages) CertInsecure() string {
 
 // CertFor says "Certificate for"
 // in the language the app shows.
-func CertFor() string { return In(i18n.Locale()).CertFor() }
+func CertFor() string {
+	return i18n.Say(func(l string) string { return In(l).CertFor() })
+}
 
 // CertFor says "Certificate for"
 // in the language of msgs.
@@ -1908,7 +2268,9 @@ func (msgs Messages) CertFor() string {
 
 // CertIssuer says "Issued by"
 // in the language the app shows.
-func CertIssuer() string { return In(i18n.Locale()).CertIssuer() }
+func CertIssuer() string {
+	return i18n.Say(func(l string) string { return In(l).CertIssuer() })
+}
 
 // CertIssuer says "Issued by"
 // in the language of msgs.
@@ -1918,7 +2280,9 @@ func (msgs Messages) CertIssuer() string {
 
 // ServerSays says "Server says"
 // in the language the app shows.
-func ServerSays() string { return In(i18n.Locale()).ServerSays() }
+func ServerSays() string {
+	return i18n.Say(func(l string) string { return In(l).ServerSays() })
+}
 
 // ServerSays says "Server says"
 // in the language of msgs.
@@ -1928,7 +2292,9 @@ func (msgs Messages) ServerSays() string {
 
 // ServerSameVersion says "Nextcloud, same version as your main address"
 // in the language the app shows.
-func ServerSameVersion() string { return In(i18n.Locale()).ServerSameVersion() }
+func ServerSameVersion() string {
+	return i18n.Say(func(l string) string { return In(l).ServerSameVersion() })
+}
 
 // ServerSameVersion says "Nextcloud, same version as your main address"
 // in the language of msgs.
@@ -1938,7 +2304,9 @@ func (msgs Messages) ServerSameVersion() string {
 
 // ServerOtherVersion says "Nextcloud, another version than your main address"
 // in the language the app shows.
-func ServerOtherVersion() string { return In(i18n.Locale()).ServerOtherVersion() }
+func ServerOtherVersion() string {
+	return i18n.Say(func(l string) string { return In(l).ServerOtherVersion() })
+}
 
 // ServerOtherVersion says "Nextcloud, another version than your main address"
 // in the language of msgs.
@@ -1948,7 +2316,9 @@ func (msgs Messages) ServerOtherVersion() string {
 
 // ApproveCheck says "I set up this address myself. Nextcloud MyGo may send my sign-in for {account} to it."
 // in the language the app shows.
-func ApproveCheck(account string) string { return In(i18n.Locale()).ApproveCheck(account) }
+func ApproveCheck(account string) string {
+	return i18n.Say(func(l string) string { return In(l).ApproveCheck(account) })
+}
 
 // ApproveCheck says "I set up this address myself. Nextcloud MyGo may send my sign-in for {account} to it."
 // in the language of msgs.
@@ -1958,7 +2328,9 @@ func (msgs Messages) ApproveCheck(account string) string {
 
 // VerifyTitle says "Step 3 · Check it is the same server"
 // in the language the app shows.
-func VerifyTitle() string { return In(i18n.Locale()).VerifyTitle() }
+func VerifyTitle() string {
+	return i18n.Say(func(l string) string { return In(l).VerifyTitle() })
+}
 
 // VerifyTitle says "Step 3 · Check it is the same server"
 // in the language of msgs.
@@ -1968,7 +2340,9 @@ func (msgs Messages) VerifyTitle() string {
 
 // VerifyBody says "After approval, Nextcloud MyGo signs in there and compares your account and your folders with the main address. The a…"
 // in the language the app shows.
-func VerifyBody() string { return In(i18n.Locale()).VerifyBody() }
+func VerifyBody() string {
+	return i18n.Say(func(l string) string { return In(l).VerifyBody() })
+}
 
 // VerifyBody says "After approval, Nextcloud MyGo signs in there and compares your account and your folders with the main address. The a…"
 // in the language of msgs.
@@ -1978,7 +2352,9 @@ func (msgs Messages) VerifyBody() string {
 
 // ActionApproveVerify says "Approve and verify"
 // in the language the app shows.
-func ActionApproveVerify() string { return In(i18n.Locale()).ActionApproveVerify() }
+func ActionApproveVerify() string {
+	return i18n.Say(func(l string) string { return In(l).ActionApproveVerify() })
+}
 
 // ActionApproveVerify says "Approve and verify"
 // in the language of msgs.
@@ -1988,7 +2364,9 @@ func (msgs Messages) ActionApproveVerify() string {
 
 // AddressAdded says "Address approved; verifying it now."
 // in the language the app shows.
-func AddressAdded() string { return In(i18n.Locale()).AddressAdded() }
+func AddressAdded() string {
+	return i18n.Say(func(l string) string { return In(l).AddressAdded() })
+}
 
 // AddressAdded says "Address approved; verifying it now."
 // in the language of msgs.
@@ -1998,7 +2376,9 @@ func (msgs Messages) AddressAdded() string {
 
 // SetupStepServer says "Your server"
 // in the language the app shows.
-func SetupStepServer() string { return In(i18n.Locale()).SetupStepServer() }
+func SetupStepServer() string {
+	return i18n.Say(func(l string) string { return In(l).SetupStepServer() })
+}
 
 // SetupStepServer says "Your server"
 // in the language of msgs.
@@ -2008,7 +2388,9 @@ func (msgs Messages) SetupStepServer() string {
 
 // SetupStepSignIn says "Sign in"
 // in the language the app shows.
-func SetupStepSignIn() string { return In(i18n.Locale()).SetupStepSignIn() }
+func SetupStepSignIn() string {
+	return i18n.Say(func(l string) string { return In(l).SetupStepSignIn() })
+}
 
 // SetupStepSignIn says "Sign in"
 // in the language of msgs.
@@ -2018,7 +2400,9 @@ func (msgs Messages) SetupStepSignIn() string {
 
 // SetupStepFolders says "Folders"
 // in the language the app shows.
-func SetupStepFolders() string { return In(i18n.Locale()).SetupStepFolders() }
+func SetupStepFolders() string {
+	return i18n.Say(func(l string) string { return In(l).SetupStepFolders() })
+}
 
 // SetupStepFolders says "Folders"
 // in the language of msgs.
@@ -2028,7 +2412,9 @@ func (msgs Messages) SetupStepFolders() string {
 
 // SetupStepStart says "Start"
 // in the language the app shows.
-func SetupStepStart() string { return In(i18n.Locale()).SetupStepStart() }
+func SetupStepStart() string {
+	return i18n.Say(func(l string) string { return In(l).SetupStepStart() })
+}
 
 // SetupStepStart says "Start"
 // in the language of msgs.
@@ -2038,7 +2424,9 @@ func (msgs Messages) SetupStepStart() string {
 
 // LanguageLabel says "Language"
 // in the language the app shows.
-func LanguageLabel() string { return In(i18n.Locale()).LanguageLabel() }
+func LanguageLabel() string {
+	return i18n.Say(func(l string) string { return In(l).LanguageLabel() })
+}
 
 // LanguageLabel says "Language"
 // in the language of msgs.
@@ -2048,7 +2436,9 @@ func (msgs Messages) LanguageLabel() string {
 
 // SetupWelcomeTitle says "Welcome to Nextcloud MyGo"
 // in the language the app shows.
-func SetupWelcomeTitle() string { return In(i18n.Locale()).SetupWelcomeTitle() }
+func SetupWelcomeTitle() string {
+	return i18n.Say(func(l string) string { return In(l).SetupWelcomeTitle() })
+}
 
 // SetupWelcomeTitle says "Welcome to Nextcloud MyGo"
 // in the language of msgs.
@@ -2058,7 +2448,9 @@ func (msgs Messages) SetupWelcomeTitle() string {
 
 // SetupWelcomeBody says "Keep your files in sync with your Nextcloud, at home, at work or on the road, through whichever address of your serve…"
 // in the language the app shows.
-func SetupWelcomeBody() string { return In(i18n.Locale()).SetupWelcomeBody() }
+func SetupWelcomeBody() string {
+	return i18n.Say(func(l string) string { return In(l).SetupWelcomeBody() })
+}
 
 // SetupWelcomeBody says "Keep your files in sync with your Nextcloud, at home, at work or on the road, through whichever address of your serve…"
 // in the language of msgs.
@@ -2068,7 +2460,9 @@ func (msgs Messages) SetupWelcomeBody() string {
 
 // ServerAddressLabel says "Your server's address"
 // in the language the app shows.
-func ServerAddressLabel() string { return In(i18n.Locale()).ServerAddressLabel() }
+func ServerAddressLabel() string {
+	return i18n.Say(func(l string) string { return In(l).ServerAddressLabel() })
+}
 
 // ServerAddressLabel says "Your server's address"
 // in the language of msgs.
@@ -2078,7 +2472,9 @@ func (msgs Messages) ServerAddressLabel() string {
 
 // ServerAddressHint says "The address you open your Nextcloud with in a browser. You can add home or VPN addresses later."
 // in the language the app shows.
-func ServerAddressHint() string { return In(i18n.Locale()).ServerAddressHint() }
+func ServerAddressHint() string {
+	return i18n.Say(func(l string) string { return In(l).ServerAddressHint() })
+}
 
 // ServerAddressHint says "The address you open your Nextcloud with in a browser. You can add home or VPN addresses later."
 // in the language of msgs.
@@ -2088,7 +2484,9 @@ func (msgs Messages) ServerAddressHint() string {
 
 // SignInNote says "You sign in on your server's own page in your browser. Nextcloud MyGo never sees your password."
 // in the language the app shows.
-func SignInNote() string { return In(i18n.Locale()).SignInNote() }
+func SignInNote() string {
+	return i18n.Say(func(l string) string { return In(l).SignInNote() })
+}
 
 // SignInNote says "You sign in on your server's own page in your browser. Nextcloud MyGo never sees your password."
 // in the language of msgs.
@@ -2098,7 +2496,9 @@ func (msgs Messages) SignInNote() string {
 
 // SetupSignInTitle says "Sign in in your browser"
 // in the language the app shows.
-func SetupSignInTitle() string { return In(i18n.Locale()).SetupSignInTitle() }
+func SetupSignInTitle() string {
+	return i18n.Say(func(l string) string { return In(l).SetupSignInTitle() })
+}
 
 // SetupSignInTitle says "Sign in in your browser"
 // in the language of msgs.
@@ -2108,7 +2508,9 @@ func (msgs Messages) SetupSignInTitle() string {
 
 // SetupSignInBody says "Your browser opened {server}. Sign in there and choose Grant access for Nextcloud MyGo, then come back here."
 // in the language the app shows.
-func SetupSignInBody(server string) string { return In(i18n.Locale()).SetupSignInBody(server) }
+func SetupSignInBody(server string) string {
+	return i18n.Say(func(l string) string { return In(l).SetupSignInBody(server) })
+}
 
 // SetupSignInBody says "Your browser opened {server}. Sign in there and choose Grant access for Nextcloud MyGo, then come back here."
 // in the language of msgs.
@@ -2118,7 +2520,9 @@ func (msgs Messages) SetupSignInBody(server string) string {
 
 // Browser says "Browser"
 // in the language the app shows.
-func Browser() string { return In(i18n.Locale()).Browser() }
+func Browser() string {
+	return i18n.Say(func(l string) string { return In(l).Browser() })
+}
 
 // Browser says "Browser"
 // in the language of msgs.
@@ -2128,7 +2532,9 @@ func (msgs Messages) Browser() string {
 
 // WaitingBrowser says "Waiting for you to finish in the browser…"
 // in the language the app shows.
-func WaitingBrowser() string { return In(i18n.Locale()).WaitingBrowser() }
+func WaitingBrowser() string {
+	return i18n.Say(func(l string) string { return In(l).WaitingBrowser() })
+}
 
 // WaitingBrowser says "Waiting for you to finish in the browser…"
 // in the language of msgs.
@@ -2138,7 +2544,9 @@ func (msgs Messages) WaitingBrowser() string {
 
 // OpenBrowserAgain says "Open the browser again"
 // in the language the app shows.
-func OpenBrowserAgain() string { return In(i18n.Locale()).OpenBrowserAgain() }
+func OpenBrowserAgain() string {
+	return i18n.Say(func(l string) string { return In(l).OpenBrowserAgain() })
+}
 
 // OpenBrowserAgain says "Open the browser again"
 // in the language of msgs.
@@ -2148,7 +2556,9 @@ func (msgs Messages) OpenBrowserAgain() string {
 
 // CopySignInLink says "Copy the sign-in link"
 // in the language the app shows.
-func CopySignInLink() string { return In(i18n.Locale()).CopySignInLink() }
+func CopySignInLink() string {
+	return i18n.Say(func(l string) string { return In(l).CopySignInLink() })
+}
 
 // CopySignInLink says "Copy the sign-in link"
 // in the language of msgs.
@@ -2158,7 +2568,9 @@ func (msgs Messages) CopySignInLink() string {
 
 // LinkCopied says "Link copied"
 // in the language the app shows.
-func LinkCopied() string { return In(i18n.Locale()).LinkCopied() }
+func LinkCopied() string {
+	return i18n.Say(func(l string) string { return In(l).LinkCopied() })
+}
 
 // LinkCopied says "Link copied"
 // in the language of msgs.
@@ -2168,7 +2580,9 @@ func (msgs Messages) LinkCopied() string {
 
 // SignInFoot says "The sign-in link stays valid for 20 minutes. Your server gives Nextcloud MyGo its own app password, kept in Windows' …"
 // in the language the app shows.
-func SignInFoot() string { return In(i18n.Locale()).SignInFoot() }
+func SignInFoot() string {
+	return i18n.Say(func(l string) string { return In(l).SignInFoot() })
+}
 
 // SignInFoot says "The sign-in link stays valid for 20 minutes. Your server gives Nextcloud MyGo its own app password, kept in Windows' …"
 // in the language of msgs.
@@ -2178,7 +2592,9 @@ func (msgs Messages) SignInFoot() string {
 
 // SignInFailed says "Signing in did not finish. Try again."
 // in the language the app shows.
-func SignInFailed() string { return In(i18n.Locale()).SignInFailed() }
+func SignInFailed() string {
+	return i18n.Say(func(l string) string { return In(l).SignInFailed() })
+}
 
 // SignInFailed says "Signing in did not finish. Try again."
 // in the language of msgs.
@@ -2188,7 +2604,9 @@ func (msgs Messages) SignInFailed() string {
 
 // SignedInAs says "Signed in as {name}"
 // in the language the app shows.
-func SignedInAs(name string) string { return In(i18n.Locale()).SignedInAs(name) }
+func SignedInAs(name string) string {
+	return i18n.Say(func(l string) string { return In(l).SignedInAs(name) })
+}
 
 // SignedInAs says "Signed in as {name}"
 // in the language of msgs.
@@ -2198,7 +2616,9 @@ func (msgs Messages) SignedInAs(name string) string {
 
 // SetupFoldersTitle says "Choose what to sync"
 // in the language the app shows.
-func SetupFoldersTitle() string { return In(i18n.Locale()).SetupFoldersTitle() }
+func SetupFoldersTitle() string {
+	return i18n.Say(func(l string) string { return In(l).SetupFoldersTitle() })
+}
 
 // SetupFoldersTitle says "Choose what to sync"
 // in the language of msgs.
@@ -2208,7 +2628,9 @@ func (msgs Messages) SetupFoldersTitle() string {
 
 // SetupFoldersBody says "Each folder on the server gets a folder on this PC. Changes on either side reach the other."
 // in the language the app shows.
-func SetupFoldersBody() string { return In(i18n.Locale()).SetupFoldersBody() }
+func SetupFoldersBody() string {
+	return i18n.Say(func(l string) string { return In(l).SetupFoldersBody() })
+}
 
 // SetupFoldersBody says "Each folder on the server gets a folder on this PC. Changes on either side reach the other."
 // in the language of msgs.
@@ -2218,7 +2640,9 @@ func (msgs Messages) SetupFoldersBody() string {
 
 // InsideLabel says "On this PC, inside"
 // in the language the app shows.
-func InsideLabel() string { return In(i18n.Locale()).InsideLabel() }
+func InsideLabel() string {
+	return i18n.Say(func(l string) string { return In(l).InsideLabel() })
+}
 
 // InsideLabel says "On this PC, inside"
 // in the language of msgs.
@@ -2228,7 +2652,9 @@ func (msgs Messages) InsideLabel() string {
 
 // NoServerFolders says "The server has no folders yet. Make one there, then refresh."
 // in the language the app shows.
-func NoServerFolders() string { return In(i18n.Locale()).NoServerFolders() }
+func NoServerFolders() string {
+	return i18n.Say(func(l string) string { return In(l).NoServerFolders() })
+}
 
 // NoServerFolders says "The server has no folders yet. Make one there, then refresh."
 // in the language of msgs.
@@ -2238,7 +2664,9 @@ func (msgs Messages) NoServerFolders() string {
 
 // ActionChange says "Change…"
 // in the language the app shows.
-func ActionChange() string { return In(i18n.Locale()).ActionChange() }
+func ActionChange() string {
+	return i18n.Say(func(l string) string { return In(l).ActionChange() })
+}
 
 // ActionChange says "Change…"
 // in the language of msgs.
@@ -2248,7 +2676,9 @@ func (msgs Messages) ActionChange() string {
 
 // NotSynced says "Not synced"
 // in the language the app shows.
-func NotSynced() string { return In(i18n.Locale()).NotSynced() }
+func NotSynced() string {
+	return i18n.Say(func(l string) string { return In(l).NotSynced() })
+}
 
 // NotSynced says "Not synced"
 // in the language of msgs.
@@ -2258,7 +2688,9 @@ func (msgs Messages) NotSynced() string {
 
 // EncryptedUnsupported says "End-to-end encrypted: not supported yet"
 // in the language the app shows.
-func EncryptedUnsupported() string { return In(i18n.Locale()).EncryptedUnsupported() }
+func EncryptedUnsupported() string {
+	return i18n.Say(func(l string) string { return In(l).EncryptedUnsupported() })
+}
 
 // EncryptedUnsupported says "End-to-end encrypted: not supported yet"
 // in the language of msgs.
@@ -2268,7 +2700,9 @@ func (msgs Messages) EncryptedUnsupported() string {
 
 // SetupStartTitle says "Ready to sync"
 // in the language the app shows.
-func SetupStartTitle() string { return In(i18n.Locale()).SetupStartTitle() }
+func SetupStartTitle() string {
+	return i18n.Say(func(l string) string { return In(l).SetupStartTitle() })
+}
 
 // SetupStartTitle says "Ready to sync"
 // in the language of msgs.
@@ -2279,7 +2713,7 @@ func (msgs Messages) SetupStartTitle() string {
 // SetupStartBody says "{count, plural, one {# folder} other {# folders}} from {account} will sync with this PC. A few choices before starting:"
 // in the language the app shows.
 func SetupStartBody(count int, account string) string {
-	return In(i18n.Locale()).SetupStartBody(count, account)
+	return i18n.Say(func(l string) string { return In(l).SetupStartBody(count, account) })
 }
 
 // SetupStartBody says "{count, plural, one {# folder} other {# folders}} from {account} will sync with this PC. A few choices before starting:"
@@ -2290,7 +2724,9 @@ func (msgs Messages) SetupStartBody(count int, account string) string {
 
 // StartAtSignIn says "Start when I sign in to Windows"
 // in the language the app shows.
-func StartAtSignIn() string { return In(i18n.Locale()).StartAtSignIn() }
+func StartAtSignIn() string {
+	return i18n.Say(func(l string) string { return In(l).StartAtSignIn() })
+}
 
 // StartAtSignIn says "Start when I sign in to Windows"
 // in the language of msgs.
@@ -2300,7 +2736,9 @@ func (msgs Messages) StartAtSignIn() string {
 
 // StartAtSignInHint says "Opens in the tray, without a window, so your files keep syncing."
 // in the language the app shows.
-func StartAtSignInHint() string { return In(i18n.Locale()).StartAtSignInHint() }
+func StartAtSignInHint() string {
+	return i18n.Say(func(l string) string { return In(l).StartAtSignInHint() })
+}
 
 // StartAtSignInHint says "Opens in the tray, without a window, so your files keep syncing."
 // in the language of msgs.
@@ -2310,7 +2748,9 @@ func (msgs Messages) StartAtSignInHint() string {
 
 // NotifyMe says "Tell me when something needs me"
 // in the language the app shows.
-func NotifyMe() string { return In(i18n.Locale()).NotifyMe() }
+func NotifyMe() string {
+	return i18n.Say(func(l string) string { return In(l).NotifyMe() })
+}
 
 // NotifyMe says "Tell me when something needs me"
 // in the language of msgs.
@@ -2320,7 +2760,9 @@ func (msgs Messages) NotifyMe() string {
 
 // NotifyMeHint says "Deletions to review, signing in again, files changed in both places."
 // in the language the app shows.
-func NotifyMeHint() string { return In(i18n.Locale()).NotifyMeHint() }
+func NotifyMeHint() string {
+	return i18n.Say(func(l string) string { return In(l).NotifyMeHint() })
+}
 
 // NotifyMeHint says "Deletions to review, signing in again, files changed in both places."
 // in the language of msgs.
@@ -2330,7 +2772,9 @@ func (msgs Messages) NotifyMeHint() string {
 
 // OtherAddressTitle says "Reach your server another way at home or over VPN?"
 // in the language the app shows.
-func OtherAddressTitle() string { return In(i18n.Locale()).OtherAddressTitle() }
+func OtherAddressTitle() string {
+	return i18n.Say(func(l string) string { return In(l).OtherAddressTitle() })
+}
 
 // OtherAddressTitle says "Reach your server another way at home or over VPN?"
 // in the language of msgs.
@@ -2340,7 +2784,9 @@ func (msgs Messages) OtherAddressTitle() string {
 
 // OtherAddressBody says "Optional. Add its other addresses; each one is approved and verified before it is used."
 // in the language the app shows.
-func OtherAddressBody() string { return In(i18n.Locale()).OtherAddressBody() }
+func OtherAddressBody() string {
+	return i18n.Say(func(l string) string { return In(l).OtherAddressBody() })
+}
 
 // OtherAddressBody says "Optional. Add its other addresses; each one is approved and verified before it is used."
 // in the language of msgs.
@@ -2350,7 +2796,9 @@ func (msgs Messages) OtherAddressBody() string {
 
 // ActionStartSyncing says "Start syncing"
 // in the language the app shows.
-func ActionStartSyncing() string { return In(i18n.Locale()).ActionStartSyncing() }
+func ActionStartSyncing() string {
+	return i18n.Say(func(l string) string { return In(l).ActionStartSyncing() })
+}
 
 // ActionStartSyncing says "Start syncing"
 // in the language of msgs.
@@ -2360,7 +2808,9 @@ func (msgs Messages) ActionStartSyncing() string {
 
 // SettingsTitle says "Settings"
 // in the language the app shows.
-func SettingsTitle() string { return In(i18n.Locale()).SettingsTitle() }
+func SettingsTitle() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsTitle() })
+}
 
 // SettingsTitle says "Settings"
 // in the language of msgs.
@@ -2370,7 +2820,9 @@ func (msgs Messages) SettingsTitle() string {
 
 // SearchSettings says "Search settings"
 // in the language the app shows.
-func SearchSettings() string { return In(i18n.Locale()).SearchSettings() }
+func SearchSettings() string {
+	return i18n.Say(func(l string) string { return In(l).SearchSettings() })
+}
 
 // SearchSettings says "Search settings"
 // in the language of msgs.
@@ -2380,7 +2832,9 @@ func (msgs Messages) SearchSettings() string {
 
 // GroupPreferences says "Preferences"
 // in the language the app shows.
-func GroupPreferences() string { return In(i18n.Locale()).GroupPreferences() }
+func GroupPreferences() string {
+	return i18n.Say(func(l string) string { return In(l).GroupPreferences() })
+}
 
 // GroupPreferences says "Preferences"
 // in the language of msgs.
@@ -2390,7 +2844,9 @@ func (msgs Messages) GroupPreferences() string {
 
 // GroupSync says "Sync"
 // in the language the app shows.
-func GroupSync() string { return In(i18n.Locale()).GroupSync() }
+func GroupSync() string {
+	return i18n.Say(func(l string) string { return In(l).GroupSync() })
+}
 
 // GroupSync says "Sync"
 // in the language of msgs.
@@ -2400,7 +2856,9 @@ func (msgs Messages) GroupSync() string {
 
 // PageGeneral says "General"
 // in the language the app shows.
-func PageGeneral() string { return In(i18n.Locale()).PageGeneral() }
+func PageGeneral() string {
+	return i18n.Say(func(l string) string { return In(l).PageGeneral() })
+}
 
 // PageGeneral says "General"
 // in the language of msgs.
@@ -2410,7 +2868,9 @@ func (msgs Messages) PageGeneral() string {
 
 // PageNotifications says "Notifications"
 // in the language the app shows.
-func PageNotifications() string { return In(i18n.Locale()).PageNotifications() }
+func PageNotifications() string {
+	return i18n.Say(func(l string) string { return In(l).PageNotifications() })
+}
 
 // PageNotifications says "Notifications"
 // in the language of msgs.
@@ -2420,7 +2880,9 @@ func (msgs Messages) PageNotifications() string {
 
 // PageSync says "Sync and storage"
 // in the language the app shows.
-func PageSync() string { return In(i18n.Locale()).PageSync() }
+func PageSync() string {
+	return i18n.Say(func(l string) string { return In(l).PageSync() })
+}
 
 // PageSync says "Sync and storage"
 // in the language of msgs.
@@ -2430,7 +2892,9 @@ func (msgs Messages) PageSync() string {
 
 // PageNetwork says "Network"
 // in the language the app shows.
-func PageNetwork() string { return In(i18n.Locale()).PageNetwork() }
+func PageNetwork() string {
+	return i18n.Say(func(l string) string { return In(l).PageNetwork() })
+}
 
 // PageNetwork says "Network"
 // in the language of msgs.
@@ -2440,7 +2904,9 @@ func (msgs Messages) PageNetwork() string {
 
 // PageAbout says "About & updates"
 // in the language the app shows.
-func PageAbout() string { return In(i18n.Locale()).PageAbout() }
+func PageAbout() string {
+	return i18n.Say(func(l string) string { return In(l).PageAbout() })
+}
 
 // PageAbout says "About & updates"
 // in the language of msgs.
@@ -2450,7 +2916,9 @@ func (msgs Messages) PageAbout() string {
 
 // PageDiagnostics says "Diagnostics"
 // in the language the app shows.
-func PageDiagnostics() string { return In(i18n.Locale()).PageDiagnostics() }
+func PageDiagnostics() string {
+	return i18n.Say(func(l string) string { return In(l).PageDiagnostics() })
+}
 
 // PageDiagnostics says "Diagnostics"
 // in the language of msgs.
@@ -2460,7 +2928,9 @@ func (msgs Messages) PageDiagnostics() string {
 
 // NoSettingsFound says "No settings match."
 // in the language the app shows.
-func NoSettingsFound() string { return In(i18n.Locale()).NoSettingsFound() }
+func NoSettingsFound() string {
+	return i18n.Say(func(l string) string { return In(l).NoSettingsFound() })
+}
 
 // NoSettingsFound says "No settings match."
 // in the language of msgs.
@@ -2470,7 +2940,9 @@ func (msgs Messages) NoSettingsFound() string {
 
 // GeneralAbout says "How Nextcloud MyGo looks, starts and closes."
 // in the language the app shows.
-func GeneralAbout() string { return In(i18n.Locale()).GeneralAbout() }
+func GeneralAbout() string {
+	return i18n.Say(func(l string) string { return In(l).GeneralAbout() })
+}
 
 // GeneralAbout says "How Nextcloud MyGo looks, starts and closes."
 // in the language of msgs.
@@ -2480,7 +2952,9 @@ func (msgs Messages) GeneralAbout() string {
 
 // SectionLanguageLook says "Language and look"
 // in the language the app shows.
-func SectionLanguageLook() string { return In(i18n.Locale()).SectionLanguageLook() }
+func SectionLanguageLook() string {
+	return i18n.Say(func(l string) string { return In(l).SectionLanguageLook() })
+}
 
 // SectionLanguageLook says "Language and look"
 // in the language of msgs.
@@ -2490,7 +2964,9 @@ func (msgs Messages) SectionLanguageLook() string {
 
 // Language says "Language"
 // in the language the app shows.
-func Language() string { return In(i18n.Locale()).Language() }
+func Language() string {
+	return i18n.Say(func(l string) string { return In(l).Language() })
+}
 
 // Language says "Language"
 // in the language of msgs.
@@ -2500,7 +2976,9 @@ func (msgs Messages) Language() string {
 
 // LanguageHint says "Used everywhere in the app and its notifications."
 // in the language the app shows.
-func LanguageHint() string { return In(i18n.Locale()).LanguageHint() }
+func LanguageHint() string {
+	return i18n.Say(func(l string) string { return In(l).LanguageHint() })
+}
 
 // LanguageHint says "Used everywhere in the app and its notifications."
 // in the language of msgs.
@@ -2510,7 +2988,9 @@ func (msgs Messages) LanguageHint() string {
 
 // FollowWindows says "Follow Windows"
 // in the language the app shows.
-func FollowWindows() string { return In(i18n.Locale()).FollowWindows() }
+func FollowWindows() string {
+	return i18n.Say(func(l string) string { return In(l).FollowWindows() })
+}
 
 // FollowWindows says "Follow Windows"
 // in the language of msgs.
@@ -2520,7 +3000,9 @@ func (msgs Messages) FollowWindows() string {
 
 // Appearance says "Appearance"
 // in the language the app shows.
-func Appearance() string { return In(i18n.Locale()).Appearance() }
+func Appearance() string {
+	return i18n.Say(func(l string) string { return In(l).Appearance() })
+}
 
 // Appearance says "Appearance"
 // in the language of msgs.
@@ -2530,7 +3012,9 @@ func (msgs Messages) Appearance() string {
 
 // AppearanceHint says "Light, dark, or the same as Windows."
 // in the language the app shows.
-func AppearanceHint() string { return In(i18n.Locale()).AppearanceHint() }
+func AppearanceHint() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceHint() })
+}
 
 // AppearanceHint says "Light, dark, or the same as Windows."
 // in the language of msgs.
@@ -2540,7 +3024,9 @@ func (msgs Messages) AppearanceHint() string {
 
 // ThemeSystem says "System"
 // in the language the app shows.
-func ThemeSystem() string { return In(i18n.Locale()).ThemeSystem() }
+func ThemeSystem() string {
+	return i18n.Say(func(l string) string { return In(l).ThemeSystem() })
+}
 
 // ThemeSystem says "System"
 // in the language of msgs.
@@ -2550,7 +3036,9 @@ func (msgs Messages) ThemeSystem() string {
 
 // ThemeLight says "Light"
 // in the language the app shows.
-func ThemeLight() string { return In(i18n.Locale()).ThemeLight() }
+func ThemeLight() string {
+	return i18n.Say(func(l string) string { return In(l).ThemeLight() })
+}
 
 // ThemeLight says "Light"
 // in the language of msgs.
@@ -2560,7 +3048,9 @@ func (msgs Messages) ThemeLight() string {
 
 // ThemeDark says "Dark"
 // in the language the app shows.
-func ThemeDark() string { return In(i18n.Locale()).ThemeDark() }
+func ThemeDark() string {
+	return i18n.Say(func(l string) string { return In(l).ThemeDark() })
+}
 
 // ThemeDark says "Dark"
 // in the language of msgs.
@@ -2570,7 +3060,9 @@ func (msgs Messages) ThemeDark() string {
 
 // SectionStartClose says "Start and close"
 // in the language the app shows.
-func SectionStartClose() string { return In(i18n.Locale()).SectionStartClose() }
+func SectionStartClose() string {
+	return i18n.Say(func(l string) string { return In(l).SectionStartClose() })
+}
 
 // SectionStartClose says "Start and close"
 // in the language of msgs.
@@ -2580,7 +3072,9 @@ func (msgs Messages) SectionStartClose() string {
 
 // OpenAtSignIn says "Open at sign-in"
 // in the language the app shows.
-func OpenAtSignIn() string { return In(i18n.Locale()).OpenAtSignIn() }
+func OpenAtSignIn() string {
+	return i18n.Say(func(l string) string { return In(l).OpenAtSignIn() })
+}
 
 // OpenAtSignIn says "Open at sign-in"
 // in the language of msgs.
@@ -2590,7 +3084,9 @@ func (msgs Messages) OpenAtSignIn() string {
 
 // OpenAtSignInHint says "Starts syncing as soon as you sign in to Windows."
 // in the language the app shows.
-func OpenAtSignInHint() string { return In(i18n.Locale()).OpenAtSignInHint() }
+func OpenAtSignInHint() string {
+	return i18n.Say(func(l string) string { return In(l).OpenAtSignInHint() })
+}
 
 // OpenAtSignInHint says "Starts syncing as soon as you sign in to Windows."
 // in the language of msgs.
@@ -2600,7 +3096,9 @@ func (msgs Messages) OpenAtSignInHint() string {
 
 // StartInTray says "Start in the tray"
 // in the language the app shows.
-func StartInTray() string { return In(i18n.Locale()).StartInTray() }
+func StartInTray() string {
+	return i18n.Say(func(l string) string { return In(l).StartInTray() })
+}
 
 // StartInTray says "Start in the tray"
 // in the language of msgs.
@@ -2610,7 +3108,9 @@ func (msgs Messages) StartInTray() string {
 
 // StartInTrayHint says "When opened at sign-in, show no window, only the tray icon."
 // in the language the app shows.
-func StartInTrayHint() string { return In(i18n.Locale()).StartInTrayHint() }
+func StartInTrayHint() string {
+	return i18n.Say(func(l string) string { return In(l).StartInTrayHint() })
+}
 
 // StartInTrayHint says "When opened at sign-in, show no window, only the tray icon."
 // in the language of msgs.
@@ -2620,7 +3120,9 @@ func (msgs Messages) StartInTrayHint() string {
 
 // CloseButton says "The close button"
 // in the language the app shows.
-func CloseButton() string { return In(i18n.Locale()).CloseButton() }
+func CloseButton() string {
+	return i18n.Say(func(l string) string { return In(l).CloseButton() })
+}
 
 // CloseButton says "The close button"
 // in the language of msgs.
@@ -2630,7 +3132,9 @@ func (msgs Messages) CloseButton() string {
 
 // CloseButtonHint says "Either way your files keep syncing. To stop, use Quit and stop syncing in the tray."
 // in the language the app shows.
-func CloseButtonHint() string { return In(i18n.Locale()).CloseButtonHint() }
+func CloseButtonHint() string {
+	return i18n.Say(func(l string) string { return In(l).CloseButtonHint() })
+}
 
 // CloseButtonHint says "Either way your files keep syncing. To stop, use Quit and stop syncing in the tray."
 // in the language of msgs.
@@ -2640,7 +3144,9 @@ func (msgs Messages) CloseButtonHint() string {
 
 // CloseKeepsTray says "Keeps it in the tray"
 // in the language the app shows.
-func CloseKeepsTray() string { return In(i18n.Locale()).CloseKeepsTray() }
+func CloseKeepsTray() string {
+	return i18n.Say(func(l string) string { return In(l).CloseKeepsTray() })
+}
 
 // CloseKeepsTray says "Keeps it in the tray"
 // in the language of msgs.
@@ -2650,7 +3156,9 @@ func (msgs Messages) CloseKeepsTray() string {
 
 // CloseCloses says "Closes the window"
 // in the language the app shows.
-func CloseCloses() string { return In(i18n.Locale()).CloseCloses() }
+func CloseCloses() string {
+	return i18n.Say(func(l string) string { return In(l).CloseCloses() })
+}
 
 // CloseCloses says "Closes the window"
 // in the language of msgs.
@@ -2660,7 +3168,9 @@ func (msgs Messages) CloseCloses() string {
 
 // SectionSetup says "Setup"
 // in the language the app shows.
-func SectionSetup() string { return In(i18n.Locale()).SectionSetup() }
+func SectionSetup() string {
+	return i18n.Say(func(l string) string { return In(l).SectionSetup() })
+}
 
 // SectionSetup says "Setup"
 // in the language of msgs.
@@ -2670,7 +3180,9 @@ func (msgs Messages) SectionSetup() string {
 
 // AddAnotherAccount says "Add another account"
 // in the language the app shows.
-func AddAnotherAccount() string { return In(i18n.Locale()).AddAnotherAccount() }
+func AddAnotherAccount() string {
+	return i18n.Say(func(l string) string { return In(l).AddAnotherAccount() })
+}
 
 // AddAnotherAccount says "Add another account"
 // in the language of msgs.
@@ -2680,7 +3192,9 @@ func (msgs Messages) AddAnotherAccount() string {
 
 // AddAnotherAccountHint says "Runs the setup again for another Nextcloud account."
 // in the language the app shows.
-func AddAnotherAccountHint() string { return In(i18n.Locale()).AddAnotherAccountHint() }
+func AddAnotherAccountHint() string {
+	return i18n.Say(func(l string) string { return In(l).AddAnotherAccountHint() })
+}
 
 // AddAnotherAccountHint says "Runs the setup again for another Nextcloud account."
 // in the language of msgs.
@@ -2690,7 +3204,9 @@ func (msgs Messages) AddAnotherAccountHint() string {
 
 // ActionAddAccountShort says "Add account"
 // in the language the app shows.
-func ActionAddAccountShort() string { return In(i18n.Locale()).ActionAddAccountShort() }
+func ActionAddAccountShort() string {
+	return i18n.Say(func(l string) string { return In(l).ActionAddAccountShort() })
+}
 
 // ActionAddAccountShort says "Add account"
 // in the language of msgs.
@@ -2700,7 +3216,9 @@ func (msgs Messages) ActionAddAccountShort() string {
 
 // NotificationsAbout says "Which events show a Windows notification."
 // in the language the app shows.
-func NotificationsAbout() string { return In(i18n.Locale()).NotificationsAbout() }
+func NotificationsAbout() string {
+	return i18n.Say(func(l string) string { return In(l).NotificationsAbout() })
+}
 
 // NotificationsAbout says "Which events show a Windows notification."
 // in the language of msgs.
@@ -2710,7 +3228,9 @@ func (msgs Messages) NotificationsAbout() string {
 
 // SectionNotify says "Tell me about"
 // in the language the app shows.
-func SectionNotify() string { return In(i18n.Locale()).SectionNotify() }
+func SectionNotify() string {
+	return i18n.Say(func(l string) string { return In(l).SectionNotify() })
+}
 
 // SectionNotify says "Tell me about"
 // in the language of msgs.
@@ -2720,7 +3240,9 @@ func (msgs Messages) SectionNotify() string {
 
 // NotifyDecisions says "Deletions to review"
 // in the language the app shows.
-func NotifyDecisions() string { return In(i18n.Locale()).NotifyDecisions() }
+func NotifyDecisions() string {
+	return i18n.Say(func(l string) string { return In(l).NotifyDecisions() })
+}
 
 // NotifyDecisions says "Deletions to review"
 // in the language of msgs.
@@ -2730,7 +3252,9 @@ func (msgs Messages) NotifyDecisions() string {
 
 // NotifyDecisionsHint says "Many files deleted at once wait for you before the server deletes them."
 // in the language the app shows.
-func NotifyDecisionsHint() string { return In(i18n.Locale()).NotifyDecisionsHint() }
+func NotifyDecisionsHint() string {
+	return i18n.Say(func(l string) string { return In(l).NotifyDecisionsHint() })
+}
 
 // NotifyDecisionsHint says "Many files deleted at once wait for you before the server deletes them."
 // in the language of msgs.
@@ -2740,7 +3264,9 @@ func (msgs Messages) NotifyDecisionsHint() string {
 
 // NotifySignIn says "Signing in again"
 // in the language the app shows.
-func NotifySignIn() string { return In(i18n.Locale()).NotifySignIn() }
+func NotifySignIn() string {
+	return i18n.Say(func(l string) string { return In(l).NotifySignIn() })
+}
 
 // NotifySignIn says "Signing in again"
 // in the language of msgs.
@@ -2750,7 +3276,9 @@ func (msgs Messages) NotifySignIn() string {
 
 // NotifySignInHint says "An account's server stopped accepting its app password."
 // in the language the app shows.
-func NotifySignInHint() string { return In(i18n.Locale()).NotifySignInHint() }
+func NotifySignInHint() string {
+	return i18n.Say(func(l string) string { return In(l).NotifySignInHint() })
+}
 
 // NotifySignInHint says "An account's server stopped accepting its app password."
 // in the language of msgs.
@@ -2760,7 +3288,9 @@ func (msgs Messages) NotifySignInHint() string {
 
 // NotifyConflicts says "Files changed in both places"
 // in the language the app shows.
-func NotifyConflicts() string { return In(i18n.Locale()).NotifyConflicts() }
+func NotifyConflicts() string {
+	return i18n.Say(func(l string) string { return In(l).NotifyConflicts() })
+}
 
 // NotifyConflicts says "Files changed in both places"
 // in the language of msgs.
@@ -2770,7 +3300,9 @@ func (msgs Messages) NotifyConflicts() string {
 
 // NotifyConflictsHint says "Both versions are kept; you choose which to keep."
 // in the language the app shows.
-func NotifyConflictsHint() string { return In(i18n.Locale()).NotifyConflictsHint() }
+func NotifyConflictsHint() string {
+	return i18n.Say(func(l string) string { return In(l).NotifyConflictsHint() })
+}
 
 // NotifyConflictsHint says "Both versions are kept; you choose which to keep."
 // in the language of msgs.
@@ -2780,7 +3312,9 @@ func (msgs Messages) NotifyConflictsHint() string {
 
 // NotifyUpdates says "Updates"
 // in the language the app shows.
-func NotifyUpdates() string { return In(i18n.Locale()).NotifyUpdates() }
+func NotifyUpdates() string {
+	return i18n.Say(func(l string) string { return In(l).NotifyUpdates() })
+}
 
 // NotifyUpdates says "Updates"
 // in the language of msgs.
@@ -2790,7 +3324,9 @@ func (msgs Messages) NotifyUpdates() string {
 
 // NotifyUpdatesHint says "A new version of Nextcloud MyGo is ready to install."
 // in the language the app shows.
-func NotifyUpdatesHint() string { return In(i18n.Locale()).NotifyUpdatesHint() }
+func NotifyUpdatesHint() string {
+	return i18n.Say(func(l string) string { return In(l).NotifyUpdatesHint() })
+}
 
 // NotifyUpdatesHint says "A new version of Nextcloud MyGo is ready to install."
 // in the language of msgs.
@@ -2800,7 +3336,9 @@ func (msgs Messages) NotifyUpdatesHint() string {
 
 // SyncAbout says "How folders sync, for every account."
 // in the language the app shows.
-func SyncAbout() string { return In(i18n.Locale()).SyncAbout() }
+func SyncAbout() string {
+	return i18n.Say(func(l string) string { return In(l).SyncAbout() })
+}
 
 // SyncAbout says "How folders sync, for every account."
 // in the language of msgs.
@@ -2810,7 +3348,9 @@ func (msgs Messages) SyncAbout() string {
 
 // SectionSyncAll says "Every folder"
 // in the language the app shows.
-func SectionSyncAll() string { return In(i18n.Locale()).SectionSyncAll() }
+func SectionSyncAll() string {
+	return i18n.Say(func(l string) string { return In(l).SectionSyncAll() })
+}
 
 // SectionSyncAll says "Every folder"
 // in the language of msgs.
@@ -2820,7 +3360,9 @@ func (msgs Messages) SectionSyncAll() string {
 
 // PauseEverything says "Pause every folder"
 // in the language the app shows.
-func PauseEverything() string { return In(i18n.Locale()).PauseEverything() }
+func PauseEverything() string {
+	return i18n.Say(func(l string) string { return In(l).PauseEverything() })
+}
 
 // PauseEverything says "Pause every folder"
 // in the language of msgs.
@@ -2830,7 +3372,9 @@ func (msgs Messages) PauseEverything() string {
 
 // PauseEverythingHint says "Nothing uploads or downloads until you resume. Folders you paused on their own stay paused."
 // in the language the app shows.
-func PauseEverythingHint() string { return In(i18n.Locale()).PauseEverythingHint() }
+func PauseEverythingHint() string {
+	return i18n.Say(func(l string) string { return In(l).PauseEverythingHint() })
+}
 
 // PauseEverythingHint says "Nothing uploads or downloads until you resume. Folders you paused on their own stay paused."
 // in the language of msgs.
@@ -2840,7 +3384,9 @@ func (msgs Messages) PauseEverythingHint() string {
 
 // DeletionProtection says "Deletion protection"
 // in the language the app shows.
-func DeletionProtection() string { return In(i18n.Locale()).DeletionProtection() }
+func DeletionProtection() string {
+	return i18n.Say(func(l string) string { return In(l).DeletionProtection() })
+}
 
 // DeletionProtection says "Deletion protection"
 // in the language of msgs.
@@ -2850,7 +3396,9 @@ func (msgs Messages) DeletionProtection() string {
 
 // DeletionProtectionHint says "When many files are deleted at once, sync waits for you before deleting them on the server."
 // in the language the app shows.
-func DeletionProtectionHint() string { return In(i18n.Locale()).DeletionProtectionHint() }
+func DeletionProtectionHint() string {
+	return i18n.Say(func(l string) string { return In(l).DeletionProtectionHint() })
+}
 
 // DeletionProtectionHint says "When many files are deleted at once, sync waits for you before deleting them on the server."
 // in the language of msgs.
@@ -2860,7 +3408,9 @@ func (msgs Messages) DeletionProtectionHint() string {
 
 // AlwaysOn says "Always on"
 // in the language the app shows.
-func AlwaysOn() string { return In(i18n.Locale()).AlwaysOn() }
+func AlwaysOn() string {
+	return i18n.Say(func(l string) string { return In(l).AlwaysOn() })
+}
 
 // AlwaysOn says "Always on"
 // in the language of msgs.
@@ -2870,7 +3420,9 @@ func (msgs Messages) AlwaysOn() string {
 
 // NetworkSettingsAbout says "How each account reaches its server."
 // in the language the app shows.
-func NetworkSettingsAbout() string { return In(i18n.Locale()).NetworkSettingsAbout() }
+func NetworkSettingsAbout() string {
+	return i18n.Say(func(l string) string { return In(l).NetworkSettingsAbout() })
+}
 
 // NetworkSettingsAbout says "How each account reaches its server."
 // in the language of msgs.
@@ -2880,7 +3432,9 @@ func (msgs Messages) NetworkSettingsAbout() string {
 
 // NetworkSettingsRow says "Addresses and how they are chosen"
 // in the language the app shows.
-func NetworkSettingsRow() string { return In(i18n.Locale()).NetworkSettingsRow() }
+func NetworkSettingsRow() string {
+	return i18n.Say(func(l string) string { return In(l).NetworkSettingsRow() })
+}
 
 // NetworkSettingsRow says "Addresses and how they are chosen"
 // in the language of msgs.
@@ -2890,7 +3444,9 @@ func (msgs Messages) NetworkSettingsRow() string {
 
 // NetworkSettingsHint says "Each account has its own addresses, approved and verified one by one."
 // in the language the app shows.
-func NetworkSettingsHint() string { return In(i18n.Locale()).NetworkSettingsHint() }
+func NetworkSettingsHint() string {
+	return i18n.Say(func(l string) string { return In(l).NetworkSettingsHint() })
+}
 
 // NetworkSettingsHint says "Each account has its own addresses, approved and verified one by one."
 // in the language of msgs.
@@ -2900,7 +3456,9 @@ func (msgs Messages) NetworkSettingsHint() string {
 
 // ActionOpenNetwork says "Open Network"
 // in the language the app shows.
-func ActionOpenNetwork() string { return In(i18n.Locale()).ActionOpenNetwork() }
+func ActionOpenNetwork() string {
+	return i18n.Say(func(l string) string { return In(l).ActionOpenNetwork() })
+}
 
 // ActionOpenNetwork says "Open Network"
 // in the language of msgs.
@@ -2910,7 +3468,9 @@ func (msgs Messages) ActionOpenNetwork() string {
 
 // AboutAbout says "The version you run, where its source lives, and how it updates."
 // in the language the app shows.
-func AboutAbout() string { return In(i18n.Locale()).AboutAbout() }
+func AboutAbout() string {
+	return i18n.Say(func(l string) string { return In(l).AboutAbout() })
+}
 
 // AboutAbout says "The version you run, where its source lives, and how it updates."
 // in the language of msgs.
@@ -2920,7 +3480,9 @@ func (msgs Messages) AboutAbout() string {
 
 // SectionUpdates says "Updates"
 // in the language the app shows.
-func SectionUpdates() string { return In(i18n.Locale()).SectionUpdates() }
+func SectionUpdates() string {
+	return i18n.Say(func(l string) string { return In(l).SectionUpdates() })
+}
 
 // SectionUpdates says "Updates"
 // in the language of msgs.
@@ -2930,7 +3492,9 @@ func (msgs Messages) SectionUpdates() string {
 
 // UpdateAvailable says "Version {version} is available"
 // in the language the app shows.
-func UpdateAvailable(version string) string { return In(i18n.Locale()).UpdateAvailable(version) }
+func UpdateAvailable(version string) string {
+	return i18n.Say(func(l string) string { return In(l).UpdateAvailable(version) })
+}
 
 // UpdateAvailable says "Version {version} is available"
 // in the language of msgs.
@@ -2940,7 +3504,9 @@ func (msgs Messages) UpdateAvailable(version string) string {
 
 // UpdateAvailableHint says "Its signature is checked before it installs, once sync reaches a safe point."
 // in the language the app shows.
-func UpdateAvailableHint() string { return In(i18n.Locale()).UpdateAvailableHint() }
+func UpdateAvailableHint() string {
+	return i18n.Say(func(l string) string { return In(l).UpdateAvailableHint() })
+}
 
 // UpdateAvailableHint says "Its signature is checked before it installs, once sync reaches a safe point."
 // in the language of msgs.
@@ -2950,7 +3516,9 @@ func (msgs Messages) UpdateAvailableHint() string {
 
 // ActionInstallRestart says "Install and restart"
 // in the language the app shows.
-func ActionInstallRestart() string { return In(i18n.Locale()).ActionInstallRestart() }
+func ActionInstallRestart() string {
+	return i18n.Say(func(l string) string { return In(l).ActionInstallRestart() })
+}
 
 // ActionInstallRestart says "Install and restart"
 // in the language of msgs.
@@ -2960,7 +3528,9 @@ func (msgs Messages) ActionInstallRestart() string {
 
 // Installing says "Installing…"
 // in the language the app shows.
-func Installing() string { return In(i18n.Locale()).Installing() }
+func Installing() string {
+	return i18n.Say(func(l string) string { return In(l).Installing() })
+}
 
 // Installing says "Installing…"
 // in the language of msgs.
@@ -2970,7 +3540,9 @@ func (msgs Messages) Installing() string {
 
 // UpdateWaits says "The update waits until sync reaches a safe point: files are moving or an address is changing. It is tried again later."
 // in the language the app shows.
-func UpdateWaits() string { return In(i18n.Locale()).UpdateWaits() }
+func UpdateWaits() string {
+	return i18n.Say(func(l string) string { return In(l).UpdateWaits() })
+}
 
 // UpdateWaits says "The update waits until sync reaches a safe point: files are moving or an address is changing. It is tried again later."
 // in the language of msgs.
@@ -2980,7 +3552,9 @@ func (msgs Messages) UpdateWaits() string {
 
 // UpdateFailed says "The update could not be installed. This version keeps running."
 // in the language the app shows.
-func UpdateFailed() string { return In(i18n.Locale()).UpdateFailed() }
+func UpdateFailed() string {
+	return i18n.Say(func(l string) string { return In(l).UpdateFailed() })
+}
 
 // UpdateFailed says "The update could not be installed. This version keeps running."
 // in the language of msgs.
@@ -2990,7 +3564,9 @@ func (msgs Messages) UpdateFailed() string {
 
 // UpToDateApp says "Nextcloud MyGo is up to date."
 // in the language the app shows.
-func UpToDateApp() string { return In(i18n.Locale()).UpToDateApp() }
+func UpToDateApp() string {
+	return i18n.Say(func(l string) string { return In(l).UpToDateApp() })
+}
 
 // UpToDateApp says "Nextcloud MyGo is up to date."
 // in the language of msgs.
@@ -3000,7 +3576,9 @@ func (msgs Messages) UpToDateApp() string {
 
 // CheckDaily says "Check for updates every day"
 // in the language the app shows.
-func CheckDaily() string { return In(i18n.Locale()).CheckDaily() }
+func CheckDaily() string {
+	return i18n.Say(func(l string) string { return In(l).CheckDaily() })
+}
 
 // CheckDaily says "Check for updates every day"
 // in the language of msgs.
@@ -3010,7 +3588,9 @@ func (msgs Messages) CheckDaily() string {
 
 // LastChecked says "Last checked {ago}."
 // in the language the app shows.
-func LastChecked(ago string) string { return In(i18n.Locale()).LastChecked(ago) }
+func LastChecked(ago string) string {
+	return i18n.Say(func(l string) string { return In(l).LastChecked(ago) })
+}
 
 // LastChecked says "Last checked {ago}."
 // in the language of msgs.
@@ -3020,7 +3600,9 @@ func (msgs Messages) LastChecked(ago string) string {
 
 // NotChecked says "Not checked yet."
 // in the language the app shows.
-func NotChecked() string { return In(i18n.Locale()).NotChecked() }
+func NotChecked() string {
+	return i18n.Say(func(l string) string { return In(l).NotChecked() })
+}
 
 // NotChecked says "Not checked yet."
 // in the language of msgs.
@@ -3030,7 +3612,9 @@ func (msgs Messages) NotChecked() string {
 
 // UpdatesOff says "This build cannot update itself: it is not a signed release."
 // in the language the app shows.
-func UpdatesOff() string { return In(i18n.Locale()).UpdatesOff() }
+func UpdatesOff() string {
+	return i18n.Say(func(l string) string { return In(l).UpdatesOff() })
+}
 
 // UpdatesOff says "This build cannot update itself: it is not a signed release."
 // in the language of msgs.
@@ -3040,7 +3624,9 @@ func (msgs Messages) UpdatesOff() string {
 
 // AutoInstall says "Install updates automatically"
 // in the language the app shows.
-func AutoInstall() string { return In(i18n.Locale()).AutoInstall() }
+func AutoInstall() string {
+	return i18n.Say(func(l string) string { return In(l).AutoInstall() })
+}
 
 // AutoInstall says "Install updates automatically"
 // in the language of msgs.
@@ -3050,7 +3636,9 @@ func (msgs Messages) AutoInstall() string {
 
 // AutoInstallHint says "Never while files are moving, a deletion waits for you, or the address is switching."
 // in the language the app shows.
-func AutoInstallHint() string { return In(i18n.Locale()).AutoInstallHint() }
+func AutoInstallHint() string {
+	return i18n.Say(func(l string) string { return In(l).AutoInstallHint() })
+}
 
 // AutoInstallHint says "Never while files are moving, a deletion waits for you, or the address is switching."
 // in the language of msgs.
@@ -3060,7 +3648,9 @@ func (msgs Messages) AutoInstallHint() string {
 
 // AutoNever says "Never"
 // in the language the app shows.
-func AutoNever() string { return In(i18n.Locale()).AutoNever() }
+func AutoNever() string {
+	return i18n.Say(func(l string) string { return In(l).AutoNever() })
+}
 
 // AutoNever says "Never"
 // in the language of msgs.
@@ -3070,7 +3660,9 @@ func (msgs Messages) AutoNever() string {
 
 // AutoIdle says "When the computer is idle"
 // in the language the app shows.
-func AutoIdle() string { return In(i18n.Locale()).AutoIdle() }
+func AutoIdle() string {
+	return i18n.Say(func(l string) string { return In(l).AutoIdle() })
+}
 
 // AutoIdle says "When the computer is idle"
 // in the language of msgs.
@@ -3080,7 +3672,9 @@ func (msgs Messages) AutoIdle() string {
 
 // AutoDaily says "Every day at 03:00"
 // in the language the app shows.
-func AutoDaily() string { return In(i18n.Locale()).AutoDaily() }
+func AutoDaily() string {
+	return i18n.Say(func(l string) string { return In(l).AutoDaily() })
+}
 
 // AutoDaily says "Every day at 03:00"
 // in the language of msgs.
@@ -3090,7 +3684,9 @@ func (msgs Messages) AutoDaily() string {
 
 // VersionRow says "Version {version}"
 // in the language the app shows.
-func VersionRow(version string) string { return In(i18n.Locale()).VersionRow(version) }
+func VersionRow(version string) string {
+	return i18n.Say(func(l string) string { return In(l).VersionRow(version) })
+}
 
 // VersionRow says "Version {version}"
 // in the language of msgs.
@@ -3101,7 +3697,7 @@ func (msgs Messages) VersionRow(version string) string {
 // VersionHint says "{platform} · sync service {syncd}, {state}"
 // in the language the app shows.
 func VersionHint(platform string, syncd string, state string) string {
-	return In(i18n.Locale()).VersionHint(platform, syncd, state)
+	return i18n.Say(func(l string) string { return In(l).VersionHint(platform, syncd, state) })
 }
 
 // VersionHint says "{platform} · sync service {syncd}, {state}"
@@ -3112,7 +3708,9 @@ func (msgs Messages) VersionHint(platform string, syncd string, state string) st
 
 // SyncdRunning says "running, protocol {protocol}"
 // in the language the app shows.
-func SyncdRunning(protocol string) string { return In(i18n.Locale()).SyncdRunning(protocol) }
+func SyncdRunning(protocol string) string {
+	return i18n.Say(func(l string) string { return In(l).SyncdRunning(protocol) })
+}
 
 // SyncdRunning says "running, protocol {protocol}"
 // in the language of msgs.
@@ -3122,7 +3720,9 @@ func (msgs Messages) SyncdRunning(protocol string) string {
 
 // SyncdSample says "sample data"
 // in the language the app shows.
-func SyncdSample() string { return In(i18n.Locale()).SyncdSample() }
+func SyncdSample() string {
+	return i18n.Say(func(l string) string { return In(l).SyncdSample() })
+}
 
 // SyncdSample says "sample data"
 // in the language of msgs.
@@ -3132,7 +3732,9 @@ func (msgs Messages) SyncdSample() string {
 
 // ActionSourceCode says "Source code"
 // in the language the app shows.
-func ActionSourceCode() string { return In(i18n.Locale()).ActionSourceCode() }
+func ActionSourceCode() string {
+	return i18n.Say(func(l string) string { return In(l).ActionSourceCode() })
+}
 
 // ActionSourceCode says "Source code"
 // in the language of msgs.
@@ -3142,7 +3744,9 @@ func (msgs Messages) ActionSourceCode() string {
 
 // LicenseRow says "License"
 // in the language the app shows.
-func LicenseRow() string { return In(i18n.Locale()).LicenseRow() }
+func LicenseRow() string {
+	return i18n.Say(func(l string) string { return In(l).LicenseRow() })
+}
 
 // LicenseRow says "License"
 // in the language of msgs.
@@ -3152,7 +3756,9 @@ func (msgs Messages) LicenseRow() string {
 
 // LicenseHint says "GPL-3.0. Built on the Nextcloud Desktop sync engine and MyGo."
 // in the language the app shows.
-func LicenseHint() string { return In(i18n.Locale()).LicenseHint() }
+func LicenseHint() string {
+	return i18n.Say(func(l string) string { return In(l).LicenseHint() })
+}
 
 // LicenseHint says "GPL-3.0. Built on the Nextcloud Desktop sync engine and MyGo."
 // in the language of msgs.
@@ -3162,7 +3768,9 @@ func (msgs Messages) LicenseHint() string {
 
 // ActionLicenses says "Open source licenses"
 // in the language the app shows.
-func ActionLicenses() string { return In(i18n.Locale()).ActionLicenses() }
+func ActionLicenses() string {
+	return i18n.Say(func(l string) string { return In(l).ActionLicenses() })
+}
 
 // ActionLicenses says "Open source licenses"
 // in the language of msgs.
@@ -3172,7 +3780,9 @@ func (msgs Messages) ActionLicenses() string {
 
 // DiagnosticsAbout says "What helps when something goes wrong."
 // in the language the app shows.
-func DiagnosticsAbout() string { return In(i18n.Locale()).DiagnosticsAbout() }
+func DiagnosticsAbout() string {
+	return i18n.Say(func(l string) string { return In(l).DiagnosticsAbout() })
+}
 
 // DiagnosticsAbout says "What helps when something goes wrong."
 // in the language of msgs.
@@ -3182,7 +3792,9 @@ func (msgs Messages) DiagnosticsAbout() string {
 
 // SectionDiagnostics says "Diagnostics"
 // in the language the app shows.
-func SectionDiagnostics() string { return In(i18n.Locale()).SectionDiagnostics() }
+func SectionDiagnostics() string {
+	return i18n.Say(func(l string) string { return In(l).SectionDiagnostics() })
+}
 
 // SectionDiagnostics says "Diagnostics"
 // in the language of msgs.
@@ -3192,7 +3804,9 @@ func (msgs Messages) SectionDiagnostics() string {
 
 // ActionOpenFolder says "Open folder"
 // in the language the app shows.
-func ActionOpenFolder() string { return In(i18n.Locale()).ActionOpenFolder() }
+func ActionOpenFolder() string {
+	return i18n.Say(func(l string) string { return In(l).ActionOpenFolder() })
+}
 
 // ActionOpenFolder says "Open folder"
 // in the language of msgs.
@@ -3202,7 +3816,9 @@ func (msgs Messages) ActionOpenFolder() string {
 
 // SupportBundle says "Support bundle"
 // in the language the app shows.
-func SupportBundle() string { return In(i18n.Locale()).SupportBundle() }
+func SupportBundle() string {
+	return i18n.Say(func(l string) string { return In(l).SupportBundle() })
+}
 
 // SupportBundle says "Support bundle"
 // in the language of msgs.
@@ -3212,7 +3828,9 @@ func (msgs Messages) SupportBundle() string {
 
 // SupportBundleHint says "A file with the sync service's sanitized state (versions, states, counters) to share when asking for help. No passwor…"
 // in the language the app shows.
-func SupportBundleHint() string { return In(i18n.Locale()).SupportBundleHint() }
+func SupportBundleHint() string {
+	return i18n.Say(func(l string) string { return In(l).SupportBundleHint() })
+}
 
 // SupportBundleHint says "A file with the sync service's sanitized state (versions, states, counters) to share when asking for help. No passwor…"
 // in the language of msgs.
@@ -3222,7 +3840,9 @@ func (msgs Messages) SupportBundleHint() string {
 
 // ActionExport says "Export"
 // in the language the app shows.
-func ActionExport() string { return In(i18n.Locale()).ActionExport() }
+func ActionExport() string {
+	return i18n.Say(func(l string) string { return In(l).ActionExport() })
+}
 
 // ActionExport says "Export"
 // in the language of msgs.
@@ -3232,7 +3852,9 @@ func (msgs Messages) ActionExport() string {
 
 // TrayOpen says "Open Nextcloud MyGo"
 // in the language the app shows.
-func TrayOpen() string { return In(i18n.Locale()).TrayOpen() }
+func TrayOpen() string {
+	return i18n.Say(func(l string) string { return In(l).TrayOpen() })
+}
 
 // TrayOpen says "Open Nextcloud MyGo"
 // in the language of msgs.
@@ -3242,7 +3864,9 @@ func (msgs Messages) TrayOpen() string {
 
 // TrayCloseWindow says "Close window only"
 // in the language the app shows.
-func TrayCloseWindow() string { return In(i18n.Locale()).TrayCloseWindow() }
+func TrayCloseWindow() string {
+	return i18n.Say(func(l string) string { return In(l).TrayCloseWindow() })
+}
 
 // TrayCloseWindow says "Close window only"
 // in the language of msgs.
@@ -3252,7 +3876,9 @@ func (msgs Messages) TrayCloseWindow() string {
 
 // TrayQuitStop says "Quit and stop syncing"
 // in the language the app shows.
-func TrayQuitStop() string { return In(i18n.Locale()).TrayQuitStop() }
+func TrayQuitStop() string {
+	return i18n.Say(func(l string) string { return In(l).TrayQuitStop() })
+}
 
 // TrayQuitStop says "Quit and stop syncing"
 // in the language of msgs.
@@ -3262,7 +3888,9 @@ func (msgs Messages) TrayQuitStop() string {
 
 // TrayFolders says "FOLDERS"
 // in the language the app shows.
-func TrayFolders() string { return In(i18n.Locale()).TrayFolders() }
+func TrayFolders() string {
+	return i18n.Say(func(l string) string { return In(l).TrayFolders() })
+}
 
 // TrayFolders says "FOLDERS"
 // in the language of msgs.
@@ -3272,7 +3900,9 @@ func (msgs Messages) TrayFolders() string {
 
 // TrayWaitingForYou says "Waiting for you"
 // in the language the app shows.
-func TrayWaitingForYou() string { return In(i18n.Locale()).TrayWaitingForYou() }
+func TrayWaitingForYou() string {
+	return i18n.Say(func(l string) string { return In(l).TrayWaitingForYou() })
+}
 
 // TrayWaitingForYou says "Waiting for you"
 // in the language of msgs.
@@ -3282,7 +3912,9 @@ func (msgs Messages) TrayWaitingForYou() string {
 
 // TrayUploading says "Uploading"
 // in the language the app shows.
-func TrayUploading() string { return In(i18n.Locale()).TrayUploading() }
+func TrayUploading() string {
+	return i18n.Say(func(l string) string { return In(l).TrayUploading() })
+}
 
 // TrayUploading says "Uploading"
 // in the language of msgs.
@@ -3292,7 +3924,9 @@ func (msgs Messages) TrayUploading() string {
 
 // TrayDownloading says "Downloading"
 // in the language the app shows.
-func TrayDownloading() string { return In(i18n.Locale()).TrayDownloading() }
+func TrayDownloading() string {
+	return i18n.Say(func(l string) string { return In(l).TrayDownloading() })
+}
 
 // TrayDownloading says "Downloading"
 // in the language of msgs.
@@ -3302,7 +3936,9 @@ func (msgs Messages) TrayDownloading() string {
 
 // FirstClose says "Nextcloud MyGo keeps syncing in the tray."
 // in the language the app shows.
-func FirstClose() string { return In(i18n.Locale()).FirstClose() }
+func FirstClose() string {
+	return i18n.Say(func(l string) string { return In(l).FirstClose() })
+}
 
 // FirstClose says "Nextcloud MyGo keeps syncing in the tray."
 // in the language of msgs.
@@ -3312,7 +3948,9 @@ func (msgs Messages) FirstClose() string {
 
 // ToastStale says "The list changed. Review it again."
 // in the language the app shows.
-func ToastStale() string { return In(i18n.Locale()).ToastStale() }
+func ToastStale() string {
+	return i18n.Say(func(l string) string { return In(l).ToastStale() })
+}
 
 // ToastStale says "The list changed. Review it again."
 // in the language of msgs.
@@ -3322,7 +3960,9 @@ func (msgs Messages) ToastStale() string {
 
 // ToastFailed says "That did not work. Try again."
 // in the language the app shows.
-func ToastFailed() string { return In(i18n.Locale()).ToastFailed() }
+func ToastFailed() string {
+	return i18n.Say(func(l string) string { return In(l).ToastFailed() })
+}
 
 // ToastFailed says "That did not work. Try again."
 // in the language of msgs.
@@ -3332,7 +3972,9 @@ func (msgs Messages) ToastFailed() string {
 
 // ToastCopied says "Copied"
 // in the language the app shows.
-func ToastCopied() string { return In(i18n.Locale()).ToastCopied() }
+func ToastCopied() string {
+	return i18n.Say(func(l string) string { return In(l).ToastCopied() })
+}
 
 // ToastCopied says "Copied"
 // in the language of msgs.
@@ -3342,7 +3984,9 @@ func (msgs Messages) ToastCopied() string {
 
 // ActionAllowDeletions says "Allow {count, plural, one {# deletion} other {# deletions}}"
 // in the language the app shows.
-func ActionAllowDeletions(count int) string { return In(i18n.Locale()).ActionAllowDeletions(count) }
+func ActionAllowDeletions(count int) string {
+	return i18n.Say(func(l string) string { return In(l).ActionAllowDeletions(count) })
+}
 
 // ActionAllowDeletions says "Allow {count, plural, one {# deletion} other {# deletions}}"
 // in the language of msgs.
@@ -3352,7 +3996,9 @@ func (msgs Messages) ActionAllowDeletions(count int) string {
 
 // ActionCopyPath says "Copy path"
 // in the language the app shows.
-func ActionCopyPath() string { return In(i18n.Locale()).ActionCopyPath() }
+func ActionCopyPath() string {
+	return i18n.Say(func(l string) string { return In(l).ActionCopyPath() })
+}
 
 // ActionCopyPath says "Copy path"
 // in the language of msgs.
@@ -3362,7 +4008,9 @@ func (msgs Messages) ActionCopyPath() string {
 
 // ActionRefresh says "Refresh"
 // in the language the app shows.
-func ActionRefresh() string { return In(i18n.Locale()).ActionRefresh() }
+func ActionRefresh() string {
+	return i18n.Say(func(l string) string { return In(l).ActionRefresh() })
+}
 
 // ActionRefresh says "Refresh"
 // in the language of msgs.
@@ -3372,7 +4020,9 @@ func (msgs Messages) ActionRefresh() string {
 
 // ActionTryAgain says "Try again"
 // in the language the app shows.
-func ActionTryAgain() string { return In(i18n.Locale()).ActionTryAgain() }
+func ActionTryAgain() string {
+	return i18n.Say(func(l string) string { return In(l).ActionTryAgain() })
+}
 
 // ActionTryAgain says "Try again"
 // in the language of msgs.
@@ -3382,7 +4032,9 @@ func (msgs Messages) ActionTryAgain() string {
 
 // AddFolderFailed says "{folder} could not be added."
 // in the language the app shows.
-func AddFolderFailed(folder string) string { return In(i18n.Locale()).AddFolderFailed(folder) }
+func AddFolderFailed(folder string) string {
+	return i18n.Say(func(l string) string { return In(l).AddFolderFailed(folder) })
+}
 
 // AddFolderFailed says "{folder} could not be added."
 // in the language of msgs.
@@ -3392,7 +4044,9 @@ func (msgs Messages) AddFolderFailed(folder string) string {
 
 // MergeExistingTitle says "Already has files on this PC: {folders}"
 // in the language the app shows.
-func MergeExistingTitle(folders string) string { return In(i18n.Locale()).MergeExistingTitle(folders) }
+func MergeExistingTitle(folders string) string {
+	return i18n.Say(func(l string) string { return In(l).MergeExistingTitle(folders) })
+}
 
 // MergeExistingTitle says "Already has files on this PC: {folders}"
 // in the language of msgs.
@@ -3402,7 +4056,9 @@ func (msgs Messages) MergeExistingTitle(folders string) string {
 
 // MergeExistingBody says "Syncing merges them with the server's: files only on this PC are uploaded, files only on the server are added here, a…"
 // in the language the app shows.
-func MergeExistingBody() string { return In(i18n.Locale()).MergeExistingBody() }
+func MergeExistingBody() string {
+	return i18n.Say(func(l string) string { return In(l).MergeExistingBody() })
+}
 
 // MergeExistingBody says "Syncing merges them with the server's: files only on this PC are uploaded, files only on the server are added here, a…"
 // in the language of msgs.
@@ -3412,7 +4068,9 @@ func (msgs Messages) MergeExistingBody() string {
 
 // ActionMergeContinue says "Merge and continue"
 // in the language the app shows.
-func ActionMergeContinue() string { return In(i18n.Locale()).ActionMergeContinue() }
+func ActionMergeContinue() string {
+	return i18n.Say(func(l string) string { return In(l).ActionMergeContinue() })
+}
 
 // ActionMergeContinue says "Merge and continue"
 // in the language of msgs.
@@ -3422,7 +4080,9 @@ func (msgs Messages) ActionMergeContinue() string {
 
 // AutoUnavailable says "Automatic choice of the address is not available in this build yet: each account uses the one address you choose."
 // in the language the app shows.
-func AutoUnavailable() string { return In(i18n.Locale()).AutoUnavailable() }
+func AutoUnavailable() string {
+	return i18n.Say(func(l string) string { return In(l).AutoUnavailable() })
+}
 
 // AutoUnavailable says "Automatic choice of the address is not available in this build yet: each account uses the one address you choose."
 // in the language of msgs.
@@ -3432,7 +4092,9 @@ func (msgs Messages) AutoUnavailable() string {
 
 // BundleSaved says "Support bundle saved"
 // in the language the app shows.
-func BundleSaved() string { return In(i18n.Locale()).BundleSaved() }
+func BundleSaved() string {
+	return i18n.Say(func(l string) string { return In(l).BundleSaved() })
+}
 
 // BundleSaved says "Support bundle saved"
 // in the language of msgs.
@@ -3442,7 +4104,9 @@ func (msgs Messages) BundleSaved() string {
 
 // ConfirmRemoveAddressBody says "Nextcloud MyGo stops using this address and forgets your permission to send your sign-in there. Your files are not af…"
 // in the language the app shows.
-func ConfirmRemoveAddressBody() string { return In(i18n.Locale()).ConfirmRemoveAddressBody() }
+func ConfirmRemoveAddressBody() string {
+	return i18n.Say(func(l string) string { return In(l).ConfirmRemoveAddressBody() })
+}
 
 // ConfirmRemoveAddressBody says "Nextcloud MyGo stops using this address and forgets your permission to send your sign-in there. Your files are not af…"
 // in the language of msgs.
@@ -3453,7 +4117,7 @@ func (msgs Messages) ConfirmRemoveAddressBody() string {
 // ConfirmRemoveAddressTitle says "Remove {name}?"
 // in the language the app shows.
 func ConfirmRemoveAddressTitle(name string) string {
-	return In(i18n.Locale()).ConfirmRemoveAddressTitle(name)
+	return i18n.Say(func(l string) string { return In(l).ConfirmRemoveAddressTitle(name) })
 }
 
 // ConfirmRemoveAddressTitle says "Remove {name}?"
@@ -3464,7 +4128,9 @@ func (msgs Messages) ConfirmRemoveAddressTitle(name string) string {
 
 // DaemonConnectingHint says "The background sync service starts by itself. Your files are not shown until it answers; that does not mean they are …"
 // in the language the app shows.
-func DaemonConnectingHint() string { return In(i18n.Locale()).DaemonConnectingHint() }
+func DaemonConnectingHint() string {
+	return i18n.Say(func(l string) string { return In(l).DaemonConnectingHint() })
+}
 
 // DaemonConnectingHint says "The background sync service starts by itself. Your files are not shown until it answers; that does not mean they are …"
 // in the language of msgs.
@@ -3474,7 +4140,9 @@ func (msgs Messages) DaemonConnectingHint() string {
 
 // DetailFinished says "Every folder finished its last sync. File sync in this build is still being verified: keep your own copy of important…"
 // in the language the app shows.
-func DetailFinished() string { return In(i18n.Locale()).DetailFinished() }
+func DetailFinished() string {
+	return i18n.Say(func(l string) string { return In(l).DetailFinished() })
+}
 
 // DetailFinished says "Every folder finished its last sync. File sync in this build is still being verified: keep your own copy of important…"
 // in the language of msgs.
@@ -3484,7 +4152,9 @@ func (msgs Messages) DetailFinished() string {
 
 // DetailOffline says "The server cannot be reached now. Nothing is lost: sync goes on when it answers again."
 // in the language the app shows.
-func DetailOffline() string { return In(i18n.Locale()).DetailOffline() }
+func DetailOffline() string {
+	return i18n.Say(func(l string) string { return In(l).DetailOffline() })
+}
 
 // DetailOffline says "The server cannot be reached now. Nothing is lost: sync goes on when it answers again."
 // in the language of msgs.
@@ -3494,7 +4164,9 @@ func (msgs Messages) DetailOffline() string {
 
 // DetailUnknown says "Not connected to the background sync service, so its state is not known."
 // in the language the app shows.
-func DetailUnknown() string { return In(i18n.Locale()).DetailUnknown() }
+func DetailUnknown() string {
+	return i18n.Say(func(l string) string { return In(l).DetailUnknown() })
+}
 
 // DetailUnknown says "Not connected to the background sync service, so its state is not known."
 // in the language of msgs.
@@ -3504,7 +4176,9 @@ func (msgs Messages) DetailUnknown() string {
 
 // DiagEpoch says "Endpoint epoch"
 // in the language the app shows.
-func DiagEpoch() string { return In(i18n.Locale()).DiagEpoch() }
+func DiagEpoch() string {
+	return i18n.Say(func(l string) string { return In(l).DiagEpoch() })
+}
 
 // DiagEpoch says "Endpoint epoch"
 // in the language of msgs.
@@ -3514,7 +4188,9 @@ func (msgs Messages) DiagEpoch() string {
 
 // DiagFolder says "Folder ID"
 // in the language the app shows.
-func DiagFolder() string { return In(i18n.Locale()).DiagFolder() }
+func DiagFolder() string {
+	return i18n.Say(func(l string) string { return In(l).DiagFolder() })
+}
 
 // DiagFolder says "Folder ID"
 // in the language of msgs.
@@ -3524,7 +4200,9 @@ func (msgs Messages) DiagFolder() string {
 
 // DiagNetwork says "Network generation"
 // in the language the app shows.
-func DiagNetwork() string { return In(i18n.Locale()).DiagNetwork() }
+func DiagNetwork() string {
+	return i18n.Say(func(l string) string { return In(l).DiagNetwork() })
+}
 
 // DiagNetwork says "Network generation"
 // in the language of msgs.
@@ -3534,7 +4212,9 @@ func (msgs Messages) DiagNetwork() string {
 
 // DiagPaused says "Everything paused"
 // in the language the app shows.
-func DiagPaused() string { return In(i18n.Locale()).DiagPaused() }
+func DiagPaused() string {
+	return i18n.Say(func(l string) string { return In(l).DiagPaused() })
+}
 
 // DiagPaused says "Everything paused"
 // in the language of msgs.
@@ -3544,7 +4224,9 @@ func (msgs Messages) DiagPaused() string {
 
 // DiagStartup says "Startup · state available"
 // in the language the app shows.
-func DiagStartup() string { return In(i18n.Locale()).DiagStartup() }
+func DiagStartup() string {
+	return i18n.Say(func(l string) string { return In(l).DiagStartup() })
+}
 
 // DiagStartup says "Startup · state available"
 // in the language of msgs.
@@ -3554,7 +4236,9 @@ func (msgs Messages) DiagStartup() string {
 
 // DiagState says "State"
 // in the language the app shows.
-func DiagState() string { return In(i18n.Locale()).DiagState() }
+func DiagState() string {
+	return i18n.Say(func(l string) string { return In(l).DiagState() })
+}
 
 // DiagState says "State"
 // in the language of msgs.
@@ -3564,7 +4248,9 @@ func (msgs Messages) DiagState() string {
 
 // DiagTotals says "Totals"
 // in the language the app shows.
-func DiagTotals() string { return In(i18n.Locale()).DiagTotals() }
+func DiagTotals() string {
+	return i18n.Say(func(l string) string { return In(l).DiagTotals() })
+}
 
 // DiagTotals says "Totals"
 // in the language of msgs.
@@ -3575,7 +4261,7 @@ func (msgs Messages) DiagTotals() string {
 // DiagTotalsValue says "{requests} requests · {failures} transport failures · {up} up · {down} down"
 // in the language the app shows.
 func DiagTotalsValue(requests string, failures string, up string, down string) string {
-	return In(i18n.Locale()).DiagTotalsValue(requests, failures, up, down)
+	return i18n.Say(func(l string) string { return In(l).DiagTotalsValue(requests, failures, up, down) })
 }
 
 // DiagTotalsValue says "{requests} requests · {failures} transport failures · {up} up · {down} down"
@@ -3586,7 +4272,9 @@ func (msgs Messages) DiagTotalsValue(requests string, failures string, up string
 
 // DiagTransfers says "Active transfers"
 // in the language the app shows.
-func DiagTransfers() string { return In(i18n.Locale()).DiagTransfers() }
+func DiagTransfers() string {
+	return i18n.Say(func(l string) string { return In(l).DiagTransfers() })
+}
 
 // DiagTransfers says "Active transfers"
 // in the language of msgs.
@@ -3597,7 +4285,7 @@ func (msgs Messages) DiagTransfers() string {
 // DiagTransfersValue says "{up} up · {down} down · {requests} requests"
 // in the language the app shows.
 func DiagTransfersValue(up string, down string, requests string) string {
-	return In(i18n.Locale()).DiagTransfersValue(up, down, requests)
+	return i18n.Say(func(l string) string { return In(l).DiagTransfersValue(up, down, requests) })
 }
 
 // DiagTransfersValue says "{up} up · {down} down · {requests} requests"
@@ -3608,7 +4296,9 @@ func (msgs Messages) DiagTransfersValue(up string, down string, requests string)
 
 // DiagUncertain says "Unconfirmed writes · held replies"
 // in the language the app shows.
-func DiagUncertain() string { return In(i18n.Locale()).DiagUncertain() }
+func DiagUncertain() string {
+	return i18n.Say(func(l string) string { return In(l).DiagUncertain() })
+}
 
 // DiagUncertain says "Unconfirmed writes · held replies"
 // in the language of msgs.
@@ -3618,7 +4308,9 @@ func (msgs Messages) DiagUncertain() string {
 
 // DiagVersion says "Version · protocol"
 // in the language the app shows.
-func DiagVersion() string { return In(i18n.Locale()).DiagVersion() }
+func DiagVersion() string {
+	return i18n.Say(func(l string) string { return In(l).DiagVersion() })
+}
 
 // DiagVersion says "Version · protocol"
 // in the language of msgs.
@@ -3628,7 +4320,9 @@ func (msgs Messages) DiagVersion() string {
 
 // DisconnectedBanner says "Not connected to the background sync service. This is the last known state; nothing here is current."
 // in the language the app shows.
-func DisconnectedBanner() string { return In(i18n.Locale()).DisconnectedBanner() }
+func DisconnectedBanner() string {
+	return i18n.Say(func(l string) string { return In(l).DisconnectedBanner() })
+}
 
 // DisconnectedBanner says "Not connected to the background sync service. This is the last known state; nothing here is current."
 // in the language of msgs.
@@ -3638,7 +4332,9 @@ func (msgs Messages) DisconnectedBanner() string {
 
 // EndpointSwitchingTo says "Switching to it"
 // in the language the app shows.
-func EndpointSwitchingTo() string { return In(i18n.Locale()).EndpointSwitchingTo() }
+func EndpointSwitchingTo() string {
+	return i18n.Say(func(l string) string { return In(l).EndpointSwitchingTo() })
+}
 
 // EndpointSwitchingTo says "Switching to it"
 // in the language of msgs.
@@ -3648,7 +4344,9 @@ func (msgs Messages) EndpointSwitchingTo() string {
 
 // FolderUnknown says "Unknown state"
 // in the language the app shows.
-func FolderUnknown() string { return In(i18n.Locale()).FolderUnknown() }
+func FolderUnknown() string {
+	return i18n.Say(func(l string) string { return In(l).FolderUnknown() })
+}
 
 // FolderUnknown says "Unknown state"
 // in the language of msgs.
@@ -3658,7 +4356,9 @@ func (msgs Messages) FolderUnknown() string {
 
 // MenuRemoveAddress says "Remove this address"
 // in the language the app shows.
-func MenuRemoveAddress() string { return In(i18n.Locale()).MenuRemoveAddress() }
+func MenuRemoveAddress() string {
+	return i18n.Say(func(l string) string { return In(l).MenuRemoveAddress() })
+}
 
 // MenuRemoveAddress says "Remove this address"
 // in the language of msgs.
@@ -3668,7 +4368,9 @@ func (msgs Messages) MenuRemoveAddress() string {
 
 // MenuRenameAddress says "Rename"
 // in the language the app shows.
-func MenuRenameAddress() string { return In(i18n.Locale()).MenuRenameAddress() }
+func MenuRenameAddress() string {
+	return i18n.Say(func(l string) string { return In(l).MenuRenameAddress() })
+}
 
 // MenuRenameAddress says "Rename"
 // in the language of msgs.
@@ -3678,7 +4380,9 @@ func (msgs Messages) MenuRenameAddress() string {
 
 // RenameAddressTitle says "Rename address"
 // in the language the app shows.
-func RenameAddressTitle() string { return In(i18n.Locale()).RenameAddressTitle() }
+func RenameAddressTitle() string {
+	return i18n.Say(func(l string) string { return In(l).RenameAddressTitle() })
+}
 
 // RenameAddressTitle says "Rename address"
 // in the language of msgs.
@@ -3688,7 +4392,9 @@ func (msgs Messages) RenameAddressTitle() string {
 
 // RenameAddressNote says "The name and how it is reached are only for you; they never change which server is trusted."
 // in the language the app shows.
-func RenameAddressNote() string { return In(i18n.Locale()).RenameAddressNote() }
+func RenameAddressNote() string {
+	return i18n.Say(func(l string) string { return In(l).RenameAddressNote() })
+}
 
 // RenameAddressNote says "The name and how it is reached are only for you; they never change which server is trusted."
 // in the language of msgs.
@@ -3698,7 +4404,9 @@ func (msgs Messages) RenameAddressNote() string {
 
 // ActionSave says "Save"
 // in the language the app shows.
-func ActionSave() string { return In(i18n.Locale()).ActionSave() }
+func ActionSave() string {
+	return i18n.Say(func(l string) string { return In(l).ActionSave() })
+}
 
 // ActionSave says "Save"
 // in the language of msgs.
@@ -3708,7 +4416,9 @@ func (msgs Messages) ActionSave() string {
 
 // MenuSignInAgain says "Sign in again"
 // in the language the app shows.
-func MenuSignInAgain() string { return In(i18n.Locale()).MenuSignInAgain() }
+func MenuSignInAgain() string {
+	return i18n.Say(func(l string) string { return In(l).MenuSignInAgain() })
+}
 
 // MenuSignInAgain says "Sign in again"
 // in the language of msgs.
@@ -3718,7 +4428,9 @@ func (msgs Messages) MenuSignInAgain() string {
 
 // NoAddressInUse says "No address can be used right now."
 // in the language the app shows.
-func NoAddressInUse() string { return In(i18n.Locale()).NoAddressInUse() }
+func NoAddressInUse() string {
+	return i18n.Say(func(l string) string { return In(l).NoAddressInUse() })
+}
 
 // NoAddressInUse says "No address can be used right now."
 // in the language of msgs.
@@ -3728,7 +4440,9 @@ func (msgs Messages) NoAddressInUse() string {
 
 // OverviewUnknown says "Status unknown"
 // in the language the app shows.
-func OverviewUnknown() string { return In(i18n.Locale()).OverviewUnknown() }
+func OverviewUnknown() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewUnknown() })
+}
 
 // OverviewUnknown says "Status unknown"
 // in the language of msgs.
@@ -3738,7 +4452,9 @@ func (msgs Messages) OverviewUnknown() string {
 
 // ReasonAuthRequired says "The server no longer accepts this app's password. Sign in again."
 // in the language the app shows.
-func ReasonAuthRequired() string { return In(i18n.Locale()).ReasonAuthRequired() }
+func ReasonAuthRequired() string {
+	return i18n.Say(func(l string) string { return In(l).ReasonAuthRequired() })
+}
 
 // ReasonAuthRequired says "The server no longer accepts this app's password. Sign in again."
 // in the language of msgs.
@@ -3748,7 +4464,9 @@ func (msgs Messages) ReasonAuthRequired() string {
 
 // ReasonBusy says "Sync is finishing something first. Try again in a moment."
 // in the language the app shows.
-func ReasonBusy() string { return In(i18n.Locale()).ReasonBusy() }
+func ReasonBusy() string {
+	return i18n.Say(func(l string) string { return In(l).ReasonBusy() })
+}
 
 // ReasonBusy says "Sync is finishing something first. Try again in a moment."
 // in the language of msgs.
@@ -3758,7 +4476,9 @@ func (msgs Messages) ReasonBusy() string {
 
 // ReasonCancelled says "It was cancelled."
 // in the language the app shows.
-func ReasonCancelled() string { return In(i18n.Locale()).ReasonCancelled() }
+func ReasonCancelled() string {
+	return i18n.Say(func(l string) string { return In(l).ReasonCancelled() })
+}
 
 // ReasonCancelled says "It was cancelled."
 // in the language of msgs.
@@ -3768,7 +4488,9 @@ func (msgs Messages) ReasonCancelled() string {
 
 // ReasonCredentialsLocked says "Windows could not unlock the saved sign-in. Sign in to Windows again, then try again."
 // in the language the app shows.
-func ReasonCredentialsLocked() string { return In(i18n.Locale()).ReasonCredentialsLocked() }
+func ReasonCredentialsLocked() string {
+	return i18n.Say(func(l string) string { return In(l).ReasonCredentialsLocked() })
+}
 
 // ReasonCredentialsLocked says "Windows could not unlock the saved sign-in. Sign in to Windows again, then try again."
 // in the language of msgs.
@@ -3778,7 +4500,9 @@ func (msgs Messages) ReasonCredentialsLocked() string {
 
 // ReasonDeletions says "Many deletions wait for your review."
 // in the language the app shows.
-func ReasonDeletions() string { return In(i18n.Locale()).ReasonDeletions() }
+func ReasonDeletions() string {
+	return i18n.Say(func(l string) string { return In(l).ReasonDeletions() })
+}
 
 // ReasonDeletions says "Many deletions wait for your review."
 // in the language of msgs.
@@ -3788,7 +4512,9 @@ func (msgs Messages) ReasonDeletions() string {
 
 // ReasonDiscovery says "Not every file could be checked. Nothing is deleted until a full check succeeds."
 // in the language the app shows.
-func ReasonDiscovery() string { return In(i18n.Locale()).ReasonDiscovery() }
+func ReasonDiscovery() string {
+	return i18n.Say(func(l string) string { return In(l).ReasonDiscovery() })
+}
 
 // ReasonDiscovery says "Not every file could be checked. Nothing is deleted until a full check succeeds."
 // in the language of msgs.
@@ -3798,7 +4524,9 @@ func (msgs Messages) ReasonDiscovery() string {
 
 // ReasonFolderMode says "This folder cannot be synced where it is, for example on a network drive, or because it holds end-to-end encrypted fi…"
 // in the language the app shows.
-func ReasonFolderMode() string { return In(i18n.Locale()).ReasonFolderMode() }
+func ReasonFolderMode() string {
+	return i18n.Say(func(l string) string { return In(l).ReasonFolderMode() })
+}
 
 // ReasonFolderMode says "This folder cannot be synced where it is, for example on a network drive, or because it holds end-to-end encrypted fi…"
 // in the language of msgs.
@@ -3808,7 +4536,9 @@ func (msgs Messages) ReasonFolderMode() string {
 
 // ReasonFolderOwned says "This folder, or one inside or around it, already syncs."
 // in the language the app shows.
-func ReasonFolderOwned() string { return In(i18n.Locale()).ReasonFolderOwned() }
+func ReasonFolderOwned() string {
+	return i18n.Say(func(l string) string { return In(l).ReasonFolderOwned() })
+}
 
 // ReasonFolderOwned says "This folder, or one inside or around it, already syncs."
 // in the language of msgs.
@@ -3818,7 +4548,9 @@ func (msgs Messages) ReasonFolderOwned() string {
 
 // ReasonAccountExists says "This account is already added: the same user on the same server."
 // in the language the app shows.
-func ReasonAccountExists() string { return In(i18n.Locale()).ReasonAccountExists() }
+func ReasonAccountExists() string {
+	return i18n.Say(func(l string) string { return In(l).ReasonAccountExists() })
+}
 
 // ReasonAccountExists says "This account is already added: the same user on the same server."
 // in the language of msgs.
@@ -3828,7 +4560,9 @@ func (msgs Messages) ReasonAccountExists() string {
 
 // ReasonQuota says "Your storage on the server is full: new and changed files are not uploaded until you free some space there."
 // in the language the app shows.
-func ReasonQuota() string { return In(i18n.Locale()).ReasonQuota() }
+func ReasonQuota() string {
+	return i18n.Say(func(l string) string { return In(l).ReasonQuota() })
+}
 
 // ReasonQuota says "Your storage on the server is full: new and changed files are not uploaded until you free some space there."
 // in the language of msgs.
@@ -3838,7 +4572,9 @@ func (msgs Messages) ReasonQuota() string {
 
 // ReasonIdentity says "This address answers as a different server. Your sign-in is never sent there."
 // in the language the app shows.
-func ReasonIdentity() string { return In(i18n.Locale()).ReasonIdentity() }
+func ReasonIdentity() string {
+	return i18n.Say(func(l string) string { return In(l).ReasonIdentity() })
+}
 
 // ReasonIdentity says "This address answers as a different server. Your sign-in is never sent there."
 // in the language of msgs.
@@ -3848,7 +4584,9 @@ func (msgs Messages) ReasonIdentity() string {
 
 // ReasonInterrupted says "The background sync service restarted before this finished. Try again."
 // in the language the app shows.
-func ReasonInterrupted() string { return In(i18n.Locale()).ReasonInterrupted() }
+func ReasonInterrupted() string {
+	return i18n.Say(func(l string) string { return In(l).ReasonInterrupted() })
+}
 
 // ReasonInterrupted says "The background sync service restarted before this finished. Try again."
 // in the language of msgs.
@@ -3858,7 +4596,9 @@ func (msgs Messages) ReasonInterrupted() string {
 
 // ReasonJournal says "The folder's sync record cannot be read. Nothing is deleted; Diagnostics has details."
 // in the language the app shows.
-func ReasonJournal() string { return In(i18n.Locale()).ReasonJournal() }
+func ReasonJournal() string {
+	return i18n.Say(func(l string) string { return In(l).ReasonJournal() })
+}
 
 // ReasonJournal says "The folder's sync record cannot be read. Nothing is deleted; Diagnostics has details."
 // in the language of msgs.
@@ -3868,7 +4608,9 @@ func (msgs Messages) ReasonJournal() string {
 
 // ReasonLocalRoot says "The folder on this PC cannot be found or opened."
 // in the language the app shows.
-func ReasonLocalRoot() string { return In(i18n.Locale()).ReasonLocalRoot() }
+func ReasonLocalRoot() string {
+	return i18n.Say(func(l string) string { return In(l).ReasonLocalRoot() })
+}
 
 // ReasonLocalRoot says "The folder on this PC cannot be found or opened."
 // in the language of msgs.
@@ -3878,7 +4620,9 @@ func (msgs Messages) ReasonLocalRoot() string {
 
 // ReasonLocked says "A file is locked on the server. Sync tries again later."
 // in the language the app shows.
-func ReasonLocked() string { return In(i18n.Locale()).ReasonLocked() }
+func ReasonLocked() string {
+	return i18n.Say(func(l string) string { return In(l).ReasonLocked() })
+}
 
 // ReasonLocked says "A file is locked on the server. Sync tries again later."
 // in the language of msgs.
@@ -3888,7 +4632,9 @@ func (msgs Messages) ReasonLocked() string {
 
 // ReasonLoginExpired says "The sign-in link expired. Start again."
 // in the language the app shows.
-func ReasonLoginExpired() string { return In(i18n.Locale()).ReasonLoginExpired() }
+func ReasonLoginExpired() string {
+	return i18n.Say(func(l string) string { return In(l).ReasonLoginExpired() })
+}
 
 // ReasonLoginExpired says "The sign-in link expired. Start again."
 // in the language of msgs.
@@ -3898,7 +4644,9 @@ func (msgs Messages) ReasonLoginExpired() string {
 
 // ReasonNetwork says "The server cannot be reached now."
 // in the language the app shows.
-func ReasonNetwork() string { return In(i18n.Locale()).ReasonNetwork() }
+func ReasonNetwork() string {
+	return i18n.Say(func(l string) string { return In(l).ReasonNetwork() })
+}
 
 // ReasonNetwork says "The server cannot be reached now."
 // in the language of msgs.
@@ -3908,7 +4656,9 @@ func (msgs Messages) ReasonNetwork() string {
 
 // ReasonPermission says "The server does not allow this change."
 // in the language the app shows.
-func ReasonPermission() string { return In(i18n.Locale()).ReasonPermission() }
+func ReasonPermission() string {
+	return i18n.Say(func(l string) string { return In(l).ReasonPermission() })
+}
 
 // ReasonPermission says "The server does not allow this change."
 // in the language of msgs.
@@ -3918,7 +4668,9 @@ func (msgs Messages) ReasonPermission() string {
 
 // ReasonRemoteRoot says "The folder on the server cannot be found or opened."
 // in the language the app shows.
-func ReasonRemoteRoot() string { return In(i18n.Locale()).ReasonRemoteRoot() }
+func ReasonRemoteRoot() string {
+	return i18n.Say(func(l string) string { return In(l).ReasonRemoteRoot() })
+}
 
 // ReasonRemoteRoot says "The folder on the server cannot be found or opened."
 // in the language of msgs.
@@ -3928,7 +4680,9 @@ func (msgs Messages) ReasonRemoteRoot() string {
 
 // ReasonRootChanged says "The folder was replaced or moved. Nothing syncs until it is checked."
 // in the language the app shows.
-func ReasonRootChanged() string { return In(i18n.Locale()).ReasonRootChanged() }
+func ReasonRootChanged() string {
+	return i18n.Say(func(l string) string { return In(l).ReasonRootChanged() })
+}
 
 // ReasonRootChanged says "The folder was replaced or moved. Nothing syncs until it is checked."
 // in the language of msgs.
@@ -3938,7 +4692,9 @@ func (msgs Messages) ReasonRootChanged() string {
 
 // ReasonSentenceVerified says "it was verified as your server."
 // in the language the app shows.
-func ReasonSentenceVerified() string { return In(i18n.Locale()).ReasonSentenceVerified() }
+func ReasonSentenceVerified() string {
+	return i18n.Say(func(l string) string { return In(l).ReasonSentenceVerified() })
+}
 
 // ReasonSentenceVerified says "it was verified as your server."
 // in the language of msgs.
@@ -3948,7 +4704,9 @@ func (msgs Messages) ReasonSentenceVerified() string {
 
 // ReasonServerResponse says "The server answered in a way that was not understood."
 // in the language the app shows.
-func ReasonServerResponse() string { return In(i18n.Locale()).ReasonServerResponse() }
+func ReasonServerResponse() string {
+	return i18n.Say(func(l string) string { return In(l).ReasonServerResponse() })
+}
 
 // ReasonServerResponse says "The server answered in a way that was not understood."
 // in the language of msgs.
@@ -3958,7 +4716,9 @@ func (msgs Messages) ReasonServerResponse() string {
 
 // ReasonStateUnavailable says "The background sync service cannot read its state right now."
 // in the language the app shows.
-func ReasonStateUnavailable() string { return In(i18n.Locale()).ReasonStateUnavailable() }
+func ReasonStateUnavailable() string {
+	return i18n.Say(func(l string) string { return In(l).ReasonStateUnavailable() })
+}
 
 // ReasonStateUnavailable says "The background sync service cannot read its state right now."
 // in the language of msgs.
@@ -3968,7 +4728,9 @@ func (msgs Messages) ReasonStateUnavailable() string {
 
 // ReasonSyncFailed says "The last sync did not finish. It is tried again by itself."
 // in the language the app shows.
-func ReasonSyncFailed() string { return In(i18n.Locale()).ReasonSyncFailed() }
+func ReasonSyncFailed() string {
+	return i18n.Say(func(l string) string { return In(l).ReasonSyncFailed() })
+}
 
 // ReasonSyncFailed says "The last sync did not finish. It is tried again by itself."
 // in the language of msgs.
@@ -3978,7 +4740,9 @@ func (msgs Messages) ReasonSyncFailed() string {
 
 // ReasonThrottled says "The server asked to slow down. Sync goes on by itself later."
 // in the language the app shows.
-func ReasonThrottled() string { return In(i18n.Locale()).ReasonThrottled() }
+func ReasonThrottled() string {
+	return i18n.Say(func(l string) string { return In(l).ReasonThrottled() })
+}
 
 // ReasonThrottled says "The server asked to slow down. Sync goes on by itself later."
 // in the language of msgs.
@@ -3988,7 +4752,9 @@ func (msgs Messages) ReasonThrottled() string {
 
 // ReasonTLS says "The server's certificate could not be verified. Nothing is sent there."
 // in the language the app shows.
-func ReasonTLS() string { return In(i18n.Locale()).ReasonTLS() }
+func ReasonTLS() string {
+	return i18n.Say(func(l string) string { return In(l).ReasonTLS() })
+}
 
 // ReasonTLS says "The server's certificate could not be verified. Nothing is sent there."
 // in the language of msgs.
@@ -3998,7 +4764,9 @@ func (msgs Messages) ReasonTLS() string {
 
 // ReasonUnsupported says "This build cannot do that yet."
 // in the language the app shows.
-func ReasonUnsupported() string { return In(i18n.Locale()).ReasonUnsupported() }
+func ReasonUnsupported() string {
+	return i18n.Say(func(l string) string { return In(l).ReasonUnsupported() })
+}
 
 // ReasonUnsupported says "This build cannot do that yet."
 // in the language of msgs.
@@ -4008,7 +4776,9 @@ func (msgs Messages) ReasonUnsupported() string {
 
 // ReviewExpires says "Allowed by {time}, the sync goes ahead; after that, the folder is checked again first."
 // in the language the app shows.
-func ReviewExpires(time_ string) string { return In(i18n.Locale()).ReviewExpires(time_) }
+func ReviewExpires(time_ string) string {
+	return i18n.Say(func(l string) string { return In(l).ReviewExpires(time_) })
+}
 
 // ReviewExpires says "Allowed by {time}, the sync goes ahead; after that, the folder is checked again first."
 // in the language of msgs.
@@ -4018,7 +4788,9 @@ func (msgs Messages) ReviewExpires(time_ string) string {
 
 // ReviewKeep says "To keep the files, put them back where they were and choose Decide later: the next check finds them again."
 // in the language the app shows.
-func ReviewKeep() string { return In(i18n.Locale()).ReviewKeep() }
+func ReviewKeep() string {
+	return i18n.Say(func(l string) string { return In(l).ReviewKeep() })
+}
 
 // ReviewKeep says "To keep the files, put them back where they were and choose Decide later: the next check finds them again."
 // in the language of msgs.
@@ -4028,7 +4800,9 @@ func (msgs Messages) ReviewKeep() string {
 
 // ReviewWouldDeletePC says "{count, plural, one {# file deleted on the server would be deleted here} other {# files deleted on the server would b…"
 // in the language the app shows.
-func ReviewWouldDeletePC(count int) string { return In(i18n.Locale()).ReviewWouldDeletePC(count) }
+func ReviewWouldDeletePC(count int) string {
+	return i18n.Say(func(l string) string { return In(l).ReviewWouldDeletePC(count) })
+}
 
 // ReviewWouldDeletePC says "{count, plural, one {# file deleted on the server would be deleted here} other {# files deleted on the server would b…"
 // in the language of msgs.
@@ -4039,7 +4813,7 @@ func (msgs Messages) ReviewWouldDeletePC(count int) string {
 // ReviewWouldDeleteServer says "{count, plural, one {# file deleted here would be deleted on the server} other {# files deleted here would be deleted…"
 // in the language the app shows.
 func ReviewWouldDeleteServer(count int) string {
-	return In(i18n.Locale()).ReviewWouldDeleteServer(count)
+	return i18n.Say(func(l string) string { return In(l).ReviewWouldDeleteServer(count) })
 }
 
 // ReviewWouldDeleteServer says "{count, plural, one {# file deleted here would be deleted on the server} other {# files deleted here would be deleted…"
@@ -4050,7 +4824,9 @@ func (msgs Messages) ReviewWouldDeleteServer(count int) string {
 
 // SignedInAgain says "Signed in again."
 // in the language the app shows.
-func SignedInAgain() string { return In(i18n.Locale()).SignedInAgain() }
+func SignedInAgain() string {
+	return i18n.Say(func(l string) string { return In(l).SignedInAgain() })
+}
 
 // SignedInAgain says "Signed in again."
 // in the language of msgs.
@@ -4060,7 +4836,9 @@ func (msgs Messages) SignedInAgain() string {
 
 // StartupBackoff says "It waits before it tries to start again."
 // in the language the app shows.
-func StartupBackoff() string { return In(i18n.Locale()).StartupBackoff() }
+func StartupBackoff() string {
+	return i18n.Say(func(l string) string { return In(l).StartupBackoff() })
+}
 
 // StartupBackoff says "It waits before it tries to start again."
 // in the language of msgs.
@@ -4070,7 +4848,9 @@ func (msgs Messages) StartupBackoff() string {
 
 // StartupDatabase says "It cannot open its own database."
 // in the language the app shows.
-func StartupDatabase() string { return In(i18n.Locale()).StartupDatabase() }
+func StartupDatabase() string {
+	return i18n.Say(func(l string) string { return In(l).StartupDatabase() })
+}
 
 // StartupDatabase says "It cannot open its own database."
 // in the language of msgs.
@@ -4080,7 +4860,9 @@ func (msgs Messages) StartupDatabase() string {
 
 // StartupDiagnostic says "It started in a diagnostic mode."
 // in the language the app shows.
-func StartupDiagnostic() string { return In(i18n.Locale()).StartupDiagnostic() }
+func StartupDiagnostic() string {
+	return i18n.Say(func(l string) string { return In(l).StartupDiagnostic() })
+}
 
 // StartupDiagnostic says "It started in a diagnostic mode."
 // in the language of msgs.
@@ -4090,7 +4872,9 @@ func (msgs Messages) StartupDiagnostic() string {
 
 // StartupStopped says "It stopped after a problem."
 // in the language the app shows.
-func StartupStopped() string { return In(i18n.Locale()).StartupStopped() }
+func StartupStopped() string {
+	return i18n.Say(func(l string) string { return In(l).StartupStopped() })
+}
 
 // StartupStopped says "It stopped after a problem."
 // in the language of msgs.
@@ -4100,7 +4884,9 @@ func (msgs Messages) StartupStopped() string {
 
 // StateFinished says "Last sync finished"
 // in the language the app shows.
-func StateFinished() string { return In(i18n.Locale()).StateFinished() }
+func StateFinished() string {
+	return i18n.Say(func(l string) string { return In(l).StateFinished() })
+}
 
 // StateFinished says "Last sync finished"
 // in the language of msgs.
@@ -4110,7 +4896,9 @@ func (msgs Messages) StateFinished() string {
 
 // StateUnavailableBody says "Your accounts and folders are not shown until it can read them again. Diagnostics has details."
 // in the language the app shows.
-func StateUnavailableBody() string { return In(i18n.Locale()).StateUnavailableBody() }
+func StateUnavailableBody() string {
+	return i18n.Say(func(l string) string { return In(l).StateUnavailableBody() })
+}
 
 // StateUnavailableBody says "Your accounts and folders are not shown until it can read them again. Diagnostics has details."
 // in the language of msgs.
@@ -4120,7 +4908,9 @@ func (msgs Messages) StateUnavailableBody() string {
 
 // StateUnavailableTitle says "The background sync service runs without its state"
 // in the language the app shows.
-func StateUnavailableTitle() string { return In(i18n.Locale()).StateUnavailableTitle() }
+func StateUnavailableTitle() string {
+	return i18n.Say(func(l string) string { return In(l).StateUnavailableTitle() })
+}
 
 // StateUnavailableTitle says "The background sync service runs without its state"
 // in the language of msgs.
@@ -4130,7 +4920,9 @@ func (msgs Messages) StateUnavailableTitle() string {
 
 // StateUnknown says "Status unknown"
 // in the language the app shows.
-func StateUnknown() string { return In(i18n.Locale()).StateUnknown() }
+func StateUnknown() string {
+	return i18n.Say(func(l string) string { return In(l).StateUnknown() })
+}
 
 // StateUnknown says "Status unknown"
 // in the language of msgs.
@@ -4140,7 +4932,9 @@ func (msgs Messages) StateUnknown() string {
 
 // StopFailed says "Background sync did not stop; it keeps running."
 // in the language the app shows.
-func StopFailed() string { return In(i18n.Locale()).StopFailed() }
+func StopFailed() string {
+	return i18n.Say(func(l string) string { return In(l).StopFailed() })
+}
 
 // StopFailed says "Background sync did not stop; it keeps running."
 // in the language of msgs.
@@ -4150,7 +4944,9 @@ func (msgs Messages) StopFailed() string {
 
 // SwitchFaster says "It answers faster."
 // in the language the app shows.
-func SwitchFaster() string { return In(i18n.Locale()).SwitchFaster() }
+func SwitchFaster() string {
+	return i18n.Say(func(l string) string { return In(l).SwitchFaster() })
+}
 
 // SwitchFaster says "It answers faster."
 // in the language of msgs.
@@ -4160,7 +4956,9 @@ func (msgs Messages) SwitchFaster() string {
 
 // SyncdNotConnected says "not connected"
 // in the language the app shows.
-func SyncdNotConnected() string { return In(i18n.Locale()).SyncdNotConnected() }
+func SyncdNotConnected() string {
+	return i18n.Say(func(l string) string { return In(l).SyncdNotConnected() })
+}
 
 // SyncdNotConnected says "not connected"
 // in the language of msgs.
@@ -4170,7 +4968,9 @@ func (msgs Messages) SyncdNotConnected() string {
 
 // SyncdWithoutState says "running without its state"
 // in the language the app shows.
-func SyncdWithoutState() string { return In(i18n.Locale()).SyncdWithoutState() }
+func SyncdWithoutState() string {
+	return i18n.Say(func(l string) string { return In(l).SyncdWithoutState() })
+}
 
 // SyncdWithoutState says "running without its state"
 // in the language of msgs.
@@ -4180,7 +4980,9 @@ func (msgs Messages) SyncdWithoutState() string {
 
 // SyncPreview says "File sync in this build is still being verified and is not yet supported for everyday use. Keep your own copy of impo…"
 // in the language the app shows.
-func SyncPreview() string { return In(i18n.Locale()).SyncPreview() }
+func SyncPreview() string {
+	return i18n.Say(func(l string) string { return In(l).SyncPreview() })
+}
 
 // SyncPreview says "File sync in this build is still being verified and is not yet supported for everyday use. Keep your own copy of impo…"
 // in the language of msgs.
@@ -4190,7 +4992,9 @@ func (msgs Messages) SyncPreview() string {
 
 // SyncServiceHint says "Its version, how it started, and for each folder its transfers and counters, as it reports them."
 // in the language the app shows.
-func SyncServiceHint() string { return In(i18n.Locale()).SyncServiceHint() }
+func SyncServiceHint() string {
+	return i18n.Say(func(l string) string { return In(l).SyncServiceHint() })
+}
 
 // SyncServiceHint says "Its version, how it started, and for each folder its transfers and counters, as it reports them."
 // in the language of msgs.
@@ -4200,7 +5004,9 @@ func (msgs Messages) SyncServiceHint() string {
 
 // SyncServiceRow says "Background sync service"
 // in the language the app shows.
-func SyncServiceRow() string { return In(i18n.Locale()).SyncServiceRow() }
+func SyncServiceRow() string {
+	return i18n.Say(func(l string) string { return In(l).SyncServiceRow() })
+}
 
 // SyncServiceRow says "Background sync service"
 // in the language of msgs.
@@ -4210,7 +5016,9 @@ func (msgs Messages) SyncServiceRow() string {
 
 // ToastAllowed says "Allowed. The folder syncs the deletions now."
 // in the language the app shows.
-func ToastAllowed() string { return In(i18n.Locale()).ToastAllowed() }
+func ToastAllowed() string {
+	return i18n.Say(func(l string) string { return In(l).ToastAllowed() })
+}
 
 // ToastAllowed says "Allowed. The folder syncs the deletions now."
 // in the language of msgs.
@@ -4220,7 +5028,9 @@ func (msgs Messages) ToastAllowed() string {
 
 // ToastNoAnswer says "The background sync service did not answer in time. What you asked may still happen."
 // in the language the app shows.
-func ToastNoAnswer() string { return In(i18n.Locale()).ToastNoAnswer() }
+func ToastNoAnswer() string {
+	return i18n.Say(func(l string) string { return In(l).ToastNoAnswer() })
+}
 
 // ToastNoAnswer says "The background sync service did not answer in time. What you asked may still happen."
 // in the language of msgs.
@@ -4230,7 +5040,9 @@ func (msgs Messages) ToastNoAnswer() string {
 
 // ToastNotConnected says "Not connected to the background sync service. Try again in a moment."
 // in the language the app shows.
-func ToastNotConnected() string { return In(i18n.Locale()).ToastNotConnected() }
+func ToastNotConnected() string {
+	return i18n.Say(func(l string) string { return In(l).ToastNotConnected() })
+}
 
 // ToastNotConnected says "Not connected to the background sync service. Try again in a moment."
 // in the language of msgs.
@@ -4240,7 +5052,9 @@ func (msgs Messages) ToastNotConnected() string {
 
 // ToastRefused says "That is not possible right now."
 // in the language the app shows.
-func ToastRefused() string { return In(i18n.Locale()).ToastRefused() }
+func ToastRefused() string {
+	return i18n.Say(func(l string) string { return In(l).ToastRefused() })
+}
 
 // ToastRefused says "That is not possible right now."
 // in the language of msgs.
@@ -4250,7 +5064,9 @@ func (msgs Messages) ToastRefused() string {
 
 // WhyMain says "Your server's main address, verified when you signed in"
 // in the language the app shows.
-func WhyMain() string { return In(i18n.Locale()).WhyMain() }
+func WhyMain() string {
+	return i18n.Say(func(l string) string { return In(l).WhyMain() })
+}
 
 // WhyMain says "Your server's main address, verified when you signed in"
 // in the language of msgs.
@@ -4260,7 +5076,9 @@ func (msgs Messages) WhyMain() string {
 
 // AccountNeedsSignIn says "Sign in again on this PC: its folders wait until you do"
 // in the language the app shows.
-func AccountNeedsSignIn() string { return In(i18n.Locale()).AccountNeedsSignIn() }
+func AccountNeedsSignIn() string {
+	return i18n.Say(func(l string) string { return In(l).AccountNeedsSignIn() })
+}
 
 // AccountNeedsSignIn says "Sign in again on this PC: its folders wait until you do"
 // in the language of msgs.
@@ -4270,7 +5088,9 @@ func (msgs Messages) AccountNeedsSignIn() string {
 
 // AttnNeedsSignInBody says "The saved sign-in cannot be used on this PC, or a renewal waits for your browser. Its folders wait; your files are safe."
 // in the language the app shows.
-func AttnNeedsSignInBody() string { return In(i18n.Locale()).AttnNeedsSignInBody() }
+func AttnNeedsSignInBody() string {
+	return i18n.Say(func(l string) string { return In(l).AttnNeedsSignInBody() })
+}
 
 // AttnNeedsSignInBody says "The saved sign-in cannot be used on this PC, or a renewal waits for your browser. Its folders wait; your files are safe."
 // in the language of msgs.
@@ -4280,7 +5100,9 @@ func (msgs Messages) AttnNeedsSignInBody() string {
 
 // AttnQuotaTitle says "Server storage is full for {account}"
 // in the language the app shows.
-func AttnQuotaTitle(account string) string { return In(i18n.Locale()).AttnQuotaTitle(account) }
+func AttnQuotaTitle(account string) string {
+	return i18n.Say(func(l string) string { return In(l).AttnQuotaTitle(account) })
+}
 
 // AttnQuotaTitle says "Server storage is full for {account}"
 // in the language of msgs.
@@ -4290,7 +5112,9 @@ func (msgs Messages) AttnQuotaTitle(account string) string {
 
 // AttnQuotaBody says "Syncing still finishes, but new and changed files are not uploaded until you free some space on the server. Downloads…"
 // in the language the app shows.
-func AttnQuotaBody() string { return In(i18n.Locale()).AttnQuotaBody() }
+func AttnQuotaBody() string {
+	return i18n.Say(func(l string) string { return In(l).AttnQuotaBody() })
+}
 
 // AttnQuotaBody says "Syncing still finishes, but new and changed files are not uploaded until you free some space on the server. Downloads…"
 // in the language of msgs.
@@ -4300,7 +5124,9 @@ func (msgs Messages) AttnQuotaBody() string {
 
 // FolderStorageFull says "Server storage full"
 // in the language the app shows.
-func FolderStorageFull() string { return In(i18n.Locale()).FolderStorageFull() }
+func FolderStorageFull() string {
+	return i18n.Say(func(l string) string { return In(l).FolderStorageFull() })
+}
 
 // FolderStorageFull says "Server storage full"
 // in the language of msgs.
@@ -4310,7 +5136,9 @@ func (msgs Messages) FolderStorageFull() string {
 
 // ModeLabel says "Files on this PC"
 // in the language the app shows.
-func ModeLabel() string { return In(i18n.Locale()).ModeLabel() }
+func ModeLabel() string {
+	return i18n.Say(func(l string) string { return In(l).ModeLabel() })
+}
 
 // ModeLabel says "Files on this PC"
 // in the language of msgs.
@@ -4320,7 +5148,9 @@ func (msgs Messages) ModeLabel() string {
 
 // ModeFull says "Full files"
 // in the language the app shows.
-func ModeFull() string { return In(i18n.Locale()).ModeFull() }
+func ModeFull() string {
+	return i18n.Say(func(l string) string { return In(l).ModeFull() })
+}
 
 // ModeFull says "Full files"
 // in the language of msgs.
@@ -4330,7 +5160,9 @@ func (msgs Messages) ModeFull() string {
 
 // ModeOnDemand says "On demand"
 // in the language the app shows.
-func ModeOnDemand() string { return In(i18n.Locale()).ModeOnDemand() }
+func ModeOnDemand() string {
+	return i18n.Say(func(l string) string { return In(l).ModeOnDemand() })
+}
 
 // ModeOnDemand says "On demand"
 // in the language of msgs.
@@ -4340,7 +5172,9 @@ func (msgs Messages) ModeOnDemand() string {
 
 // ModeFullHint says "Every file is downloaded and stays available offline."
 // in the language the app shows.
-func ModeFullHint() string { return In(i18n.Locale()).ModeFullHint() }
+func ModeFullHint() string {
+	return i18n.Say(func(l string) string { return In(l).ModeFullHint() })
+}
 
 // ModeFullHint says "Every file is downloaded and stays available offline."
 // in the language of msgs.
@@ -4350,7 +5184,9 @@ func (msgs Messages) ModeFullHint() string {
 
 // ModeOnDemandHint says "Recommended. Files show in Explorer as placeholders and download when you open them."
 // in the language the app shows.
-func ModeOnDemandHint() string { return In(i18n.Locale()).ModeOnDemandHint() }
+func ModeOnDemandHint() string {
+	return i18n.Say(func(l string) string { return In(l).ModeOnDemandHint() })
+}
 
 // ModeOnDemandHint says "Recommended. Files show in Explorer as placeholders and download when you open them."
 // in the language of msgs.
@@ -4360,7 +5196,9 @@ func (msgs Messages) ModeOnDemandHint() string {
 
 // AvailAlwaysLocal says "Always keep on this PC"
 // in the language the app shows.
-func AvailAlwaysLocal() string { return In(i18n.Locale()).AvailAlwaysLocal() }
+func AvailAlwaysLocal() string {
+	return i18n.Say(func(l string) string { return In(l).AvailAlwaysLocal() })
+}
 
 // AvailAlwaysLocal says "Always keep on this PC"
 // in the language of msgs.
@@ -4370,7 +5208,9 @@ func (msgs Messages) AvailAlwaysLocal() string {
 
 // AvailAlwaysLocalHint says "Downloads every file and keeps it here."
 // in the language the app shows.
-func AvailAlwaysLocalHint() string { return In(i18n.Locale()).AvailAlwaysLocalHint() }
+func AvailAlwaysLocalHint() string {
+	return i18n.Say(func(l string) string { return In(l).AvailAlwaysLocalHint() })
+}
 
 // AvailAlwaysLocalHint says "Downloads every file and keeps it here."
 // in the language of msgs.
@@ -4380,7 +5220,9 @@ func (msgs Messages) AvailAlwaysLocalHint() string {
 
 // AvailOnDemandHint says "Files download when you open them; what is downloaded stays."
 // in the language the app shows.
-func AvailOnDemandHint() string { return In(i18n.Locale()).AvailOnDemandHint() }
+func AvailOnDemandHint() string {
+	return i18n.Say(func(l string) string { return In(l).AvailOnDemandHint() })
+}
 
 // AvailOnDemandHint says "Files download when you open them; what is downloaded stays."
 // in the language of msgs.
@@ -4390,7 +5232,9 @@ func (msgs Messages) AvailOnDemandHint() string {
 
 // AvailOnlineOnly says "Free up space"
 // in the language the app shows.
-func AvailOnlineOnly() string { return In(i18n.Locale()).AvailOnlineOnly() }
+func AvailOnlineOnly() string {
+	return i18n.Say(func(l string) string { return In(l).AvailOnlineOnly() })
+}
 
 // AvailOnlineOnly says "Free up space"
 // in the language of msgs.
@@ -4400,7 +5244,9 @@ func (msgs Messages) AvailOnlineOnly() string {
 
 // AvailOnlineOnlyHint says "Keeps the files on the server only; each one downloads again when you open it."
 // in the language the app shows.
-func AvailOnlineOnlyHint() string { return In(i18n.Locale()).AvailOnlineOnlyHint() }
+func AvailOnlineOnlyHint() string {
+	return i18n.Say(func(l string) string { return In(l).AvailOnlineOnlyHint() })
+}
 
 // AvailOnlineOnlyHint says "Keeps the files on the server only; each one downloads again when you open it."
 // in the language of msgs.
@@ -4410,7 +5256,9 @@ func (msgs Messages) AvailOnlineOnlyHint() string {
 
 // AvailWordAlwaysLocal says "Always on this PC"
 // in the language the app shows.
-func AvailWordAlwaysLocal() string { return In(i18n.Locale()).AvailWordAlwaysLocal() }
+func AvailWordAlwaysLocal() string {
+	return i18n.Say(func(l string) string { return In(l).AvailWordAlwaysLocal() })
+}
 
 // AvailWordAlwaysLocal says "Always on this PC"
 // in the language of msgs.
@@ -4420,7 +5268,9 @@ func (msgs Messages) AvailWordAlwaysLocal() string {
 
 // AvailWordOnlineOnly says "Online only"
 // in the language the app shows.
-func AvailWordOnlineOnly() string { return In(i18n.Locale()).AvailWordOnlineOnly() }
+func AvailWordOnlineOnly() string {
+	return i18n.Say(func(l string) string { return In(l).AvailWordOnlineOnly() })
+}
 
 // AvailWordOnlineOnly says "Online only"
 // in the language of msgs.
@@ -4430,7 +5280,9 @@ func (msgs Messages) AvailWordOnlineOnly() string {
 
 // ConfirmFreeUpTitle says "Free up space used by {folder}?"
 // in the language the app shows.
-func ConfirmFreeUpTitle(folder string) string { return In(i18n.Locale()).ConfirmFreeUpTitle(folder) }
+func ConfirmFreeUpTitle(folder string) string {
+	return i18n.Say(func(l string) string { return In(l).ConfirmFreeUpTitle(folder) })
+}
 
 // ConfirmFreeUpTitle says "Free up space used by {folder}?"
 // in the language of msgs.
@@ -4440,7 +5292,9 @@ func (msgs Messages) ConfirmFreeUpTitle(folder string) string {
 
 // ConfirmFreeUpBody says "Downloaded files that are up to date are removed from this PC. They stay on the server and download again when you op…"
 // in the language the app shows.
-func ConfirmFreeUpBody() string { return In(i18n.Locale()).ConfirmFreeUpBody() }
+func ConfirmFreeUpBody() string {
+	return i18n.Say(func(l string) string { return In(l).ConfirmFreeUpBody() })
+}
 
 // ConfirmFreeUpBody says "Downloaded files that are up to date are removed from this PC. They stay on the server and download again when you op…"
 // in the language of msgs.
@@ -4450,7 +5304,9 @@ func (msgs Messages) ConfirmFreeUpBody() string {
 
 // MenuUseOnDemand says "Use on-demand files"
 // in the language the app shows.
-func MenuUseOnDemand() string { return In(i18n.Locale()).MenuUseOnDemand() }
+func MenuUseOnDemand() string {
+	return i18n.Say(func(l string) string { return In(l).MenuUseOnDemand() })
+}
 
 // MenuUseOnDemand says "Use on-demand files"
 // in the language of msgs.
@@ -4461,7 +5317,7 @@ func (msgs Messages) MenuUseOnDemand() string {
 // ConfirmUseOnDemandTitle says "Use on-demand files for {folder}?"
 // in the language the app shows.
 func ConfirmUseOnDemandTitle(folder string) string {
-	return In(i18n.Locale()).ConfirmUseOnDemandTitle(folder)
+	return i18n.Say(func(l string) string { return In(l).ConfirmUseOnDemandTitle(folder) })
 }
 
 // ConfirmUseOnDemandTitle says "Use on-demand files for {folder}?"
@@ -4472,7 +5328,9 @@ func (msgs Messages) ConfirmUseOnDemandTitle(folder string) string {
 
 // ConfirmUseOnDemandBody says "The files already on this PC stay here and nothing is downloaded again. Files new on the server appear as placeholder…"
 // in the language the app shows.
-func ConfirmUseOnDemandBody() string { return In(i18n.Locale()).ConfirmUseOnDemandBody() }
+func ConfirmUseOnDemandBody() string {
+	return i18n.Say(func(l string) string { return In(l).ConfirmUseOnDemandBody() })
+}
 
 // ConfirmUseOnDemandBody says "The files already on this PC stay here and nothing is downloaded again. Files new on the server appear as placeholder…"
 // in the language of msgs.
@@ -4482,7 +5340,9 @@ func (msgs Messages) ConfirmUseOnDemandBody() string {
 
 // FieldKind says "Reached through"
 // in the language the app shows.
-func FieldKind() string { return In(i18n.Locale()).FieldKind() }
+func FieldKind() string {
+	return i18n.Say(func(l string) string { return In(l).FieldKind() })
+}
 
 // FieldKind says "Reached through"
 // in the language of msgs.
@@ -4492,7 +5352,9 @@ func (msgs Messages) FieldKind() string {
 
 // KindInternet says "Internet"
 // in the language the app shows.
-func KindInternet() string { return In(i18n.Locale()).KindInternet() }
+func KindInternet() string {
+	return i18n.Say(func(l string) string { return In(l).KindInternet() })
+}
 
 // KindInternet says "Internet"
 // in the language of msgs.
@@ -4502,7 +5364,9 @@ func (msgs Messages) KindInternet() string {
 
 // KindHome says "Home network"
 // in the language the app shows.
-func KindHome() string { return In(i18n.Locale()).KindHome() }
+func KindHome() string {
+	return i18n.Say(func(l string) string { return In(l).KindHome() })
+}
 
 // KindHome says "Home network"
 // in the language of msgs.
@@ -4512,7 +5376,9 @@ func (msgs Messages) KindHome() string {
 
 // KindVPN says "VPN"
 // in the language the app shows.
-func KindVPN() string { return In(i18n.Locale()).KindVPN() }
+func KindVPN() string {
+	return i18n.Say(func(l string) string { return In(l).KindVPN() })
+}
 
 // KindVPN says "VPN"
 // in the language of msgs.
@@ -4522,7 +5388,9 @@ func (msgs Messages) KindVPN() string {
 
 // BlockedTLS says "Blocked: its certificate could not be verified. Your sign-in is never sent there."
 // in the language the app shows.
-func BlockedTLS() string { return In(i18n.Locale()).BlockedTLS() }
+func BlockedTLS() string {
+	return i18n.Say(func(l string) string { return In(l).BlockedTLS() })
+}
 
 // BlockedTLS says "Blocked: its certificate could not be verified. Your sign-in is never sent there."
 // in the language of msgs.
@@ -4532,7 +5400,9 @@ func (msgs Messages) BlockedTLS() string {
 
 // BlockedUntrusted says "Blocked: you have not allowed this address. Your sign-in is never sent there."
 // in the language the app shows.
-func BlockedUntrusted() string { return In(i18n.Locale()).BlockedUntrusted() }
+func BlockedUntrusted() string {
+	return i18n.Say(func(l string) string { return In(l).BlockedUntrusted() })
+}
 
 // BlockedUntrusted says "Blocked: you have not allowed this address. Your sign-in is never sent there."
 // in the language of msgs.
@@ -4542,7 +5412,9 @@ func (msgs Messages) BlockedUntrusted() string {
 
 // BlockedSignIn says "Not used until you sign in again."
 // in the language the app shows.
-func BlockedSignIn() string { return In(i18n.Locale()).BlockedSignIn() }
+func BlockedSignIn() string {
+	return i18n.Say(func(l string) string { return In(l).BlockedSignIn() })
+}
 
 // BlockedSignIn says "Not used until you sign in again."
 // in the language of msgs.
@@ -4552,7 +5424,9 @@ func (msgs Messages) BlockedSignIn() string {
 
 // BlockedNetwork says "Not reachable from this network."
 // in the language the app shows.
-func BlockedNetwork() string { return In(i18n.Locale()).BlockedNetwork() }
+func BlockedNetwork() string {
+	return i18n.Say(func(l string) string { return In(l).BlockedNetwork() })
+}
 
 // BlockedNetwork says "Not reachable from this network."
 // in the language of msgs.
@@ -4562,7 +5436,9 @@ func (msgs Messages) BlockedNetwork() string {
 
 // WhyFasterPlain says "Answers faster than the main address"
 // in the language the app shows.
-func WhyFasterPlain() string { return In(i18n.Locale()).WhyFasterPlain() }
+func WhyFasterPlain() string {
+	return i18n.Say(func(l string) string { return In(l).WhyFasterPlain() })
+}
 
 // WhyFasterPlain says "Answers faster than the main address"
 // in the language of msgs.
@@ -4572,7 +5448,9 @@ func (msgs Messages) WhyFasterPlain() string {
 
 // WhyFasterMs says "Answers in {ms} ms; the main address in {main} ms"
 // in the language the app shows.
-func WhyFasterMs(ms string, main string) string { return In(i18n.Locale()).WhyFasterMs(ms, main) }
+func WhyFasterMs(ms string, main string) string {
+	return i18n.Say(func(l string) string { return In(l).WhyFasterMs(ms, main) })
+}
 
 // WhyFasterMs says "Answers in {ms} ms; the main address in {main} ms"
 // in the language of msgs.
@@ -4582,7 +5460,9 @@ func (msgs Messages) WhyFasterMs(ms string, main string) string {
 
 // WhyJoined says "You joined the network this address belongs to"
 // in the language the app shows.
-func WhyJoined() string { return In(i18n.Locale()).WhyJoined() }
+func WhyJoined() string {
+	return i18n.Say(func(l string) string { return In(l).WhyJoined() })
+}
 
 // WhyJoined says "You joined the network this address belongs to"
 // in the language of msgs.
@@ -4592,7 +5472,9 @@ func (msgs Messages) WhyJoined() string {
 
 // WhyUnreachable says "The other addresses do not answer now"
 // in the language the app shows.
-func WhyUnreachable() string { return In(i18n.Locale()).WhyUnreachable() }
+func WhyUnreachable() string {
+	return i18n.Say(func(l string) string { return In(l).WhyUnreachable() })
+}
 
 // WhyUnreachable says "The other addresses do not answer now"
 // in the language of msgs.
@@ -4602,7 +5484,9 @@ func (msgs Messages) WhyUnreachable() string {
 
 // WhyPostponed says "The last switch waited for a transfer to finish"
 // in the language the app shows.
-func WhyPostponed() string { return In(i18n.Locale()).WhyPostponed() }
+func WhyPostponed() string {
+	return i18n.Say(func(l string) string { return In(l).WhyPostponed() })
+}
 
 // WhyPostponed says "The last switch waited for a transfer to finish"
 // in the language of msgs.
@@ -4612,7 +5496,9 @@ func (msgs Messages) WhyPostponed() string {
 
 // SidebarSignIn says "Sign in again"
 // in the language the app shows.
-func SidebarSignIn() string { return In(i18n.Locale()).SidebarSignIn() }
+func SidebarSignIn() string {
+	return i18n.Say(func(l string) string { return In(l).SidebarSignIn() })
+}
 
 // SidebarSignIn says "Sign in again"
 // in the language of msgs.
@@ -4622,7 +5508,9 @@ func (msgs Messages) SidebarSignIn() string {
 
 // SidebarMoreAccounts says "{count, plural, one {# more account} other {# more accounts}}"
 // in the language the app shows.
-func SidebarMoreAccounts(count int) string { return In(i18n.Locale()).SidebarMoreAccounts(count) }
+func SidebarMoreAccounts(count int) string {
+	return i18n.Say(func(l string) string { return In(l).SidebarMoreAccounts(count) })
+}
 
 // SidebarMoreAccounts says "{count, plural, one {# more account} other {# more accounts}}"
 // in the language of msgs.
@@ -4632,7 +5520,9 @@ func (msgs Messages) SidebarMoreAccounts(count int) string {
 
 // OneAccountOnly says "This version of the sync service supports one account."
 // in the language the app shows.
-func OneAccountOnly() string { return In(i18n.Locale()).OneAccountOnly() }
+func OneAccountOnly() string {
+	return i18n.Say(func(l string) string { return In(l).OneAccountOnly() })
+}
 
 // OneAccountOnly says "This version of the sync service supports one account."
 // in the language of msgs.
@@ -4642,7 +5532,9 @@ func (msgs Messages) OneAccountOnly() string {
 
 // ReviewFiles says "{count, plural, one {# file} other {# files}}"
 // in the language the app shows.
-func ReviewFiles(count int) string { return In(i18n.Locale()).ReviewFiles(count) }
+func ReviewFiles(count int) string {
+	return i18n.Say(func(l string) string { return In(l).ReviewFiles(count) })
+}
 
 // ReviewFiles says "{count, plural, one {# file} other {# files}}"
 // in the language of msgs.
@@ -4652,7 +5544,9 @@ func (msgs Messages) ReviewFiles(count int) string {
 
 // UpdateWaitsDeletion says "The update waits until you review the deletion waiting in Activity."
 // in the language the app shows.
-func UpdateWaitsDeletion() string { return In(i18n.Locale()).UpdateWaitsDeletion() }
+func UpdateWaitsDeletion() string {
+	return i18n.Say(func(l string) string { return In(l).UpdateWaitsDeletion() })
+}
 
 // UpdateWaitsDeletion says "The update waits until you review the deletion waiting in Activity."
 // in the language of msgs.
@@ -4662,7 +5556,9 @@ func (msgs Messages) UpdateWaitsDeletion() string {
 
 // DiagUpgrade says "Upgraded from · schema"
 // in the language the app shows.
-func DiagUpgrade() string { return In(i18n.Locale()).DiagUpgrade() }
+func DiagUpgrade() string {
+	return i18n.Say(func(l string) string { return In(l).DiagUpgrade() })
+}
 
 // DiagUpgrade says "Upgraded from · schema"
 // in the language of msgs.
@@ -4673,7 +5569,7 @@ func (msgs Messages) DiagUpgrade() string {
 // DiagUpgradeValue says "{from} · schema {before} → {after}"
 // in the language the app shows.
 func DiagUpgradeValue(from string, before string, after string) string {
-	return In(i18n.Locale()).DiagUpgradeValue(from, before, after)
+	return i18n.Say(func(l string) string { return In(l).DiagUpgradeValue(from, before, after) })
 }
 
 // DiagUpgradeValue says "{from} · schema {before} → {after}"
@@ -4684,7 +5580,9 @@ func (msgs Messages) DiagUpgradeValue(from string, before string, after string) 
 
 // DiagSelfCheck says "Self-check"
 // in the language the app shows.
-func DiagSelfCheck() string { return In(i18n.Locale()).DiagSelfCheck() }
+func DiagSelfCheck() string {
+	return i18n.Say(func(l string) string { return In(l).DiagSelfCheck() })
+}
 
 // DiagSelfCheck says "Self-check"
 // in the language of msgs.
@@ -4694,7 +5592,9 @@ func (msgs Messages) DiagSelfCheck() string {
 
 // DiagDisconnect says "Last disconnect"
 // in the language the app shows.
-func DiagDisconnect() string { return In(i18n.Locale()).DiagDisconnect() }
+func DiagDisconnect() string {
+	return i18n.Say(func(l string) string { return In(l).DiagDisconnect() })
+}
 
 // DiagDisconnect says "Last disconnect"
 // in the language of msgs.
@@ -4704,7 +5604,9 @@ func (msgs Messages) DiagDisconnect() string {
 
 // FolderQuotaDetail says "New and changed files are not uploaded."
 // in the language the app shows.
-func FolderQuotaDetail() string { return In(i18n.Locale()).FolderQuotaDetail() }
+func FolderQuotaDetail() string {
+	return i18n.Say(func(l string) string { return In(l).FolderQuotaDetail() })
+}
 
 // FolderQuotaDetail says "New and changed files are not uploaded."
 // in the language of msgs.
@@ -4714,7 +5616,9 @@ func (msgs Messages) FolderQuotaDetail() string {
 
 // ConversionSoon says "This folder still downloads every file. It switches to on-demand files shortly."
 // in the language the app shows.
-func ConversionSoon() string { return In(i18n.Locale()).ConversionSoon() }
+func ConversionSoon() string {
+	return i18n.Say(func(l string) string { return In(l).ConversionSoon() })
+}
 
 // ConversionSoon says "This folder still downloads every file. It switches to on-demand files shortly."
 // in the language of msgs.
@@ -4724,7 +5628,9 @@ func (msgs Messages) ConversionSoon() string {
 
 // ConversionUnavailable says "This folder still downloads every file: on-demand files are not available for it on this PC. Nextcloud MyGo tries aga…"
 // in the language the app shows.
-func ConversionUnavailable() string { return In(i18n.Locale()).ConversionUnavailable() }
+func ConversionUnavailable() string {
+	return i18n.Say(func(l string) string { return In(l).ConversionUnavailable() })
+}
 
 // ConversionUnavailable says "This folder still downloads every file: on-demand files are not available for it on this PC. Nextcloud MyGo tries aga…"
 // in the language of msgs.
@@ -4734,7 +5640,9 @@ func (msgs Messages) ConversionUnavailable() string {
 
 // ConversionOwned says "This folder still downloads every file: it lies inside a folder another app syncs, so it cannot use on-demand files. …"
 // in the language the app shows.
-func ConversionOwned() string { return In(i18n.Locale()).ConversionOwned() }
+func ConversionOwned() string {
+	return i18n.Say(func(l string) string { return In(l).ConversionOwned() })
+}
 
 // ConversionOwned says "This folder still downloads every file: it lies inside a folder another app syncs, so it cannot use on-demand files. …"
 // in the language of msgs.
@@ -4744,7 +5652,9 @@ func (msgs Messages) ConversionOwned() string {
 
 // ConversionWaiting says "This folder still downloads every file and has not switched to on-demand files yet. Nextcloud MyGo tries again each t…"
 // in the language the app shows.
-func ConversionWaiting() string { return In(i18n.Locale()).ConversionWaiting() }
+func ConversionWaiting() string {
+	return i18n.Say(func(l string) string { return In(l).ConversionWaiting() })
+}
 
 // ConversionWaiting says "This folder still downloads every file and has not switched to on-demand files yet. Nextcloud MyGo tries again each t…"
 // in the language of msgs.
@@ -4754,7 +5664,9 @@ func (msgs Messages) ConversionWaiting() string {
 
 // ConversionDone says "This folder now uses on-demand files. Everything already on this PC stays here; new files from the server appear as p…"
 // in the language the app shows.
-func ConversionDone() string { return In(i18n.Locale()).ConversionDone() }
+func ConversionDone() string {
+	return i18n.Say(func(l string) string { return In(l).ConversionDone() })
+}
 
 // ConversionDone says "This folder now uses on-demand files. Everything already on this PC stays here; new files from the server appear as p…"
 // in the language of msgs.
@@ -4764,7 +5676,9 @@ func (msgs Messages) ConversionDone() string {
 
 // ActionDismiss says "Dismiss"
 // in the language the app shows.
-func ActionDismiss() string { return In(i18n.Locale()).ActionDismiss() }
+func ActionDismiss() string {
+	return i18n.Say(func(l string) string { return In(l).ActionDismiss() })
+}
 
 // ActionDismiss says "Dismiss"
 // in the language of msgs.
@@ -4774,7 +5688,9 @@ func (msgs Messages) ActionDismiss() string {
 
 // ActionVerifyAgain says "Verify again"
 // in the language the app shows.
-func ActionVerifyAgain() string { return In(i18n.Locale()).ActionVerifyAgain() }
+func ActionVerifyAgain() string {
+	return i18n.Say(func(l string) string { return In(l).ActionVerifyAgain() })
+}
 
 // ActionVerifyAgain says "Verify again"
 // in the language of msgs.
@@ -4784,7 +5700,9 @@ func (msgs Messages) ActionVerifyAgain() string {
 
 // ActionChecking says "Checking…"
 // in the language the app shows.
-func ActionChecking() string { return In(i18n.Locale()).ActionChecking() }
+func ActionChecking() string {
+	return i18n.Say(func(l string) string { return In(l).ActionChecking() })
+}
 
 // ActionChecking says "Checking…"
 // in the language of msgs.
@@ -4794,7 +5712,9 @@ func (msgs Messages) ActionChecking() string {
 
 // MenuSwitchAddress says "Switch to this address"
 // in the language the app shows.
-func MenuSwitchAddress() string { return In(i18n.Locale()).MenuSwitchAddress() }
+func MenuSwitchAddress() string {
+	return i18n.Say(func(l string) string { return In(l).MenuSwitchAddress() })
+}
 
 // MenuSwitchAddress says "Switch to this address"
 // in the language of msgs.
@@ -4804,7 +5724,9 @@ func (msgs Messages) MenuSwitchAddress() string {
 
 // MenuAlwaysUseAddress says "Always use this address"
 // in the language the app shows.
-func MenuAlwaysUseAddress() string { return In(i18n.Locale()).MenuAlwaysUseAddress() }
+func MenuAlwaysUseAddress() string {
+	return i18n.Say(func(l string) string { return In(l).MenuAlwaysUseAddress() })
+}
 
 // MenuAlwaysUseAddress says "Always use this address"
 // in the language of msgs.
@@ -4814,7 +5736,9 @@ func (msgs Messages) MenuAlwaysUseAddress() string {
 
 // MenuVerifyAgain says "Verify again"
 // in the language the app shows.
-func MenuVerifyAgain() string { return In(i18n.Locale()).MenuVerifyAgain() }
+func MenuVerifyAgain() string {
+	return i18n.Say(func(l string) string { return In(l).MenuVerifyAgain() })
+}
 
 // MenuVerifyAgain says "Verify again"
 // in the language of msgs.
@@ -4824,7 +5748,9 @@ func (msgs Messages) MenuVerifyAgain() string {
 
 // MenuOpenInBrowser says "Open in browser"
 // in the language the app shows.
-func MenuOpenInBrowser() string { return In(i18n.Locale()).MenuOpenInBrowser() }
+func MenuOpenInBrowser() string {
+	return i18n.Say(func(l string) string { return In(l).MenuOpenInBrowser() })
+}
 
 // MenuOpenInBrowser says "Open in browser"
 // in the language of msgs.
@@ -4834,7 +5760,9 @@ func (msgs Messages) MenuOpenInBrowser() string {
 
 // MenuCopyAddress says "Copy address"
 // in the language the app shows.
-func MenuCopyAddress() string { return In(i18n.Locale()).MenuCopyAddress() }
+func MenuCopyAddress() string {
+	return i18n.Say(func(l string) string { return In(l).MenuCopyAddress() })
+}
 
 // MenuCopyAddress says "Copy address"
 // in the language of msgs.
@@ -4844,7 +5772,9 @@ func (msgs Messages) MenuCopyAddress() string {
 
 // ToastAddressCopied says "Address copied."
 // in the language the app shows.
-func ToastAddressCopied() string { return In(i18n.Locale()).ToastAddressCopied() }
+func ToastAddressCopied() string {
+	return i18n.Say(func(l string) string { return In(l).ToastAddressCopied() })
+}
 
 // ToastAddressCopied says "Address copied."
 // in the language of msgs.
@@ -4854,7 +5784,9 @@ func (msgs Messages) ToastAddressCopied() string {
 
 // ToastVerifyingAddress says "Checking {name}…"
 // in the language the app shows.
-func ToastVerifyingAddress(name string) string { return In(i18n.Locale()).ToastVerifyingAddress(name) }
+func ToastVerifyingAddress(name string) string {
+	return i18n.Say(func(l string) string { return In(l).ToastVerifyingAddress(name) })
+}
 
 // ToastVerifyingAddress says "Checking {name}…"
 // in the language of msgs.
@@ -4864,7 +5796,9 @@ func (msgs Messages) ToastVerifyingAddress(name string) string {
 
 // ToastAddressVerified says "{name} verified."
 // in the language the app shows.
-func ToastAddressVerified(name string) string { return In(i18n.Locale()).ToastAddressVerified(name) }
+func ToastAddressVerified(name string) string {
+	return i18n.Say(func(l string) string { return In(l).ToastAddressVerified(name) })
+}
 
 // ToastAddressVerified says "{name} verified."
 // in the language of msgs.
@@ -4874,7 +5808,9 @@ func (msgs Messages) ToastAddressVerified(name string) string {
 
 // ToastSwitchRequested says "Switching to {name}…"
 // in the language the app shows.
-func ToastSwitchRequested(name string) string { return In(i18n.Locale()).ToastSwitchRequested(name) }
+func ToastSwitchRequested(name string) string {
+	return i18n.Say(func(l string) string { return In(l).ToastSwitchRequested(name) })
+}
 
 // ToastSwitchRequested says "Switching to {name}…"
 // in the language of msgs.
@@ -4884,7 +5820,9 @@ func (msgs Messages) ToastSwitchRequested(name string) string {
 
 // RemoveInUseTip says "Switch to another address before removing this one."
 // in the language the app shows.
-func RemoveInUseTip() string { return In(i18n.Locale()).RemoveInUseTip() }
+func RemoveInUseTip() string {
+	return i18n.Say(func(l string) string { return In(l).RemoveInUseTip() })
+}
 
 // RemoveInUseTip says "Switch to another address before removing this one."
 // in the language of msgs.
@@ -4894,7 +5832,9 @@ func (msgs Messages) RemoveInUseTip() string {
 
 // FolderQueued says "Queued"
 // in the language the app shows.
-func FolderQueued() string { return In(i18n.Locale()).FolderQueued() }
+func FolderQueued() string {
+	return i18n.Say(func(l string) string { return In(l).FolderQueued() })
+}
 
 // FolderQueued says "Queued"
 // in the language of msgs.
@@ -4904,7 +5844,9 @@ func (msgs Messages) FolderQueued() string {
 
 // FolderQueuedDetail says "Waiting for another folder to finish"
 // in the language the app shows.
-func FolderQueuedDetail() string { return In(i18n.Locale()).FolderQueuedDetail() }
+func FolderQueuedDetail() string {
+	return i18n.Say(func(l string) string { return In(l).FolderQueuedDetail() })
+}
 
 // FolderQueuedDetail says "Waiting for another folder to finish"
 // in the language of msgs.
@@ -4914,7 +5856,9 @@ func (msgs Messages) FolderQueuedDetail() string {
 
 // FolderHydrating says "Downloading on demand"
 // in the language the app shows.
-func FolderHydrating() string { return In(i18n.Locale()).FolderHydrating() }
+func FolderHydrating() string {
+	return i18n.Say(func(l string) string { return In(l).FolderHydrating() })
+}
 
 // FolderHydrating says "Downloading on demand"
 // in the language of msgs.
@@ -4924,7 +5868,9 @@ func (msgs Messages) FolderHydrating() string {
 
 // FolderSyncedAgo says "Synced {ago}"
 // in the language the app shows.
-func FolderSyncedAgo(ago string) string { return In(i18n.Locale()).FolderSyncedAgo(ago) }
+func FolderSyncedAgo(ago string) string {
+	return i18n.Say(func(l string) string { return In(l).FolderSyncedAgo(ago) })
+}
 
 // FolderSyncedAgo says "Synced {ago}"
 // in the language of msgs.
@@ -4934,7 +5880,9 @@ func (msgs Messages) FolderSyncedAgo(ago string) string {
 
 // HappeningNow says "Happening now"
 // in the language the app shows.
-func HappeningNow() string { return In(i18n.Locale()).HappeningNow() }
+func HappeningNow() string {
+	return i18n.Say(func(l string) string { return In(l).HappeningNow() })
+}
 
 // HappeningNow says "Happening now"
 // in the language of msgs.
@@ -4944,7 +5892,9 @@ func (msgs Messages) HappeningNow() string {
 
 // DetailHydrating says "Downloading requested files in {folder}"
 // in the language the app shows.
-func DetailHydrating(folder string) string { return In(i18n.Locale()).DetailHydrating(folder) }
+func DetailHydrating(folder string) string {
+	return i18n.Say(func(l string) string { return In(l).DetailHydrating(folder) })
+}
 
 // DetailHydrating says "Downloading requested files in {folder}"
 // in the language of msgs.

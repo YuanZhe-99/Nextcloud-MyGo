@@ -115,6 +115,7 @@ func TestRealDaemonInterface(t *testing.T) {
 
 	// Pause every folder from Settings, through settings.update.
 	r.openSettings(spSync)
+	r.changed()
 	tt.Frame()
 	clickRole(t, tt, ui.RoleSwitch, L.PauseEverything())
 	tt.Frame()
@@ -131,6 +132,7 @@ func TestRealDaemonInterface(t *testing.T) {
 	if r.diag.failed != "" || r.diag.reading.StartupState != syncd.StartupNormal || !r.diag.reading.AllPaused {
 		t.Fatalf("diagnostics: %q %+v", r.diag.failed, r.diag.reading)
 	}
+	r.changed()
 	tt.Frame()
 	if err := tt.Click(L.ActionExport()); err != nil {
 		t.Fatal(err)
@@ -152,12 +154,13 @@ func TestRealDaemonInterface(t *testing.T) {
 
 	if server := os.Getenv("NEXTCLOUD_TEST_URL"); server != "" {
 		// Login Flow v2 starts in SyncD; the interface only opens the link.
-		r.setup.server = server
+		r.setup.server.Set(server)
 		r.beginLogin()
 		r.await("the browser step", func() bool { return (r.setup.step == stepSignIn && len(r.opened) > 0) || r.setup.failed != "" })
 		if r.setup.failed != "" || len(r.opened) != 1 || !strings.HasPrefix(r.opened[0], "https://") {
 			t.Fatalf("sign-in did not reach the browser step: %q, %d links opened", r.setup.failed, len(r.opened))
 		}
+		r.changed()
 		tt.Frame()
 		shoot(t, tt, "realpipe-signin")
 		id := r.setup.login.ID

@@ -1557,3 +1557,75 @@ func TestProtocol19StateExample(t *testing.T) {
 		t.Fatal("version report example does not name this client's protocol")
 	}
 }
+
+// TestAutomaticVerificationProjection: SyncD verifies approved addresses
+// again by itself (B09/B10); the result reaches the interface through an
+// event while connected, and through the snapshot bootstrapped again after
+// a disconnect, without the client asking for it (no endpoints.verify).
+// Covers INV-04 (a pending address stays blocked until verified) and
+// INV-12 (state after reconnect comes from SyncD, not from memory).
+func TestAutomaticVerificationProjection(t *testing.T) {
+	pending := func(id string) Endpoint {
+		return Endpoint{ID: id, AccountID: "a", Approved: true, Verified: VerifyPending, Blocked: true, BlockedReason: "VERIFICATION_PENDING"}
+	}
+	verified := func(id string) Endpoint {
+		return Endpoint{ID: id, AccountID: "a", Approved: true, Verified: VerifyVerified, Reachable: true}
+	}
+	daemon := Daemon{StateAvailable: true, StartupState: StartupNormal}
+	next := make(chan struct{})
+	defer func() {
+		select {
+		case <-next:
+		default:
+			close(next)
+		}
+	}()
+	r := startTestRemote(t, func(conn net.Conn, attempt int) {
+		switch attempt {
+		case 0:
+			p := projection{Boot: "boot", Seq: "1", Revision: "1", Snapshot: Snapshot{Daemon: daemon, Endpoints: []Endpoint{pending("e-vpn"), pending("e-lan")}}}
+			if !bootstrapTestPeer(t, conn, p) {
+				return
+			}
+			p.Seq, p.Revision = "2", "2"
+			p.Snapshot.Endpoints = []Endpoint{verified("e-vpn"), pending("e-lan")}
+			if err := writeFrame(conn, map[string]any{"jsonrpc": "2.0", "method": "event", "params": p}); err != nil {
+				t.Error(err)
+				return
+			}
+			<-next // then SyncD goes away
+		case 1:
+			// e-lan was verified while the interface was away.
+			p := projection{Boot: "boot", Seq: "5", Revision: "5", Snapshot: Snapshot{Daemon: daemon, Endpoints: []Endpoint{verified("e-vpn"), verified("e-lan")}}}
+			if !bootstrapTestPeer(t, conn, p) {
+				return
+			}
+			if b, err := readFrame(conn); err == nil {
+				t.Errorf("the client asked for something on its own: %s", b)
+			}
+		default:
+			t.Errorf("unexpected reconnect %d", attempt)
+		}
+	})
+	state := func(s Snapshot, id string) Endpoint {
+		for _, e := range s.Endpoints {
+			if e.ID == id {
+				return e
+			}
+		}
+		return Endpoint{}
+	}
+	awaitTestSnapshot(t, r, func(s Snapshot) bool {
+		e := state(s, "e-vpn")
+		return s.Daemon.Connected && e.Verified == VerifyVerified && !e.Blocked
+	})
+	if e := state(r.Snapshot(), "e-lan"); e.Verified != VerifyPending || !e.Blocked {
+		t.Fatalf("an address still waiting reads as usable: %+v", e)
+	}
+	close(next)
+	awaitTestSnapshot(t, r, func(s Snapshot) bool { return !s.Daemon.Connected })
+	awaitTestSnapshot(t, r, func(s Snapshot) bool {
+		e := state(s, "e-lan")
+		return s.Daemon.Connected && e.Verified == VerifyVerified && !e.Blocked
+	})
+}

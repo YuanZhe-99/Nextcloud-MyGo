@@ -73,7 +73,10 @@ func TestRenameMainAddress(t *testing.T) {
 		}
 	}
 	a.page = pageNetwork
-	a.rename = renameForm{open: true, id: main.ID, name: "Office", kind: 2}
+	a.rename = newRenameForm()
+	a.rename.open, a.rename.id = true, main.ID
+	a.rename.name.Set("Office")
+	a.rename.kind.Set(2)
 	tt := ui.NewTester(a.view, 1200, 780)
 	tt.Frame()
 	shoot(t, tt, "network-rename")

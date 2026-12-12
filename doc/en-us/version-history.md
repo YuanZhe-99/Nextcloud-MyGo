@@ -6,6 +6,14 @@
 targets move to 35.0.4 and 34.0.7. MyGo v0.11.1 remains the latest stable tag. Go 1.27.5 is
 available for the frontend pass. Automatic verification now publishes recovered addresses.
 
+2026-12-12 frontend pass. Go 1.27.5. MyGo v1.0.0-beta.12, the newest MyGo tag: no v1.0.0 is
+published, and this pre-release is used at the user's request in place of v0.11.1, the latest
+stable tag. The interface moves to MyGo 1.0's retained views: regions that follow `App.rev`,
+signals for what controls edit, styles as attributes. Network keeps waiting for verification, a
+refused sign-in and a security quarantine apart, shows SyncD's automatic verification as the
+snapshot reports it without asking for it, and never lets a stale failed Verify receipt speak over
+a verified snapshot. The Mock verifies addresses as SyncD does. Desktop v35.0.5 checked, unchanged.
+
 ## 0.1.4
 
 Upstream upgrades, service-connection stability fixes, Network address controls, icon centering,

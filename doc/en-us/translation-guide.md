@@ -78,6 +78,13 @@ and Latin words only where it helps readability.
 | online only | 仅在线 |
 | Merge and continue | 合并并继续 |
 | rename (an address) | 重命名 |
+| security quarantine (an address) | 安全隔离 |
+| waiting for verification | 等待核验 |
+| review (lifting a quarantine) | 复核 |
+| operation receipt | 回执 |
+| region (of a MyGo view) | 区域 |
+| signal (MyGo state) | 信号 |
+| flyout (tray panel) | 浮出面板 |
 | server storage full (quota) | 服务器存储空间已满 |
 | start report | 启动报告 |
 | placeholder | 占位文件 |

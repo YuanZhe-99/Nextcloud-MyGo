@@ -6,6 +6,8 @@
 //
 // Every field of App is read and written on the main thread only: views
 // run there, and work done elsewhere hands its result back through later.
+// The views run once (MyGo 1.0): each part of the window is a region that
+// MyGo makes again when what it shows changes, told by App.rev.
 package gui
 
 import (
@@ -15,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -49,6 +52,8 @@ type App struct {
 	// copyText writes text to the system clipboard; tests record it.
 	copyText func(string)
 
+	// rev counts the changes of App's state; regions and bindings follow it.
+	rev    *ui.Signal[uint64]
 	prefs  Prefs
 	snap   syncd.Snapshot
 	window *mygo.Window
@@ -58,7 +63,8 @@ type App struct {
 
 	page    page
 	account string // the account the Network page shows
-	filter  int    // the Activity page's filter
+	// filter is the Activity page's filter.
+	filter  *ui.Signal[int]
 	busy    map[string]bool
 	toast   string
 	toastAt time.Time
@@ -112,7 +118,12 @@ func defaultPrefs() Prefs {
 // New makes the interface for a SyncD client; dir holds gui.json.
 func New(client syncd.Client, dir string) *App {
 	ctx, cancel := context.WithCancel(context.Background())
-	a := &App{client: client, dir: dir, ctx: ctx, cancel: cancel, prefs: loadPrefs(dir), busy: map[string]bool{}, renewing: map[string]syncd.Login{}}
+	a := &App{client: client, dir: dir, ctx: ctx, cancel: cancel, rev: ui.NewSignal(uint64(0)), filter: ui.NewSignal(0),
+		prefs: loadPrefs(dir), busy: map[string]bool{}, renewing: map[string]syncd.Login{}}
+	a.settings.query = ui.NewSignal("")
+	a.confirm.open = ui.NewSignal(false)
+	a.addr, a.rename = newAddrForm(), newRenameForm()
+	a.setup = newSetupState()
 	a.later = a.onMain
 	a.async = func(fn func()) { go fn() }
 	a.openURL = func(url string) { _ = mygo.Shell.OpenExternal(url) }
@@ -148,16 +159,85 @@ func (a *App) setPrefs(p Prefs) {
 // Prefs returns the interface's settings (main thread).
 func (a *App) Prefs() Prefs { return a.prefs }
 
-// onMain runs fn on the main thread, redrawing the main window and the
-// tray after it.
+// onMain runs fn on the main thread, then shows what it changed in the
+// windows and the tray.
 func (a *App) onMain(fn func()) {
 	mygo.RunOnMain(func() {
 		fn()
-		if a.window != nil {
-			a.window.Invalidate()
-		}
+		a.changed()
 		a.tray.refresh()
 	})
+}
+
+// changed tells the views that App's state changed (main thread): each
+// region whose key changed is made again, each binding runs again.
+func (a *App) changed() { a.rev.Update(func(n uint64) uint64 { return n + 1 }) }
+
+// act is a handler that runs fn, then shows what it changed.
+func (a *App) act(fn func()) func() {
+	return func() {
+		fn()
+		a.changed()
+	}
+}
+
+// region makes fn's elements, and makes them again whenever the value key
+// gives changes after a change of App's state. key returns what fn shows,
+// as values: a region whose data did not change keeps its elements, so an
+// open menu, the focus and what was typed stay.
+// Notes: fn reads App's fields as they are and reads no signal; a value
+// fn shows but key leaves out goes stale.
+func (a *App) region(key func() any, fn func()) {
+	ui.DynamicOn(func() any {
+		a.rev.Get()
+		return key()
+	}, func(any) { fn() })
+}
+
+// show makes view with the model model gives, and makes it again when the
+// model changes after a change of App's state. view shows only its model,
+// so it never goes stale.
+func show[K comparable](a *App, model func() K, view func(K)) {
+	ui.DynamicOn(func() K {
+		a.rev.Get()
+		return model()
+	}, view)
+}
+
+// each makes row for each ID ids gives after a change of App's state, in
+// its order: rows of IDs that stay are kept and moved, so a row's own
+// state (an open menu) stays while others come and go.
+func (a *App) each(ids func() []string, row func(id string)) {
+	ui.For(func() []string {
+		a.rev.Get()
+		return ids()
+	}, func(id string) string { return id }, row)
+}
+
+// busyKey lists the commands under way whose keys start with one of
+// prefixes, for a region's key.
+func (a *App) busyKey(prefixes ...string) string {
+	var out []string
+	for k := range a.busy {
+		for _, p := range prefixes {
+			if strings.HasPrefix(k, p) {
+				out = append(out, k)
+				break
+			}
+		}
+	}
+	slices.Sort(out)
+	return strings.Join(out, "\x00")
+}
+
+// follow is a binding of fn that runs again after each change of App's
+// state, for a property that changes without making its region again (a
+// button disabled while its command runs).
+func follow[T any](a *App, fn func() T) func() T {
+	return func() T {
+		a.rev.Get()
+		return fn()
+	}
 }
 
 // Start follows SyncD's snapshot and begins the update checks.
@@ -173,8 +253,9 @@ func (a *App) Start() {
 	go a.clockLoop()
 }
 
-// clockLoop refreshes relative timestamps ("Synced 2 minutes ago") every 30 s
-// while the main window or tray flyout is visible, avoiding idle wakeups.
+// clockLoop moves times shown relative to now ("Synced 2 minutes ago")
+// every 30 s: the regions' models read the clock again, and only those
+// whose words changed are made again.
 func (a *App) clockLoop() {
 	t := time.NewTicker(30 * time.Second)
 	defer t.Stop()
@@ -183,15 +264,7 @@ func (a *App) clockLoop() {
 		case <-a.ctx.Done():
 			return
 		case <-t.C:
-			a.later(func() {
-				// later already invalidates the window and tray on the main thread;
-				// skip extra work when both are hidden.
-				visible := (a.window != nil && a.window.IsVisible()) ||
-					(a.tray != nil && a.tray.flyout != nil && a.tray.flyout.IsVisible())
-				if !visible {
-					return
-				}
-			})
+			a.later(func() {})
 		}
 	}
 }
@@ -251,6 +324,7 @@ func (a *App) do(key string, cmd func() error, done func(error)) {
 		return
 	}
 	a.busy[key] = true
+	a.changed()
 	a.async(func() {
 		err := cmd()
 		a.later(func() {
@@ -301,6 +375,7 @@ func errText(err error) string {
 // seconds.
 func (a *App) setToast(msg string) {
 	a.toast, a.toastAt = msg, time.Now()
+	a.changed()
 	at := a.toastAt
 	a.async(func() {
 		time.Sleep(4 * time.Second)

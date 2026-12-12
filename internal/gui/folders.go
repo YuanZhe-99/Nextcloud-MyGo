@@ -1,96 +1,135 @@
 package gui
 
 import (
+	"slices"
+
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/YuanZhe-99/Nextcloud-MyGo/internal/syncd"
 	L "github.com/YuanZhe-99/Nextcloud-MyGo/locales"
 )
 
-// The columns of a folder's row: name, paths, state, buttons.
-var folderTracks = []ui.Track{ui.Fr(1.2), ui.Fr(1.5), ui.Fr(1.1), ui.Fixed(210)}
+// folderTracks are the columns of a folder's row: name, paths, state,
+// buttons.
+var folderTracks = s.Columns(s.Tracks(s.Fr(1.2), s.Fr(1.5), s.Fr(1.1), s.Fixed(210)))
 
 // foldersPage is each account with its folders (design/Folders.html).
-func (a *App) foldersPage(c *ui.Context) {
-	s := a.snap
-	pageHeader(c, L.NavFolders(), func() {
-		b := button(c, "fo-add-account", L.ActionAddAccount(), icPlus).Disabled(!a.canAddAccount())
-		if !a.canAddAccount() {
-			b.Tooltip(L.OneAccountOnly())
-		}
-		if b.Clicked() {
-			a.startSetup()
-		}
+func (a *App) foldersPage() {
+	pageHeader(L.NavFolders(), func() {
+		show(a, a.canAddAccount, func(can bool) {
+			b := button("fo-add-account", L.ActionAddAccount(), icPlus).Disabled(!can)
+			if !can {
+				b.Tooltip(L.OneAccountOnly())
+			}
+			b.OnClick(a.act(a.startSetup))
+		})
 	})
-	pageBody(c, "fo-body", func() {
-		for _, acc := range s.Accounts {
-			a.accountSection(c, acc)
-		}
-		ui.Row(c).Gap(8).Children(func() {
-			ui.Icon(c, icInfo).FontSize(14).TextColor(pal(c).muted)
-			muted(c, L.RemoveNote(), fontSmall)
+	pageBody("fo-body", func() {
+		a.each(func() []string {
+			ids := make([]string, len(a.snap.Accounts))
+			for i, acc := range a.snap.Accounts {
+				ids[i] = acc.ID
+			}
+			return ids
+		}, a.accountSection)
+		ui.Row().Style(s.Gap(8)).Children(func() {
+			ui.Icon(icInfo).Style(s.FontSize(14), s.TextColor(pal().muted))
+			muted(L.RemoveNote(), fontSmall)
 		})
 	})
 }
 
+// accountHead is what an account's header shows.
+type accountHead struct {
+	acc            syncd.Account
+	approved       int
+	signIn, live   bool
+	renewing, busy string
+}
+
 // accountSection is an account's header and its folders' rows.
-func (a *App) accountSection(c *ui.Context, acc syncd.Account) {
-	p := pal(c)
-	s := a.snap
+func (a *App) accountSection(id string) {
+	p := pal()
+	card().Key("acc-"+id).Style(s.Width(s.Fill), s.Overflow(s.Clip)).Children(func() {
+		a.region(func() any {
+			sn := a.snap
+			acc, _ := sn.Account(id)
+			h := accountHead{acc: acc, signIn: needsSignIn(sn, acc), live: sn.Daemon.Connected, busy: a.busyKey("login-"+id, "login-cancel-"+id, "acc-rm-"+id)}
+			for _, e := range sn.Endpoints {
+				if e.AccountID == id && e.Approved && e.Verified == syncd.VerifyVerified {
+					h.approved++
+				}
+			}
+			if l, ok := a.renewing[id]; ok {
+				h.renewing = l.ID + "\x00" + l.LoginURL
+			}
+			return h
+		}, func() { a.accountHeader(id) })
+		ui.Box().Style(folderTracks, s.Width(s.Fill), s.Padding(8, 16), s.GapX(12), s.BorderWidth(0, 0, 1, 0), s.BorderColor(p.hover)).Children(func() {
+			for _, h := range []string{L.ColFolder(), L.ColPaths(), L.ColStatus(), ""} {
+				muted(h, fontSmall).Style(s.FontWeight(600))
+			}
+		})
+		a.each(func() []string {
+			var ids []string
+			for _, f := range a.snap.Folders {
+				if f.AccountID == id {
+					ids = append(ids, f.ID)
+				}
+			}
+			return ids
+		}, a.folderRow)
+		show(a, func() bool {
+			return stateKnown(a.snap) && !slices.ContainsFunc(a.snap.Folders, func(f syncd.Folder) bool { return f.AccountID == id })
+		}, func(none bool) {
+			if none {
+				ui.Box().Style(s.Padding(14, 16)).Children(func() { muted(L.NoFolders(), 13) })
+			}
+		})
+	})
+}
+
+// accountHeader is an account's name, its sign-in, and its buttons.
+func (a *App) accountHeader(id string) {
+	p := pal()
+	sn := a.snap
+	acc, _ := sn.Account(id)
 	approved := 0
-	for _, e := range s.Endpoints {
-		if e.AccountID == acc.ID && e.Approved && e.Verified == syncd.VerifyVerified {
+	for _, e := range sn.Endpoints {
+		if e.AccountID == id && e.Approved && e.Verified == syncd.VerifyVerified {
 			approved++
 		}
 	}
-	signIn := needsSignIn(s, acc)
-	live := s.Daemon.Connected
-	card(c.Key("acc-" + acc.ID)).FillWidth().Clip().Children(func() {
-		ui.Row(c).FillWidth().Gap(12).Padding(14, 16).Background(p.subtle).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Children(func() {
-			avatar(c, acc, 36)
-			ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-				ui.Text(c, accountName(acc)).FontSize(fontSection).FontWeight(600).Level(2)
-				if !signIn {
-					muted(c, L.AccountSignedIn(approved), fontSmall)
-				} else {
-					state, _ := authWords(acc)
-					ui.Text(c, state).FontSize(fontSmall).FontWeight(600).TextColor(p.warn).Wrap()
-				}
-			})
-			if signIn {
-				a.signInButtons(c, "acc", acc.ID)
-			} else if button(c, "acc-add-"+acc.ID, L.ActionAddFolder(), icPlus).Disabled(!live).Clicked() {
-				a.startAddFolders(acc.ID)
-			}
-			more := button(c, "acc-more-"+acc.ID, "", icMore).Label(L.ActionMore()).Tooltip(L.ActionMore())
-			more.PopoverMenuButton(func(m *ui.Menu) {
-				_, renewing := a.renewing[acc.ID]
-				if m.Item(L.MenuSignInAgain()).Disabled(!live || renewing || a.busy["login-"+acc.ID]).Chosen() {
-					a.reauthenticate(acc.ID)
-				}
-				m.Separator()
-				if m.Item(L.MenuRemoveAccount()).Danger().Disabled(!live || a.busy["acc-rm-"+acc.ID]).Chosen() {
-					a.ask(L.ConfirmRemoveAccountTitle(accountName(acc)), L.ConfirmRemoveAccountBody(), L.ConfirmRemoveAccount(), func() {
-						a.removeAccount(acc.ID)
-					})
-				}
-			})
-		})
-		ui.Grid(c).ColumnTracks(folderTracks...).FillWidth().Padding(8, 16).GapX(12).BorderWidth(0, 0, 1, 0).BorderColor(p.hover).Children(func() {
-			for _, h := range []string{L.ColFolder(), L.ColPaths(), L.ColStatus(), ""} {
-				muted(c, h, fontSmall).FontWeight(600)
+	signIn := needsSignIn(sn, acc)
+	live := sn.Daemon.Connected
+	ui.Row().Style(s.Width(s.Fill), s.Gap(12), s.Padding(14, 16), s.Background(p.subtle), s.BorderWidth(0, 0, 1, 0), s.BorderColor(p.border)).Children(func() {
+		avatar(acc, 36)
+		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+			ui.Text(accountName(acc)).Style(s.FontSize(fontSection), s.FontWeight(600)).Level(2)
+			if !signIn {
+				muted(L.AccountSignedIn(approved), fontSmall)
+			} else {
+				state, _ := authWords(acc)
+				ui.Text(state).Style(s.FontSize(fontSmall), s.FontWeight(600), s.TextColor(p.warn), s.Wrap(true))
 			}
 		})
-		n := 0
-		for _, f := range s.Folders {
-			if f.AccountID == acc.ID {
-				a.folderRow(c, f, n > 0)
-				n++
-			}
+		if signIn {
+			a.signInButtons("acc", id)
+		} else {
+			button("acc-add-"+id, L.ActionAddFolder(), icPlus).Disabled(!live).OnClick(a.act(func() { a.startAddFolders(id) }))
 		}
-		if n == 0 && stateKnown(s) {
-			ui.Box(c).Padding(14, 16).Children(func() { muted(c, L.NoFolders(), 13) })
-		}
+		_, renewing := a.renewing[id]
+		signingIn, removing := a.busy["login-"+id], a.busy["acc-rm-"+id]
+		button("acc-more-"+id, "", icMore).Label(L.ActionMore()).Tooltip(L.ActionMore()).PopoverMenuButton(func(m *ui.Menu) {
+			m.Item(L.MenuSignInAgain()).Disabled(!live || renewing || signingIn).OnClick(a.act(func() { a.reauthenticate(id) }))
+			m.Separator()
+			m.Item(L.MenuRemoveAccount()).Danger().Disabled(!live || removing).OnClick(a.act(func() {
+				a.ask(L.ConfirmRemoveAccountTitle(accountName(acc)), L.ConfirmRemoveAccountBody(), L.ConfirmRemoveAccount(), func() {
+					a.removeAccount(id)
+				})
+			}))
+		})
 	})
 }
 
@@ -107,35 +146,51 @@ func (a *App) canAddAccount() bool {
 	return len(a.snap.Accounts) == 0 || a.snap.Daemon.Capabilities["multiAccount"]
 }
 
+// folderLine is what a folder's row shows beyond the folder itself.
+type folderLine struct {
+	f                                       syncd.Folder
+	first, live, paused, busy               bool
+	modeShown, onDemandOK, closable, hollow bool
+	minor                                   int
+	note, word, detail                      string
+	col                                     s.Color
+}
+
 // folderRow is a folder: where it syncs, its state, and its buttons.
-func (a *App) folderRow(c *ui.Context, f syncd.Folder, rule bool) {
-	p := pal(c)
-	word, col, hollow := folderWord(f, a.snap, p)
-	detail := folderDetail(f, a.snap)
-	note, closable := conversionLine(f, a.prefs.ConversionNotesClosed)
-	box := ui.Column(c.Key("fr-"+f.ID)).FillWidth().Padding(12, 16).Gap(8)
-	if rule {
-		box.BorderWidth(1, 0, 0, 0).BorderColor(p.hover)
-	}
-	box.Children(func() {
-		a.folderGrid(c, f, word, detail, col, hollow)
-		if note == "" {
-			return
+func (a *App) folderRow(id string) {
+	p := pal()
+	show(a, func() folderLine {
+		sn := a.snap
+		f, _ := sn.Folder(id)
+		l := folderLine{f: f, live: sn.Daemon.Connected, paused: sn.Daemon.AllPaused, busy: a.busy["f-"+id] || !sn.Daemon.Connected,
+			modeShown: modeShown(sn, f), onDemandOK: sn.Daemon.Capabilities["virtualFiles"], minor: sn.Daemon.ProtocolMinor}
+		l.first = slices.IndexFunc(sn.Folders, func(o syncd.Folder) bool { return o.AccountID == f.AccountID }) == slices.IndexFunc(sn.Folders, func(o syncd.Folder) bool { return o.ID == id })
+		l.note, l.closable = conversionLine(f, a.prefs.ConversionNotesClosed)
+		l.word, l.col, l.hollow = folderWord(f, sn, p)
+		l.detail = folderDetail(f, sn)
+		return l
+	}, func(l folderLine) {
+		f := l.f
+		rule := s.Of()
+		if !l.first {
+			rule = s.Of(s.BorderWidth(1, 0, 0, 0), s.BorderColor(p.hover))
 		}
-		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Icon(c, icInfo).FontSize(14).TextColor(p.muted)
-			muted(c, note, fontSmall).Wrap().Grow(1).MinWidth(0)
-			if !closable {
+		ui.Column().Key("fr-"+id).Style(s.Width(s.Fill), s.Padding(12, 16), s.Gap(8), rule).Children(func() {
+			a.folderGrid(l)
+			if l.note == "" {
 				return
 			}
-			b := ui.ButtonBase(c.Key("fr-note-close-"+f.ID)).Size(28, 28).Radius(radiusCtl).Center().Label(L.ActionDismiss()).Tooltip(L.ActionDismiss())
-			if b.Hovered() {
-				b.Background(p.hover)
-			}
-			b.Children(func() { ui.Icon(c, icClose).FontSize(14) })
-			if b.Clicked() {
-				a.closeConversionNote(f.ID)
-			}
+			ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
+				ui.Icon(icInfo).Style(s.FontSize(14), s.TextColor(p.muted))
+				muted(l.note, fontSmall).Style(s.Wrap(true), s.Grow(1), s.MinWidth(0))
+				if !l.closable {
+					return
+				}
+				ui.ButtonBase().Key("fr-note-close-"+f.ID).Label(L.ActionDismiss()).Tooltip(L.ActionDismiss()).
+					Style(s.Width(28), s.Height(28), s.Radius(radiusCtl), s.Align(s.Center), s.Justify(s.Center), s.Hover(s.Background(p.hover))).
+					Children(func() { ui.Icon(icClose).Style(s.FontSize(14)) }).
+					OnClick(a.act(func() { a.closeConversionNote(f.ID) }))
+			})
 		})
 	})
 }
@@ -156,63 +211,61 @@ func (a *App) closeConversionNote(folderID string) {
 
 // folderGrid is a folder row's columns: name and mode, paths, state, and
 // buttons.
-func (a *App) folderGrid(c *ui.Context, f syncd.Folder, word, detail string, col ui.Color, hollow bool) {
-	p := pal(c)
-	ui.Grid(c).ColumnTracks(folderTracks...).FillWidth().GapX(12).AlignItems(ui.Center).Children(func() {
-		ui.Column(c).Gap(2).MinWidth(0).Children(func() {
-			ui.Text(c, f.Name).FontWeight(600).Ellipsis("…").MaxLines(1)
-			if modeShown(a.snap, f) {
-				muted(c, modeWord(f), fontSmall).Ellipsis("…").MaxLines(1)
+func (a *App) folderGrid(l folderLine) {
+	p := pal()
+	f := l.f
+	word, col, hollow, detail := l.word, l.col, l.hollow, l.detail
+	ui.Box().Style(folderTracks, s.Width(s.Fill), s.GapX(12), s.Align(s.Center)).Children(func() {
+		ui.Column().Style(s.Gap(2), s.MinWidth(0)).Children(func() {
+			ui.Text(f.Name).Style(s.FontWeight(600), s.Ellipsis("…"), s.MaxLines(1))
+			if l.modeShown {
+				muted(modeWord(f), fontSmall).Style(s.Ellipsis("…"), s.MaxLines(1))
 			}
 		})
-		muted(c, f.LocalPath+"  ⇄  "+f.RemotePath, 13).Ellipsis("…").MaxLines(1)
-		ui.Column(c).Gap(2).Children(func() {
-			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+		muted(f.LocalPath+"  ⇄  "+f.RemotePath, 13).Style(s.Ellipsis("…"), s.MaxLines(1))
+		ui.Column().Style(s.Gap(2)).Children(func() {
+			ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
 				if folderActive(f) {
-					ui.Spinner(c).FontSize(12).TextColor(col).Label(word)
+					ui.Spinner().Label(word).Style(s.FontSize(12), s.TextColor(col))
 				} else {
-					dot(c, col, hollow)
+					dot(col, hollow)
 				}
-				ui.Text(c, word).FontSize(13).FontWeight(600).TextColor(col)
+				ui.Text(word).Style(s.FontSize(13), s.FontWeight(600), s.TextColor(col))
 			})
 			if detail != "" {
-				muted(c, detail, fontSmall).Wrap()
+				muted(detail, fontSmall).Style(s.Wrap(true))
 			}
 			if folderActive(f) {
-				ui.Progress(c, -1).FillWidth().Height(3).Margin(4, 0, 0, 0)
+				ui.ProgressBar(-1).Style(s.Width(s.Fill), s.Height(3), s.Margin(4, 0, 0, 0))
 			}
 		})
-		ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
-			busy := a.busy["f-"+f.ID] || !a.snap.Daemon.Connected
-			if button(c, "fr-open-"+f.ID, L.ActionOpen(), nil).Clicked() {
-				a.openPath(f.LocalPath)
-			}
+		ui.Row().Style(s.Gap(8), s.Justify(s.End)).Children(func() {
+			busy := l.busy
+			button("fr-open-"+f.ID, L.ActionOpen(), nil).OnClick(func() { a.openPath(f.LocalPath) })
 			switch {
 			case f.State == syncd.FolderNeedsReview:
-				if filled(c, "fr-review-"+f.ID, L.ActionReview(), nil, p.warn, p.onWarn).Clicked() {
-					a.page = pageActivity
-				}
+				filled("fr-review-"+f.ID, L.ActionReview(), nil, p.warn, p.onWarn).OnClick(a.act(func() { a.page = pageActivity }))
 			case f.UserPaused:
-				if button(c, "fr-resume-"+f.ID, L.ActionResume(), nil).Disabled(busy).Clicked() {
+				button("fr-resume-"+f.ID, L.ActionResume(), nil).Disabled(busy).OnClick(a.act(func() {
 					a.do("f-"+f.ID, func() error { return a.client.ResumeFolder(f.ID) }, nil)
-				}
+				}))
 			case f.State != syncd.FolderWaitingSignIn:
-				if button(c, "fr-pause-"+f.ID, L.ActionPause(), nil).Disabled(busy).Clicked() {
+				button("fr-pause-"+f.ID, L.ActionPause(), nil).Disabled(busy).OnClick(a.act(func() {
 					a.do("f-"+f.ID, func() error { return a.client.PauseFolder(f.ID) }, nil)
-				}
+				}))
 			}
-			button(c, "fr-more-"+f.ID, "", icMore).Label(L.ActionMore()).Tooltip(L.ActionMore()).PopoverMenuButton(func(m *ui.Menu) {
-				canCheck := !f.UserPaused && !a.snap.Daemon.AllPaused && f.State != syncd.FolderNeedsReview && f.State != syncd.FolderWaitingSignIn
-				if m.Item(L.ActionCheckNow()).Disabled(busy || !canCheck).Chosen() {
+			button("fr-more-"+f.ID, "", icMore).Label(L.ActionMore()).Tooltip(L.ActionMore()).PopoverMenuButton(func(m *ui.Menu) {
+				canCheck := !f.UserPaused && !l.paused && f.State != syncd.FolderNeedsReview && f.State != syncd.FolderWaitingSignIn
+				m.Item(L.ActionCheckNow()).Disabled(busy || !canCheck).OnClick(a.act(func() {
 					a.do("f-"+f.ID, func() error { return a.client.SyncNow(f.ID) }, nil)
-				}
-				a.availabilityItems(m, f, busy)
+				}))
+				a.availabilityItems(m, l)
 				m.Separator()
-				if m.Item(L.MenuStopFolder(f.Name)).Danger().Disabled(busy).Chosen() {
+				m.Item(L.MenuStopFolder(f.Name)).Danger().Disabled(busy).OnClick(a.act(func() {
 					a.ask(L.ConfirmStopFolderTitle(f.Name), L.ConfirmStopFolderBody(), L.ConfirmStopFolder(), func() {
 						a.do("f-"+f.ID, func() error { return a.client.RemoveFolder(f.ID) }, nil)
 					})
-				}
+				}))
 			})
 		})
 	})
@@ -223,8 +276,9 @@ func (a *App) folderGrid(c *ui.Context, f syncd.Folder, word, detail string, col
 // or freed (asked first); for a full-file folder where on-demand files
 // exist, switching to them in place (asked first). Nothing from an earlier
 // SyncD, which cannot do it.
-func (a *App) availabilityItems(m *ui.Menu, f syncd.Folder, busy bool) {
-	if a.snap.Daemon.ProtocolMinor < 12 {
+func (a *App) availabilityItems(m *ui.Menu, l folderLine) {
+	f := l.f
+	if l.minor < 12 {
 		return
 	}
 	set := func(v syncd.Availability) {
@@ -241,43 +295,52 @@ func (a *App) availabilityItems(m *ui.Menu, f syncd.Folder, busy bool) {
 			{syncd.AvailabilityOnDemand, L.ModeOnDemand(), L.AvailOnDemandHint()},
 			{syncd.AvailabilityOnlineOnly, L.AvailOnlineOnly(), L.AvailOnlineOnlyHint()},
 		} {
-			if !m.Item(o.word).Subtitle(o.hint).Radio(f.Availability == o.v).Disabled(busy).Chosen() || f.Availability == o.v {
-				continue
-			}
-			if o.v == syncd.AvailabilityOnlineOnly {
-				a.ask(L.ConfirmFreeUpTitle(f.Name), L.ConfirmFreeUpBody(), L.AvailOnlineOnly(), func() { set(o.v) })
-			} else {
-				set(o.v)
-			}
+			m.Item(o.word).Subtitle(o.hint).Radio(f.Availability == o.v).Disabled(l.busy).OnClick(a.act(func() {
+				switch {
+				case f.Availability == o.v:
+				case o.v == syncd.AvailabilityOnlineOnly:
+					a.ask(L.ConfirmFreeUpTitle(f.Name), L.ConfirmFreeUpBody(), L.AvailOnlineOnly(), func() { set(o.v) })
+				default:
+					set(o.v)
+				}
+			}))
 		}
-	case a.snap.Daemon.Capabilities["virtualFiles"] && f.Conversion != syncd.ConversionPending:
+	case l.onDemandOK && f.Conversion != syncd.ConversionPending:
 		m.Separator()
-		if m.Item(L.MenuUseOnDemand()).Subtitle(L.AvailOnDemandHint()).Disabled(busy).Chosen() {
+		m.Item(L.MenuUseOnDemand()).Subtitle(L.AvailOnDemandHint()).Disabled(l.busy).OnClick(a.act(func() {
 			a.ask(L.ConfirmUseOnDemandTitle(f.Name), L.ConfirmUseOnDemandBody(), L.MenuUseOnDemand(), func() { set(syncd.AvailabilityOnDemand) })
-		}
+		}))
 	}
 }
 
 // confirmState is a question waiting for the user's answer.
 type confirmState struct {
-	open                 bool
+	open                 *ui.Signal[bool]
 	title, body, confirm string
 	then                 func()
 }
 
 // ask shows a question with a button that does then, and Cancel.
 func (a *App) ask(title, body, confirm string, then func()) {
-	a.confirm = confirmState{open: true, title: title, body: body, confirm: confirm, then: then}
+	a.confirm.title, a.confirm.body, a.confirm.confirm, a.confirm.then = title, body, confirm, then
+	a.confirm.open.Set(true)
 }
 
-// confirmDialog is the question ask shows.
-func (a *App) confirmDialog(c *ui.Context) {
-	if !a.confirm.open {
-		return
-	}
-	if ui.AlertDialog(c, &a.confirm.open, a.confirm.title, a.confirm.body, L.ActionCancel(), a.confirm.confirm) == 1 {
-		then := a.confirm.then
-		a.confirm = confirmState{}
-		then()
-	}
+// confirmDialog is the question ask shows: Cancel first, then the button
+// that does it.
+func (a *App) confirmDialog() {
+	type question struct{ title, body, confirm string }
+	show(a, func() question { return question{a.confirm.title, a.confirm.body, a.confirm.confirm} }, func(q question) {
+		if q.confirm == "" {
+			return
+		}
+		ui.AlertDialog(a.confirm.open, q.title, q.body,
+			ui.AlertButton{Label: L.ActionCancel()},
+			ui.AlertButton{Label: q.confirm, OnClick: a.act(func() {
+				if then := a.confirm.then; then != nil {
+					a.confirm.then = nil
+					then()
+				}
+			})})
+	})
 }

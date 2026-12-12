@@ -8,6 +8,13 @@
 
 ## Windows
 
+2026-12-12 frontend pass on Windows 11 ARM64: Go 1.27.5, MyGo v1.0.0-beta.12. `gofmt`, `go vet`, the Go
+tests with default settings and `CGO_ENABLED=0`, MyGo vet (47 s), the 489-message catalog check and
+the documentation mirror check passed. Every page, Settings page, setup step and the tray flyout
+were rendered in both appearances, and a sample in each was checked by eye; the native window ran against the Mock: an
+address turned verified on its own while another card's menu stayed open. Not run for this pass:
+the real Go/C++ pipe, a real Nextcloud server, x64, and the tray flyout opened from the taskbar.
+
 2026-12-12 backend checks on Windows 11 ARM64, Desktop v35.0.5 with the existing 23 patches.
 The standalone ARM64 core passed 22/22 contracts in 35.38 s. The initial run failed the credential
 reload test. It now checks cleanup while an endpoint is busy in the core build, which has no engine

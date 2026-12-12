@@ -638,7 +638,8 @@ func (m *Mock) ApproveEndpoint(stagingID string) (string, error) {
 		} else if kind == KindInternet && (strings.Contains(l, "home") || strings.Contains(l, "lan")) {
 			kind = KindHome
 		}
-		m.s.Endpoints = append(m.s.Endpoints, Endpoint{ID: id, AccountID: sg.accountID, Name: sg.name, Kind: kind, URL: sg.st.URL, Approved: true, Verified: VerifyPending})
+		m.s.Endpoints = append(m.s.Endpoints, Endpoint{ID: id, AccountID: sg.accountID, Name: sg.name, Kind: kind, URL: sg.st.URL, Approved: true,
+			Verified: VerifyPending, Blocked: true, BlockedReason: "VERIFICATION_PENDING"})
 	})
 	if err == nil {
 		go m.finishVerify(id)
@@ -646,29 +647,46 @@ func (m *Mock) ApproveEndpoint(stagingID string) (string, error) {
 	return id, err
 }
 
+// VerifyEndpoint checks an address again, as SyncD also does by itself:
+// the address waits for verification, and the call returns when
+// finishVerify ends it two seconds later, as SyncD's running receipt does.
 func (m *Mock) VerifyEndpoint(id string) error {
 	var err error
 	m.change(func() {
 		err = ErrNotFound
 		for i := range m.s.Endpoints {
 			if m.s.Endpoints[i].ID == id {
-				m.s.Endpoints[i].Verified, err = VerifyPending, nil
+				e := &m.s.Endpoints[i]
+				e.Verified, err = VerifyPending, nil
+				// A stronger block (a quarantine, a refused sign-in) stays the
+				// reason shown while the check runs.
+				if !e.Blocked {
+					e.Blocked, e.BlockedReason = true, "VERIFICATION_PENDING"
+				}
 			}
 		}
 	})
 	if err == nil {
-		go m.finishVerify(id)
+		m.finishVerify(id)
 	}
 	return err
 }
 
+// finishVerify ends a verification: the address is verified and serves the
+// account. A quarantine is lifted, as SyncD lifts it on the user's explicit
+// review (Control::reviewEndpoint); a refused sign-in stays its block until
+// the credential is renewed.
 func (m *Mock) finishVerify(id string) {
 	time.Sleep(2 * time.Second)
 	m.change(func() {
 		for i := range m.s.Endpoints {
 			e := &m.s.Endpoints[i]
-			if e.ID == id && e.Verified == VerifyPending {
-				e.Verified, e.Reachable, e.LatencyMs = VerifyVerified, true, 30
+			if e.ID != id || e.Verified != VerifyPending {
+				continue
+			}
+			e.Verified, e.Reachable, e.LatencyMs = VerifyVerified, true, 30
+			if e.BlockedReason != "AUTH_REQUIRED" {
+				e.Blocked, e.BlockedReason = false, ""
 			}
 		}
 	})

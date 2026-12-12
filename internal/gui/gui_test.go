@@ -27,7 +27,10 @@ func testApp(t *testing.T, sample bool) (*App, *syncd.Mock) {
 	t.Setenv("HOME", home)
 	m := syncd.NewMock(sample, nil)
 	a := New(m, "")
-	a.later = func(fn func()) { fn() }
+	a.later = func(fn func()) {
+		fn()
+		a.changed()
+	}
 	a.async = func(fn func()) { fn() }
 	a.openURL = func(string) {}
 	a.Start()
@@ -91,6 +94,7 @@ func TestPagesRender(t *testing.T) {
 					defer i18n.SetLocaleFunc(nil)
 					tt.SetLocale(lang)
 					tt.SetDark(dark)
+					a.changed()
 					tt.Frame()
 					want := pc.want(L.In(lang))
 					if !tt.HasText(want) {
@@ -116,12 +120,14 @@ func TestFirstRunShowsSetup(t *testing.T) {
 	a.setup.step = stepFolders
 	a.setup.remote, _ = a.client.RemoteFolders("")
 	a.setup.chosen["/Documents"] = true
+	a.changed()
 	tt.Frame()
 	if !tt.HasText(L.EncryptedUnsupported()) {
 		t.Fatal("an encrypted folder is not marked as unsupported")
 	}
 	shoot(t, tt, "setup-folders")
 	a.setup.step = stepStart
+	a.changed()
 	tt.Frame()
 	shoot(t, tt, "setup-start")
 }
@@ -144,7 +150,10 @@ func TestSetupEndToEnd(t *testing.T) {
 	dir := t.TempDir()
 	srv := &serverFolders{Mock: syncd.NewMock(false, nil), list: []syncd.RemoteFolder{{Path: "/Photos"}, {Path: "/Vault", Encrypted: true}}}
 	a := New(srv, dir)
-	a.later = func(fn func()) { fn() }
+	a.later = func(fn func()) {
+		fn()
+		a.changed()
+	}
 	a.async = func(fn func()) { fn() }
 	a.openURL = func(string) {}
 	a.Start()
@@ -230,7 +239,10 @@ func TestSetupEndToEnd(t *testing.T) {
 func TestNotificationSettingsPersist(t *testing.T) {
 	dir := t.TempDir()
 	a := New(syncd.NewMock(true, nil), dir)
-	a.later = func(fn func()) { fn() }
+	a.later = func(fn func()) {
+		fn()
+		a.changed()
+	}
 	a.async = func(fn func()) { fn() }
 	a.openSettings(spNotifications)
 	tt := ui.NewTester(a.view, 1200, 780)
@@ -288,7 +300,7 @@ func TestAllowDeletionsAsksFirst(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !a.confirm.open {
+	if !a.confirm.open.Peek() {
 		t.Fatal("no question before allowing the deletions")
 	}
 	shoot(t, tt, "activity-confirm-delete")
@@ -296,7 +308,7 @@ func TestAllowDeletionsAsksFirst(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if _, ok := pendingReview(m.Snapshot(), "f-photos"); a.confirm.open || !ok {
+	if _, ok := pendingReview(m.Snapshot(), "f-photos"); a.confirm.open.Peek() || !ok {
 		t.Fatal("cancel did not leave the proposal as it was")
 	}
 	if err := tt.Click(L.ActionAllowDeletions(142)); err != nil {
@@ -317,13 +329,13 @@ func TestAllowDeletionsAsksFirst(t *testing.T) {
 
 // clickRole clicks the control with a role and name, not a label beside
 // it with the same words (a Settings row's title and its switch).
-func clickRole(t *testing.T, tt *ui.Tester, r ui.Role, name string) {
+func clickRole(t *testing.T, tt *ui.Tester, r ui.AccessRole, name string) {
 	t.Helper()
 	e, ok := tt.AccessByRole(r, name)
 	if !ok {
 		t.Fatalf("no %q to click", name)
 	}
-	tt.ClickAt(e.Bounds.X+e.Bounds.W/2, e.Bounds.Y+e.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: e.Bounds.X + e.Bounds.W/2, Y: e.Bounds.Y + e.Bounds.H/2})
 }
 
 // TestPauseEverySwitch: Settings' Pause every folder pauses through SyncD
@@ -411,7 +423,10 @@ func (c *snapClient) Snapshot() syncd.Snapshot { return c.s }
 func snapApp(t *testing.T, s syncd.Snapshot) *App {
 	t.Helper()
 	a := New(&snapClient{Mock: syncd.NewMock(false, nil), s: s}, "")
-	a.later = func(fn func()) { fn() }
+	a.later = func(fn func()) {
+		fn()
+		a.changed()
+	}
 	a.async = func(fn func()) { fn() }
 	a.openURL = func(string) {}
 	a.Start()
@@ -476,6 +491,7 @@ func TestRealDaemonCapabilities(t *testing.T) {
 	}
 	shoot(t, tt, "real-overview")
 	a.page = pageNetwork
+	a.changed()
 	tt.Frame()
 	if tt.HasText(L.NetworkModeFixed()) || !tt.HasText(L.AutoUnavailable()) {
 		t.Fatal("automatic switching is offered without the capability")
@@ -485,6 +501,7 @@ func TestRealDaemonCapabilities(t *testing.T) {
 	}
 	shoot(t, tt, "real-network")
 	a.startAddFolders("acc")
+	a.changed()
 	tt.Frame()
 	if !tt.HasText(L.SyncPreview()) {
 		t.Fatal("adding folders does not say file sync is not yet supported")
@@ -526,6 +543,7 @@ func TestRefusedPasswordAsksToSignIn(t *testing.T) {
 		t.Fatal("no sign-in notice for a refused password")
 	}
 	a.page = pageFolders
+	a.changed()
 	tt.Frame()
 	if !tt.HasText(L.ReasonAuthRequired()) {
 		t.Fatal("the folder does not say why it waits")
@@ -567,7 +585,8 @@ func TestActivityKinds110(t *testing.T) {
 				own, other = other, own
 			}
 			for _, f := range []int{filterAll, own, other} {
-				a.filter = f
+				a.filter.Set(f)
+				a.changed()
 				tt.Frame()
 				if tt.HasText(c.want()) != (f != other) {
 					t.Errorf("filter %d: shown %v", f, f == other)
@@ -580,6 +599,7 @@ func TestActivityKinds110(t *testing.T) {
 				return
 			}
 			a.page = pageNetwork
+			a.changed()
 			tt.Frame()
 			if !tt.HasText(c.want()) || tt.HasText(L.NoSwitches()) {
 				t.Error("the failed switch is not among the recent switches")
@@ -665,6 +685,35 @@ func TestSize(t *testing.T) {
 	for b, want := range cases {
 		if got := size(b); got != want {
 			t.Errorf("size(%d) = %q, want %q", b, got, want)
+		}
+	}
+}
+
+// TestFlyout: the tray's flyout, a window of its own, shows the state and
+// the folders, and follows SyncD's state as the main window does: Pause
+// there pauses through SyncD and its button then offers Resume (INV-13).
+func TestFlyout(t *testing.T) {
+	for _, dark := range []bool{false, true} {
+		a, m := testApp(t, true)
+		tt := ui.NewTester(a.flyoutView, 380, 560)
+		tt.SetDark(dark)
+		tt.Frame()
+		for _, want := range []string{"Nextcloud MyGo", L.TrayFolders(), "Documents", L.TrayOpen(), L.ActionPause()} {
+			if !tt.HasText(want) {
+				t.Fatalf("the flyout does not show %q", want)
+			}
+		}
+		if dark {
+			shoot(t, tt, "tray-flyout-dark")
+		} else {
+			shoot(t, tt, "tray-flyout")
+		}
+		if err := tt.Click(L.ActionPause()); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		if !m.Snapshot().Daemon.AllPaused || !tt.HasText(L.ActionResume()) {
+			t.Fatal("Pause in the flyout did not pause, or its button did not follow")
 		}
 	}
 }
