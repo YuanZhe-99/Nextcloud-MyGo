@@ -219,4 +219,6 @@ The Mock's sample shows each of these states. With
 `SYNCD_TEST_EXE` set, `TestRealDaemonInterface` drives the interface against the compiled SyncD
 over the real pipe (setup on a fresh profile, pause, Diagnostics and its bundle, SyncD running
 after the interface closes; with `NEXTCLOUD_TEST_URL`, a browser sign-in started and cancelled).
-With `SCREENSHOT_DIR` set it writes each window as a PNG to compare with `design/`.
+The test queue signals a view update after each callback, just as `App.onMain` does, so the
+export result appears without another user action. With `SCREENSHOT_DIR` set the test writes
+each window as a PNG to compare with `design/`.

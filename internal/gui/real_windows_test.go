@@ -62,7 +62,8 @@ func startReal(t *testing.T, ctx context.Context) *realApp {
 	r.remote = syncd.ConnectRemote(ctx, profile, exe)
 	t.Cleanup(r.remote.Close)
 	r.App = New(r.remote, t.TempDir())
-	r.later = func(fn func()) { r.queue <- fn }
+	// Mirror onMain by notifying the view after each queued result.
+	r.later = func(fn func()) { r.queue <- r.act(fn) }
 	r.openURL = func(url string) { r.queue <- func() { r.opened = append(r.opened, url) } }
 	r.Start()
 	t.Cleanup(r.Stop)

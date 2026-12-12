@@ -143,5 +143,6 @@ generate` 生成 `locales/catalog_gen.go`。繁体中文和日文随后补充。
 变为已核验，界面不发出请求（从不调用 `endpoints.verify`）；过期的失败回执不会覆盖已核验的快照；三种信任状态彼此区分。`TestFlyout` 渲染托盘浮出面板并从中暂停。
 Mock 的示例数据展示了上述每种状态。设置 `SYNCD_TEST_EXE` 后，
 `TestRealDaemonInterface` 通过真实管道让界面驱动编译好的 SyncD（新 profile 显示首次设置、暂停、诊断及其支持包、界面关闭后
-SyncD 继续运行；设置 `NEXTCLOUD_TEST_URL` 时，还会启动并取消一次浏览器登录）。设置 `SCREENSHOT_DIR` 后，它会把每个窗口写成 PNG，
+SyncD 继续运行；设置 `NEXTCLOUD_TEST_URL` 时，还会启动并取消一次浏览器登录）。测试队列与 `App.onMain` 一样，
+在每个回调执行后通知视图更新，导出结果无需用户再次操作即可显示。设置 `SCREENSHOT_DIR` 后，它会把每个窗口写成 PNG，
 用于与 `design/` 对照。
