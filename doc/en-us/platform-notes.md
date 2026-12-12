@@ -15,6 +15,11 @@ to reload. Engine-linked tests still require a refused reload to retain the inst
 and retry. Go 1.27.4 formatting, vet, tests with default settings and `CGO_ENABLED=0`, MyGo vet,
 488-message catalog validation and the documentation mirror check passed.
 
+The patched Desktop v35.0.5 upstream suite passed 100/100 on native ARM64 (460.59 s) and
+100/100 on emulated x64 (674.38 s). Both builds resumed after the initial build timeout.
+The standard isolation filter excluded `UtilityTest` (startup registration) and `SyncCfApiTest`
+(shell integration). Neither was run separately in this pass.
+
 Engine-linked SyncD passed 25/25 contracts on native ARM64 (52.09 s) and emulated x64 (64.39 s).
 Both initially failed `SyncDOnDemandContracts` on Windows build 26300. After provider disconnect,
 even opening an ordinary child directory returned `0x801F0005`. A temporary connection without
