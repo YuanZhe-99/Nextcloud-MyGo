@@ -13,6 +13,8 @@ two derived native-vault slots: candidate and previous credential. The existing 
 folder IDs, root identities, journals and user pauses remain unchanged. A candidate must match the
 original UID, account root and every mapped root before installation. Engines are gated and drained
 before replacing the stable credential slot; a fresh same-endpoint epoch reloads the runtime.
+After a successful credential reload, SyncD retries alternate addresses blocked by the old credential
+with a fresh namespace check. TLS and identity quarantine remain in force.
 Before replacement, the previous credential is backed up and `prepared` is committed. A restart in
 that phase restores the previous credential; a committed `installed` phase keeps the verified new one.
 Neither path guesses which secret won an interrupted write. Candidate/backup slots remain durably

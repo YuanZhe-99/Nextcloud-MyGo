@@ -360,12 +360,15 @@ void Control::networkChanged(bool online) {
   ++powerGeneration_;
   if (!network_)
     return;
+  const bool wentOffline = network_->online && !online;
   network_->online = online;
   ++network_->generation;
 #ifdef SYNCD_WITH_ENGINE
   runtime_->networkChanged(network_->generation);
 #endif
   const auto now = network_->clock.elapsed();
+  if (wentOffline)
+    network_->nextOfflinePoll = now + 60000;
   for (auto &[account, state] : network_->accounts) {
     state.policy.networkChanged(now);
     state.businessSuccess = -30000;
@@ -382,8 +385,8 @@ void Control::networkChanged(bool online) {
 void Control::refreshNetwork(const QString &account) {
   if (!network_)
     return;
-  auto &state = network_->accounts[account];
   const auto binding = SwitchState(db_).binding(account);
+  auto &state = network_->accounts[account];
   const auto now = network_->clock.elapsed();
   if (state.epoch != binding.epoch) {
     state.epoch = binding.epoch;
@@ -426,9 +429,13 @@ void Control::refreshNetwork(const QString &account) {
                             q.value(2).toString(), q.value(3).toString()});
   q.finish();
   const auto identity = QJsonDocument(roots).toJson(QJsonDocument::Compact);
-  q.prepare("SELECT endpoint_id,base_url,'verified','internet' FROM accounts "
-            "WHERE id=? AND state='ready' UNION ALL SELECT id,base_url,state,"
-            "kind FROM endpoints WHERE account_id=? AND approved=1");
+  q.prepare("SELECT e.id,e.base_url,e.state,e.kind,b.reason FROM ("
+            "SELECT endpoint_id AS id,base_url,'verified' AS state,'internet' "
+            "AS kind FROM accounts WHERE id=? AND state='ready' UNION ALL "
+            "SELECT id,base_url,state,kind FROM endpoints WHERE account_id=? "
+            "AND approved=1) e LEFT JOIN endpoint_quarantine b ON "
+            "b.account_id=? AND b.endpoint_id=e.id");
+  q.addBindValue(account);
   q.addBindValue(account);
   q.addBindValue(account);
   execute(q);
@@ -441,26 +448,21 @@ void Control::refreshNetwork(const QString &account) {
     const auto signature = identity + server.toEncoded();
     if (node.identity != signature) {
       node.identity = signature;
+      node.config.endpointRevision = revision(signature);
       node.verified = false;
       node.next = now;
     }
     node.server = server;
-    QSqlQuery blocked(db_);
-    blocked.prepare("SELECT reason FROM endpoint_quarantine WHERE account_id=? "
-                    "AND endpoint_id=?");
-    blocked.addBindValue(account);
-    blocked.addBindValue(id);
-    execute(blocked);
+    const auto status = q.value(2).toString();
+    node.pending = status == "approved";
     node.config.approved = true;
-    node.config.enabled =
-        q.value(2).toString() != "rejected" && !blocked.next();
+    node.config.enabled = (node.pending || status == "verified") && q.isNull(4);
     node.config.tlsValid = node.verified;
     node.config.namespaceVerified = node.verified;
     // PLAN §8.4's default priorities: a preference among trusted addresses,
     // never a trust input.
     const auto kind = q.value(3).toString();
     node.config.priority = kind == "home" ? 90 : kind == "vpn" ? 70 : 50;
-    node.config.endpointRevision = revision(signature);
     node.config.bindingRevision = quint64(binding.epoch);
     node.config.policyRevision = state.policyRevision;
     state.policy.configure(id, node.config);
@@ -472,6 +474,36 @@ void Control::refreshNetwork(const QString &account) {
     } else
       ++it;
   }
+}
+
+void Control::publishVerification(const QString &account,
+                                  const EndpointPolicy::Ticket &ticket) {
+  auto &state = network_->accounts.at(account);
+  if (!state.policy.current(ticket))
+    return;
+  auto &node = state.nodes.at(ticket.endpoint);
+  if (node.pending) {
+    accountChange([&] {
+      QSqlQuery q(db_);
+      q.prepare("UPDATE endpoints SET state='verified' WHERE account_id=? "
+                "AND id=? AND approved=1 AND state='approved' AND NOT EXISTS "
+                "(SELECT 1 FROM endpoint_quarantine WHERE account_id=? "
+                "AND endpoint_id=?)");
+      q.addBindValue(account);
+      q.addBindValue(ticket.endpoint);
+      q.addBindValue(account);
+      q.addBindValue(ticket.endpoint);
+      execute(q);
+      if (q.numRowsAffected() != 1)
+        throw std::runtime_error("REVISION_CONFLICT");
+    });
+    node.pending = false;
+  }
+  node.verified = true;
+  node.config.tlsValid = node.config.namespaceVerified = true;
+  state.policy.configure(ticket.endpoint, node.config);
+  // A full-root check supplies no RTT or independent stability sample.
+  node.next = network_->clock.elapsed();
 }
 
 void Control::networkOutcome(const QString &account,
@@ -633,10 +665,33 @@ void Control::quarantineEndpoint(const QString &account,
 #endif
 }
 
+bool Control::NetworkAccount::allowsProbe(const QString &id) const {
+  const auto it = nodes.find(id);
+  if (it == nodes.end() || !it->second.config.enabled)
+    return false;
+  return authFailed.isEmpty() ||
+         (id != authFailed && !it->second.pending &&
+          (authAlternate.isEmpty() || authAlternate == id));
+}
+
+QStringList Control::NetworkAccount::dueProbes(qint64 now) const {
+  QStringList ids;
+  for (const auto &[id, node] : nodes)
+    if (node.next <= now && !node.inFlight && allowsProbe(id))
+      ids.append(id);
+  std::stable_sort(ids.begin(), ids.end(),
+                   [&](const QString &a, const QString &b) {
+                     return nodes.at(a).next < nodes.at(b).next;
+                   });
+  return ids;
+}
+
 void Control::evaluateNetwork() {
 #ifdef SYNCD_WITH_ENGINE
   if (!network_ || network_->evaluating || dispatching_ || storageFailed_ ||
       shutdown_ || !shutdownOperation_.isEmpty())
+    return;
+  if (!network_->due(network_->clock.elapsed()))
     return;
   QScopedValueRollback guard(network_->evaluating, true);
   try {
@@ -689,80 +744,53 @@ void Control::evaluateNetwork() {
       q.finish();
       if (phase == "prepared")
         continue;
-      // Offline hint suppresses fast work; native recovery or a low-frequency
-      // fallback restarts it.
-      if (!network_->online && now % 60000 >= 250)
-        continue;
-      QStringList probeIds;
-      for (const auto &[id, node] : state.nodes)
-        probeIds.append(id);
-      for (const auto &id : probeIds) {
+      for (const auto &id : state.dueProbes(now)) {
         if (throttleRemaining(account) > 0)
           break;
-        const auto candidate = state.nodes.find(id);
-        if (candidate == state.nodes.end())
-          continue;
-        auto &node = candidate->second;
         if (network_->probes >= 4 || state.probes >= 2)
           break;
-        if (!node.config.enabled || node.next > now || node.inFlight)
+        if (!state.allowsProbe(id))
           continue;
-        if (!state.authFailed.isEmpty() && id != state.authFailed) {
-          if (state.authAlternate.isEmpty())
-            state.authAlternate = id;
-          if (state.authAlternate != id)
-            continue;
-        }
+        auto &node = state.nodes.at(id);
         if (id == state.active && state.businessSuccess >= 0 &&
             now - state.businessSuccess < 30000 && node.verified)
           continue;
         auto ticket = state.policy.beginProbe(id, now);
         if (!ticket)
           continue;
+        if (!state.authFailed.isEmpty())
+          state.authAlternate = id;
         if (!node.verified) {
-          const auto generation = network_->generation,
-                     policy = state.policyRevision;
-          const auto signature = node.identity;
-          const auto epoch = node.config.bindingRevision;
           QString reason;
           qint64 retryAfterMs = 0;
           try {
-            verifySwitchTarget(account, id);
+            verifySwitchTarget(account, id, &*ticket);
           } catch (const std::exception &e) {
             if (const auto *metadata = dynamic_cast<const MetadataError *>(&e))
               retryAfterMs = metadata->retryAfterMs;
             reason = QString::fromUtf8(e.what());
           }
-          refreshNetwork(account);
-          const auto found = state.nodes.find(id);
-          if (found == state.nodes.end())
-            continue;
-          auto &verified = found->second;
-          if (generation != network_->generation ||
-              policy != state.policyRevision ||
-              signature != verified.identity ||
-              epoch != verified.config.bindingRevision)
-            continue;
-          // Updating the verified config invalidates the old ticket; publish
-          // only to a new matching one.
+          // Nested metadata loops can remove the entire account or start a
+          // manual check. Discard the old scheduling pass in either case.
+          if (!network_->accounts.contains(account))
+            return;
+          if (!probeAllowed(account, *ticket) ||
+              endpointChecks_.contains(account)) {
+            state.policy.abandon(*ticket);
+            return;
+          }
           if (reason.isEmpty()) {
-            verified.verified = true;
-            verified.config.tlsValid = true;
-            verified.config.namespaceVerified = true;
-            state.policy.configure(id, verified.config);
-            verified.next = now;
-            break; // A full-root check is not a lightweight RTT/independent
-                   // stability sample.
+            publishVerification(account, *ticket);
+            break;
           }
           if (reason == "REMOTE_ROOT_UNAVAILABLE" ||
               reason == "UNSUPPORTED_CAPABILITY" ||
               reason == "UNSUPPORTED_FOLDER_MODE") {
             state.policy.abandon(*ticket);
-            verified.next = network_->clock.elapsed() + 60000;
+            state.nodes.at(id).next = network_->clock.elapsed() + 60000;
             break;
           }
-          if (ticket)
-            networkOutcome(account, *ticket, reason, retryAfterMs);
+          networkOutcome(account, *ticket, reason, retryAfterMs);
           break; // full-root verification is serialized and never multiplied by
                  // nested event loops
         }
@@ -861,7 +889,12 @@ bool Control::probeAllowed(const QString &account,
     return false;
   try {
     refreshNetwork(account);
-    return network_->accounts.at(account).policy.current(ticket);
+    auto &state = network_->accounts.at(account);
+    if (!state.policy.current(ticket) || !state.allowsProbe(ticket.endpoint))
+      return false;
+    if (!state.authFailed.isEmpty())
+      state.authAlternate = ticket.endpoint;
+    return true;
   } catch (const std::exception &e) {
     if (QString::fromUtf8(e.what()) == "INTERNAL_ERROR")
       stopForStorageFailure();

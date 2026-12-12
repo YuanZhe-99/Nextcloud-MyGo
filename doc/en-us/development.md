@@ -187,7 +187,11 @@ binding and policy unchanged and the receipt failed. It then releases the upload
 and requires the switch to happen and be recorded, then removes the account and the user. Before the
 fix the request disappeared without any record and the run stopped at its outcome step.
 
-`-Scenario slow-server` makes the relay answer every client flight 1.5 s late
+`-Scenario network-lifetime` can use the disposable relay to remove an address during a nested
+check and verify that no further credentialed capability request follows. `-Scenario slow-server`
+first drops the alternate after public staging. It requires the snapshot to move from pending to
+verified on recovery without a manual RPC and checks that the failed approval receipt is unchanged.
+It then makes the relay answer every client flight 1.5 s late
 (`NetworkTunnel::setReplyDelay`; a health probe on a fresh connection then takes about 4.5 s) and
 requires both addresses to stay healthy: a reachable server that is slow to answer is not
 `NETWORK_UNAVAILABLE`. Before `metadataDeadline` it failed within 15 s.
@@ -331,8 +335,8 @@ root is trusted only inside each acceptance process (`SYNCD_TEST_CA_*`); no trus
 file or proxy setting changes, and TLS checks stay on. Clients address the server as
 `primary.syncd.test` and `alternate.syncd.test` through the fixture relay, the cleanup step and the
 `lifetime` case use the direct loopback origin. The tier needs no private server.
-`-ServerVersion` picks the server release (default `35.0.3`, the latest); run it with the newest
-release of the previous supported major too (`-ServerVersion 34.0.6` on 2026-11-13: passed on ARM64
+`-ServerVersion` picks the server release (default `35.0.4`). Also run the previous supported major
+with `-ServerVersion 34.0.7`. Earlier results (`-ServerVersion 34.0.6` on 2026-11-13: passed on ARM64
 in 484.4 s). With 35.0.3 the ARM64 tier passed in 512.7 s on its third run; the first two each
 stopped at one case under the six lanes' load (`data: revocation`, then `file safety, 100
 deletions`, each failing at its first request), and each of those passed alone three times. On

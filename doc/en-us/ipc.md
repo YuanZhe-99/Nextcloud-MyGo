@@ -253,8 +253,11 @@ permission cannot bypass an existing runtime/recovery gate.
 Endpoint registration uses durable staged records in Control schema 4. `endpoints.stage` performs
 an unauthenticated HTTPS status probe; its immutable staging ID binds the displayed URL for ten
 minutes. `endpoints.approveOrigin` durably records explicit credential permission before starting
-read-only UID/DAV-root verification; `endpoints.verify` retries an already approved endpoint.
-All mapped roots, including paused folders, must match. Registration never changes the active
+read-only verification. Initial approval, `endpoints.verify` and automatic retries check UID,
+capabilities, DAV identity and read permission on the home and all mapped roots, including paused
+folders. After a transient failure or restart, a successful automatic retry publishes `verified`
+through the regular snapshot event, leaving the earlier operation receipt intact. TLS and identity
+quarantine still require explicit review. Registration never changes the active
 endpoint. Restart invalidates unfinished operations and staged/verified results; approved origins
 remain approved but require fresh verification. `endpoints.remove` refuses active probes and the
 canonical endpoint. These operations do not enable automatic switching.

@@ -618,7 +618,10 @@
     }
   },
   "serverTests": {
-    "latestStableTagChecked": "v35.0.2",
+    "baselineCheckedAt": "2026-12-12",
+    "latestStableTagChecked": "v35.0.4",
+    "previousSupportedMajorTagChecked": "v34.0.7",
+    "disposableServerVersionsInstalled": ["35.0.4", "34.0.7"],
     "observedStatusVersion": "35.0.2",
     "readOnlyDavRootProbe": "207-with-collection-oc-id-and-oc-fileid",
     "authenticatedAcceptanceExecuted": true,

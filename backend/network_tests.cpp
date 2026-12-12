@@ -22,6 +22,53 @@
 /// NetworkTestAccess checks frozen publication and durable policy without
 /// introducing runtime bypass flags.
 struct NetworkTestAccess {
+  /// probeOrder covers bounded scheduling and the N16/17 credential boundary.
+  static bool probeOrder() {
+    Control::NetworkAccount state;
+    state.nodes["active"].next = 30;
+    state.nodes["vpn"].next = 20;
+    state.nodes["wan"].next = 10;
+    state.nodes["wan"].pending = true;
+    state.nodes["blocked"].config.enabled = false;
+    if (state.dueProbes(25) != QStringList{"wan", "vpn"})
+      return false;
+    state.authFailed = "active";
+    if (state.dueProbes(30) != QStringList{"vpn"})
+      return false;
+    state.authAlternate = "vpn";
+    state.nodes["wan"].pending = false;
+    return state.dueProbes(30) == QStringList{"vpn"};
+  }
+  /// offlineDeadline checks delayed Windows ticks and prompt online recovery.
+  static bool offlineDeadline() {
+    Control::NetworkState state;
+    state.online = false;
+    state.nextOfflinePoll = 60000;
+    const bool delayed = !state.due(59999) && state.due(61789) &&
+                         !state.due(120000) && state.due(122000);
+    state.online = true;
+    return delayed && state.due(122001);
+  }
+  /// publish exercises durable publication with current and stale probe tickets
+  /// independently of the real-server identity test (INV-04/06).
+  static bool publish(Control &c, const QString &account, const QString &id) {
+    c.refreshNetwork(account);
+    auto &policy = c.network_->accounts.at(account).policy;
+    const auto stale = policy.beginProbe(id, 0);
+    if (!stale)
+      return false;
+    policy.networkChanged(1);
+    const auto revision = c.revision_;
+    c.publishVerification(account, *stale);
+    if (c.revision_ != revision)
+      return false;
+    const auto current = policy.beginProbe(id, 2001);
+    if (!current)
+      return false;
+    c.publishVerification(account, *current);
+    c.publishVerification(account, *current);
+    return c.revision_ == revision + 1 && !policy.health(id, 2001).fresh;
+  }
   /// metadata delivers the same typed failure consumed by full verification
   /// before any generic exception/string normalization (N18).
   static void metadata(Control &c, const QString &account, qint64 delay) {
@@ -625,6 +672,13 @@ void kindPriorities() {
               "address kind priority drifted from PLAN §8.4");
     require(NetworkTestAccess::priority(c, account, primary) == 50,
             "sign-in address priority drifted from PLAN §8.4");
+    sql(db, "UPDATE endpoints SET state='approved'");
+    require(NetworkTestAccess::publish(c, account, ids.last()),
+            "automatic verification accepted stale or duplicate evidence");
+    require(q.exec("SELECT id FROM endpoints WHERE state='verified'") &&
+                q.next() && q.value(0) == ids.last() && !q.next(),
+            "automatic verification did not persist exactly one address");
+    q.finish();
     db.close();
   }
   db = {};
@@ -812,6 +866,10 @@ int main(int argc, char **argv) {
     hardBusinessFailures();
     recoveringProbes();
     kindPriorities();
+    require(NetworkTestAccess::probeOrder(),
+            "probe scheduling lost fairness or the single bound alternate");
+    require(NetworkTestAccess::offlineDeadline(),
+            "delayed offline tick skipped or duplicated fallback probes");
     nativeResume();
     requestConstraints();
     std::puts(

@@ -123,6 +123,10 @@ private:
   /// sets its default priority (home 90, vpn 70, internet 50; PLAN §8.4),
   /// never its trust.
   void refreshNetwork(const QString &account);
+  /// publishVerification accepts only current automatic all-root evidence.
+  /// Notes: never clears quarantine or rewrites a manual receipt (INV-04/06).
+  void publishVerification(const QString &account,
+                           const EndpointPolicy::Ticket &ticket);
   /// networkOutcome consumes only a matching generation/revision-bound health
   /// result.
   void networkOutcome(const QString &account,
@@ -191,7 +195,7 @@ private:
     QUrl server;
     QByteArray identity;
     qint64 next = 0;
-    bool verified = false, inFlight = false;
+    bool verified = false, inFlight = false, pending = false;
   };
   /// NetworkAccount separates selection history from persistent configuration
   /// and engine lifetime.
@@ -206,6 +210,11 @@ private:
     bool networkBlocked = false;
     std::map<QString, quint64> businessCounts;
     qint64 epoch = -1;
+    /// dueProbes orders eligible work by age across bounded probe slots.
+    QStringList dueProbes(qint64 now) const;
+    /// allowsProbe limits an authentication failure to one previously bound
+    /// alternate. Pending addresses cannot be used to test credentials (N16/17).
+    bool allowsProbe(const QString &id) const;
   };
   /// NetworkState owns monotonic evaluation and native notification lifetime.
   struct NetworkState {
@@ -216,6 +225,16 @@ private:
     quint64 generation = 0;
     int probes = 0;
     bool online = true, evaluating = false;
+    qint64 nextOfflinePoll = 0;
+    /// due admits a single fallback pass after a delayed offline tick.
+    bool due(qint64 now) {
+      if (online)
+        return true;
+      if (now < nextOfflinePoll)
+        return false;
+      nextOfflinePoll = now + 60000;
+      return true;
+    }
   };
   std::unique_ptr<NetworkState> network_;
   QElapsedTimer constraintClock_;
@@ -276,7 +295,8 @@ private:
                      QDeadlineTimer deadline, bool recovering);
   /// verifySwitchTarget checks current origin consent, UID, home and all
   /// registered roots without writes.
-  QUrl verifySwitchTarget(QString account, QString endpoint);
+  QUrl verifySwitchTarget(QString account, QString endpoint,
+                          const EndpointPolicy::Ticket *probe = nullptr);
   /// probeAllowed rechecks durable consent and the exact in-flight context
   /// before a credentialed probe step.
   bool probeAllowed(const QString &account,

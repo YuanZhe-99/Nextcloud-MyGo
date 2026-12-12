@@ -4,8 +4,16 @@
 
 Read this section first; everything below it is the dated record, newest first.
 
-The backend is **not complete** and no milestone has passed its exit criteria. Product 0.1.1,
-protocol 1.11, Control schema 12, Desktop v35.0.3 with twenty-three recorded patches.
+The backend is **not complete** and no milestone has passed its exit criteria. Product 0.1.4,
+protocol 1.13, Control schema 13, Desktop v35.0.5 with twenty-three recorded patches.
+
+B09/B10 automatic verification retries approved addresses after transient failures. Only a current
+check of the UID, capabilities, home and all mapped roots can publish `approved` → `verified` in
+the Control DB and snapshot. Manual operations retain their own receipts. Quarantined addresses
+require explicit review. After an active address rejects authentication, only one previously verified
+alternate may be probed. The oldest due probes run first. Each refresh joins quarantine records in
+one query and reuses unchanged identity hashes. Windows offline fallback uses a monotonic
+deadline so delayed timer ticks cannot skip a retry. Resume and network changes invalidate old probes.
 
 Built and verified on native ARM64 and emulated x64 (evidence in [platform notes](platform-notes.md)):
 

@@ -21,6 +21,27 @@ QJsonObject failure(const QString &reason) {
           {"message", "Endpoint operation could not be completed"},
           {"data", QJsonObject{{"reasonCode", reason}}}};
 }
+/// endpointReason exposes only known endpoint failures in operation receipts.
+QString endpointReason(const std::exception &error) {
+  const auto reason = QString::fromUtf8(error.what());
+  static const QStringList known{"NOT_FOUND",
+                                 "CANCELLED",
+                                 "AUTH_REQUIRED",
+                                 "TLS_ERROR",
+                                 "ENDPOINT_UNTRUSTED",
+                                 "ENDPOINT_IDENTITY_MISMATCH",
+                                 "NETWORK_UNAVAILABLE",
+                                 "INVALID_SERVER_RESPONSE",
+                                 "PERMISSION_DENIED",
+                                 "REMOTE_LOCKED",
+                                 "SERVER_THROTTLED",
+                                 "CREDENTIALS_LOCKED",
+                                 "REVISION_CONFLICT",
+                                 "REMOTE_ROOT_UNAVAILABLE",
+                                 "UNSUPPORTED_CAPABILITY",
+                                 "UNSUPPORTED_FOLDER_MODE"};
+  return known.contains(reason) ? reason : QStringLiteral("INTERNAL_ERROR");
+}
 /// roots reads the exact registered namespace, including paused folders, for
 /// stale-result detection.
 QJsonArray roots(QSqlDatabase db, const QString &account) {
@@ -37,7 +58,8 @@ QJsonArray roots(QSqlDatabase db, const QString &account) {
 }
 } // namespace
 
-QUrl Control::verifySwitchTarget(QString account, QString endpoint) try {
+QUrl Control::verifySwitchTarget(QString account, QString endpoint,
+                                 const EndpointPolicy::Ticket *probe) try {
   if (throttleRemaining(account) > 0)
     throw std::runtime_error("SERVER_THROTTLED");
   const auto base = SwitchState(db_).target(account, endpoint);
@@ -58,6 +80,9 @@ QUrl Control::verifySwitchTarget(QString account, QString endpoint) try {
     if (throttleRemaining(account) > 0)
       throw std::runtime_error("SERVER_THROTTLED");
     if (storageFailed_ || shutdown_ || !shutdownOperation_.isEmpty())
+      throw std::runtime_error("CANCELLED");
+    if (probe &&
+        (endpointChecks_.contains(account) || !probeAllowed(account, *probe)))
       throw std::runtime_error("CANCELLED");
     if (SwitchState(db_).target(account, endpoint) != base ||
         roots(db_, account) != bindings)
@@ -84,8 +109,10 @@ QUrl Control::verifySwitchTarget(QString account, QString endpoint) try {
   for (const auto &entry : bindings) {
     validate();
     const auto binding = entry.toArray();
-    const auto found = readCollections(base, uid, login, credential,
-                                       binding[1].toString(), false);
+    const auto path = binding[1].toString();
+    const auto found = path == "/" ? home
+                                   : readCollections(base, uid, login,
+                                                     credential, path, false);
     if (found.front().identity != binding[2].toString() ||
         found.front().encrypted)
       throw std::runtime_error("ENDPOINT_IDENTITY_MISMATCH");
@@ -319,25 +346,7 @@ QJsonObject Control::endpointMutation(const QString &method,
               if (network_ && generation != network_->generation)
                 throw std::runtime_error("REVISION_CONFLICT");
             } catch (const std::exception &e) {
-              const QString value = QString::fromUtf8(e.what());
-              const QStringList known{"AUTH_REQUIRED",
-                                      "CREDENTIALS_LOCKED",
-                                      "TLS_ERROR",
-                                      "ENDPOINT_UNTRUSTED",
-                                      "ENDPOINT_IDENTITY_MISMATCH",
-                                      "NETWORK_UNAVAILABLE",
-                                      "PERMISSION_DENIED",
-                                      "REMOTE_LOCKED",
-                                      "SERVER_THROTTLED",
-                                      "INVALID_SERVER_RESPONSE",
-                                      "REVISION_CONFLICT",
-                                      "REMOTE_ROOT_UNAVAILABLE",
-                                      "UNSUPPORTED_CAPABILITY",
-                                      "UNSUPPORTED_FOLDER_MODE",
-                                      "CANCELLED",
-                                      "NOT_FOUND"};
-              reason = known.contains(value) ? value
-                                             : QStringLiteral("INTERNAL_ERROR");
+              reason = endpointReason(e);
             }
             endpointChecks_.erase(canonical);
             try {
@@ -526,12 +535,10 @@ void Control::probeEndpoint(const QString &id, const QString &operation,
   QString reason;
   QJsonObject result;
   QString account;
-  QJsonArray bindings;
   try {
     QSqlQuery q(db_);
-    q.prepare("SELECT "
-              "e.account_id,e.base_url,e.approved,a.base_url,a.uid,a.root_id,a."
-              "login_name,a.credential_ref FROM endpoints e JOIN accounts a ON "
+    q.prepare("SELECT e.account_id,e.base_url,e.approved,a.base_url "
+              "FROM endpoints e JOIN accounts a ON "
               "a.id=e.account_id WHERE e.id=? AND e.operation_id=? AND "
               "a.state='ready'");
     q.addBindValue(id);
@@ -545,9 +552,6 @@ void Control::probeEndpoint(const QString &id, const QString &operation,
     const auto base = canonicalServer(q.value(1).toString()),
                main = canonicalServer(q.value(3).toString());
     const bool approved = q.value(2).toBool();
-    const auto uid = q.value(4).toString(), root = q.value(5).toString(),
-               login = q.value(6).toString(),
-               credential = q.value(7).toString();
     q.finish();
     if (shutdown_ || !shutdownOperation_.isEmpty())
       throw std::runtime_error("CANCELLED");
@@ -571,56 +575,24 @@ void Control::probeEndpoint(const QString &id, const QString &operation,
       result.insert("url", base.toString());
       result.insert("sameVersion", same);
     } else {
-      if (!approved || credential != credentialReference(account))
+      if (!approved)
         throw std::runtime_error("ENDPOINT_UNTRUSTED");
-      bindings = roots(db_, account);
-      const auto ocs = readServerJson(base, "ocs/v2.php/cloud/user?format=json",
-                                      login, credential)
-                           .value("ocs")
-                           .toObject();
-      const int code = ocs.value("meta").toObject().value("statuscode").toInt();
-      if ((code != 100 && code != 200) ||
-          ocs.value("data").toObject().value("id").toString() != uid)
-        throw std::runtime_error("ENDPOINT_IDENTITY_MISMATCH");
-      if (storageFailed_ || shutdown_ || !shutdownOperation_.isEmpty())
-        throw std::runtime_error("CANCELLED");
-      const auto home =
-          readCollections(base, uid, login, credential, "/", false);
-      if (home.front().identity != root || home.front().encrypted)
-        throw std::runtime_error("ENDPOINT_IDENTITY_MISMATCH");
-      for (const auto &entry : bindings) {
-        if (throttleRemaining(account) > 0)
-          throw std::runtime_error("SERVER_THROTTLED");
-        if (shutdown_ || !shutdownOperation_.isEmpty())
-          throw std::runtime_error("CANCELLED");
-        const auto binding = entry.toArray();
-        const auto found = readCollections(base, uid, login, credential,
-                                           binding[1].toString(), false);
-        if (found.front().identity != binding[2].toString() ||
-            found.front().encrypted)
-          throw std::runtime_error("ENDPOINT_IDENTITY_MISMATCH");
-      }
-      if (roots(db_, account) != bindings)
+      const auto generation = network_ ? network_->generation : 0;
+      if (verifySwitchTarget(account, id) != base ||
+          (network_ && generation != network_->generation))
         throw std::runtime_error("REVISION_CONFLICT");
       result = {{"endpointId", id}};
     }
   } catch (const std::exception &e) {
     try {
-      metadataFailed(account, e);
+      // verifySwitchTarget already handled authenticated throttling.
+      if (!authenticated)
+        metadataFailed(account, e);
     } catch (...) {
       stopForStorageFailure();
       return;
     }
-    reason = QString::fromUtf8(e.what());
-    const QStringList known{"NOT_FOUND",           "CANCELLED",
-                            "AUTH_REQUIRED",       "TLS_ERROR",
-                            "ENDPOINT_UNTRUSTED",  "ENDPOINT_IDENTITY_MISMATCH",
-                            "NETWORK_UNAVAILABLE", "INVALID_SERVER_RESPONSE",
-                            "PERMISSION_DENIED",   "REMOTE_LOCKED",
-                            "SERVER_THROTTLED",    "CREDENTIALS_LOCKED",
-                            "REVISION_CONFLICT",   "REMOTE_ROOT_UNAVAILABLE"};
-    if (!known.contains(reason))
-      reason = "INTERNAL_ERROR";
+    reason = endpointReason(e);
   }
   try {
     accountChange([&] {

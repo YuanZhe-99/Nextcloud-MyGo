@@ -154,7 +154,9 @@ R05）。它再次登录夹具用户并要求得到 `ACCOUNT_EXISTS`，用随机
 配额，使下一次上传为 `REMOTE_QUOTA_EXCEEDED`，再次请求并要求切换发生且被记录，最后移除账号和用户。
 修复之前，请求消失且没有任何记录，运行停在其结果一步。
 
-`-Scenario slow-server` 让中继对客户端的每一轮发送都晚 1.5 秒应答（`NetworkTunnel::setReplyDelay`；新连接上的
+`-Scenario network-lifetime` 可通过临时中继在嵌套检查中移除地址，确认之后不再向该地址发送带凭据的能力请求。
+`-Scenario slow-server` 先在公开暂存后断开备用地址，要求网络恢复后快照能自动从待验证变为已验证，
+不依赖手动 RPC，并检查失败的批准回执保持原样。接着让中继对客户端的每一轮发送都晚 1.5 秒应答（`NetworkTunnel::setReplyDelay`；新连接上的
 一次健康探测因此约需 4.5 秒），并要求两个地址都保持健康：可达但应答缓慢的服务器不是 `NETWORK_UNAVAILABLE`。
 引入 `metadataDeadline` 之前，它在 15 秒内失败。
 
@@ -263,8 +265,8 @@ SyncD 共有 25 个 CTest 目标。`SyncDEngineContracts`（`backend/engine_test
 夹具本地根证书和管理员密码在此之前保存在被忽略的 `build/test-server-<id>/` 中。该根证书只在各验收进程内部受信任
 （`SYNCD_TEST_CA_*`）；不修改任何信任存储、hosts 文件或代理设置，TLS 检查始终开启。客户端通过夹具中继以
 `primary.syncd.test` 和 `alternate.syncd.test` 访问服务器，清理步骤和 `lifetime` 用例使用直接回环源。
-该层不需要私有服务器。`-ServerVersion` 选择服务器版本（默认 `35.0.3`，即最新版）；也要用上一个受支持主版本的
-最新发行版运行（2026-11-13 使用 `-ServerVersion 34.0.6`：ARM64 通过，用时 484.4 秒）。使用 35.0.3 时，ARM64 层在第三次运行时
+该层不需要私有服务器。`-ServerVersion` 选择服务器版本（默认 `35.0.4`）；还要用 `-ServerVersion 34.0.7` 测试上一个受支持主版本。
+此前的测试（2026-11-13 使用 `-ServerVersion 34.0.6`：ARM64 通过，用时 484.4 秒）。使用 35.0.3 时，ARM64 层在第三次运行时
 以 512.7 秒通过；前两次在六个通道的负载下各停在一个用例（先是 `data: revocation`，然后是 `file safety, 100 deletions`，
 都失败在各自的第一个请求），这两个用例单独运行各通过三次。使用 35.0.2 时，默认的 ARM64 层连续三次通过，用时 483.6、502.2 和
 539.0 秒（容器启动 66.1–105.9 秒，单独运行的 `maintenance` 67.5–68.1 秒）；`-Extended` 用时 566.3 秒，

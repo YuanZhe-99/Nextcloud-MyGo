@@ -998,6 +998,23 @@ int main(int argc, char **argv) {
       require(underSyncRoot(foreign), "foreign sync root was touched");
     }
 
+    step("a sharing violation keeps the registration for retry (INV-07)");
+    {
+      auto connection = std::make_unique<OnDemandRoot>(identity, root, "/",
+                                                       account, &journal);
+      const auto path = QDir::toNativeSeparators(root + "/populated");
+      const auto held = CreateFileW(
+          reinterpret_cast<LPCWSTR>(path.utf16()), FILE_LIST_DIRECTORY,
+          FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+          FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+      require(held != INVALID_HANDLE_VALUE, "could not hold child directory");
+      const auto close = qScopeGuard([&] { CloseHandle(held); });
+      connection.reset();
+      require(OnDemandRoot::unregister(root, identity) ==
+                      "LOCAL_ROOT_UNAVAILABLE" &&
+                  hasKey(syncRootKey(identity)) && underSyncRoot(root),
+              "incomplete release discarded the registration");
+    }
     step("unregistration releases everything it owns");
     require(OnDemandRoot::unregister(root, identity).isEmpty(),
             "unregistration failed");

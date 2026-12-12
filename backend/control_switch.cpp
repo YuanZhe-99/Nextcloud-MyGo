@@ -309,6 +309,7 @@ void Control::advanceSwitch(const QString &account, qint64 epoch,
     const auto login = q.value(0).toString();
     q.finish();
     runtime_->rebindAccount(account, server, quint64(epoch), login);
+    QString cause;
     accountChange([&] {
       q.prepare("SELECT from_id,cause FROM switch_context WHERE account_id=? "
                 "AND epoch=?");
@@ -317,7 +318,8 @@ void Control::advanceSwitch(const QString &account, qint64 epoch,
       execute(q);
       if (!q.next())
         throw std::runtime_error("INTERNAL_ERROR");
-      const auto from = q.value(0).toString(), cause = q.value(1).toString();
+      const auto from = q.value(0).toString();
+      cause = q.value(1).toString();
       q.finish();
       if (from != target)
         recordActivity(account, {}, "switched", 1, from, target,
@@ -340,17 +342,20 @@ void Control::advanceSwitch(const QString &account, qint64 epoch,
       state.policy.reviewed(target);
       state.authFailed.clear();
       state.authAlternate.clear();
+      if (cause == "credentialReload") {
+        state.policy.credentialsRenewed();
+        for (auto &[id, node] : state.nodes) {
+          if (id == target)
+            continue;
+          node.verified = false;
+          node.next = 0;
+        }
+      }
     }
     runtime_->credentialsRenewed(account); // All target roots and the installed
                                            // credential were freshly verified.
-    q.prepare(
-        "SELECT cause FROM switch_context WHERE account_id=? AND epoch=?");
-    q.addBindValue(account);
-    q.addBindValue(epoch);
-    execute(q);
-    if (q.next() && q.value(0) != "credentialReload")
+    if (cause != "credentialReload")
       runtime_->endpointVerified(account);
-    q.finish();
     runtime_->resumeAccount(account);
   } catch (const std::exception &e) {
     try {

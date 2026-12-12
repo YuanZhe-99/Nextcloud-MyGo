@@ -660,7 +660,7 @@ void networkAcceptance(const QString &scenario) {
   const bool relayed =
       activeTransfers || multi || slow || dataSafety || dataRecover ||
       switching || soak ||
-      (scenario == "network" &&
+      ((scenario == "network" || lifetimeOnly) &&
        qEnvironmentVariableIsSet("NEXTCLOUD_TEST_CLEANUP_URL"));
   if (relayed && qEnvironmentVariableIsSet("NEXTCLOUD_TEST_CLEANUP_URL"))
     NetworkTunnel::setTarget(
@@ -926,8 +926,36 @@ void networkAcceptance(const QString &scenario) {
           "real alternate public probe failed");
   const auto staging =
       receipt.value("result").toObject().value("id").toString();
+  // Simulate a WAN outage between public staging and the first approved
+  // credentialed check. Recovery must publish without an endpoints.verify RPC.
+  if (slow)
+    faults->failAlternate = true;
   receipt =
       settled(c, call(c, "endpoints.approveOrigin", {{"stagingId", staging}}));
+  if (slow) {
+    const auto verification = [&] {
+      const auto endpoints = c.projection()
+                                 .value("snapshot")
+                                 .toObject()
+                                 .value("endpoints")
+                                 .toArray();
+      for (const auto &entry : endpoints)
+        if (entry.toObject().value("id") == staging)
+          return entry.toObject().value("verified").toString();
+      return QString{};
+    };
+    require(receipt.value("state") == "failed" && verification() == "pending",
+            "unavailable approved address did not stay pending");
+    faults->failAlternate = false;
+    NetworkTestAccess::changed(c);
+    waitFor([&] { return verification() == "verified"; },
+            "automatic verification did not publish recovered address");
+    require(call(c, "operations.get",
+                 {{"operationId", receipt.value("operationId")}})
+                    .value("result")
+                    .toObject() == receipt,
+            "automatic verification rewrote the approval receipt");
+  }
   if (wrongInstance) {
     require(
         receipt.value("state") == "failed" &&
@@ -985,10 +1013,11 @@ void networkAcceptance(const QString &scenario) {
               "canonical binding");
     return;
   }
-  require(receipt.value("state") == "succeeded",
+  require(slow || receipt.value("state") == "succeeded",
           "real approved alternate root verification failed");
   const auto target =
-      receipt.value("result").toObject().value("endpointId").toString();
+      slow ? staging
+           : receipt.value("result").toObject().value("endpointId").toString();
   require(!target.isEmpty(), "approved alternate ID absent");
   if (soak) {
     runSoak(soakControls(account, primary, target));
@@ -1090,8 +1119,8 @@ void networkAcceptance(const QString &scenario) {
     NetworkTunnel::setReplyDelay(0);
     require(!failed, "a slow but reachable server was classified unavailable");
     settled(c, call(c, "daemon.shutdown", {{"reason", "user"}}));
-    std::puts("PASS a server answering 1.5 s late per request stays healthy "
-              "on both addresses");
+    std::puts("PASS automatic recovery after interrupted approval preserves "
+              "the receipt and both addresses stay healthy with 1.5 s delay");
     return;
   }
   if (lifetimeOnly) {

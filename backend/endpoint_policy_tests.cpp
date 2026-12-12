@@ -219,6 +219,14 @@ void hardFailures() {
       require(!p.beginProbe("one", 1000000) &&
                   p.choose(1000000, "one").endpoint.isEmpty(),
               "time or configuration changes cleared a hard failure");
+      p.credentialsRenewed();
+      const auto retry = p.beginProbe("one", 1000000);
+      require(retry.has_value() ==
+                      (failure == EndpointPolicy::Outcome::AuthFailure) &&
+                  !p.health("one", 1000000).fresh,
+              "credential reload failed to isolate auth from security blocks");
+      if (retry)
+        p.abandon(*retry);
       p.reviewed("one");
       sample(p, "one", 1000000);
       if (open) {

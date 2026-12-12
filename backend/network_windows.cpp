@@ -58,7 +58,9 @@ struct NetworkMonitor::State {
               reinterpret_cast<CREATESTRUCTW *>(lparam)->lpCreateParams));
     auto *state =
         reinterpret_cast<State *>(GetWindowLongPtrW(window, GWLP_USERDATA));
-    if (message == WM_POWERBROADCAST && state) {
+    if (message == WM_POWERBROADCAST && state &&
+        (wparam == PBT_APMSUSPEND || wparam == PBT_APMRESUMEAUTOMATIC ||
+         wparam == PBT_APMRESUMESUSPEND || wparam == PBT_APMRESUMECRITICAL)) {
       state->dirty.store(true);
       return TRUE;
     }
@@ -153,7 +155,9 @@ void NetworkMonitor::poll() {
     }
   }
   std::sort(parts.begin(), parts.end());
-  QByteArray joined;
+  // A failed enumeration and a successful empty list both have zero parts.
+  // Their retry hints differ, so recovery must still reach the control thread.
+  QByteArray joined(1, online ? '1' : '0');
   for (const auto &part : parts)
     joined.append(part);
   const auto hash =

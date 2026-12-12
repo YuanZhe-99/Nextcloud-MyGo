@@ -21,6 +21,10 @@ void EndpointPolicy::reviewed(const QString &id) {
   e.lastSuccess = -1;
   e.inFlight.reset();
 }
+void EndpointPolicy::credentialsRenewed() {
+  for (auto &[id, entry] : entries_)
+    entry.authBlocked = false;
+}
 void EndpointPolicy::remove(const QString &id) {
   if (id != active_)
     entries_.erase(id);

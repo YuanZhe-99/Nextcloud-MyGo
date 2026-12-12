@@ -48,6 +48,9 @@ public:
   /// reviewed clears quarantine only after an explicit full trust/credential
   /// verification has succeeded.
   void reviewed(const QString &id);
+  /// credentialsRenewed allows probes blocked by the previous credential to
+  /// retry after a verified reload. TLS and identity quarantine survive (INV-04).
+  void credentialsRenewed();
   /// remove forgets a nonactive endpoint's selection metadata.
   void remove(const QString &id);
   /// networkChanged invalidates all old evidence and coalesces notification

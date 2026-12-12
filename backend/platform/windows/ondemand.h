@@ -156,6 +156,7 @@ public:
   /// are deleted; the journal and other local content stay. The navigation
   /// pane entry goes with the last registration that names it (checked also
   /// when no registration was left), and so does the folder's 0.1.1 entry.
+  /// Notes: a failed local release keeps the registration for retry (INV-07).
   /// Returns: empty on success, otherwise a sanitized reason code.
   static QString unregister(const QString &localPath, const Identity &identity);
 

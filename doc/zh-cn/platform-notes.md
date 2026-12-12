@@ -8,6 +8,22 @@
 
 ## Windows
 
+2026-12-12 在 Windows 11 ARM64 上核对后端，Desktop v35.0.5 使用原有的 23 个补丁。
+独立 ARM64 核心契约测试通过 22/22，用时 35.38 秒。首次运行的凭据重新加载测试失败。
+独立核心没有要重新加载的引擎，现验证端点忙时也能完成清理。链接引擎的测试仍要求重新加载
+被拒后保留已安装的凭据并重试。Go 1.27.4 格式、vet、默认及 `CGO_ENABLED=0` 测试、MyGo vet、
+488 条消息的翻译检查及文档镜像检查均通过。
+
+链接引擎的 SyncD 在原生 ARM64（52.09 秒）和模拟 x64（64.39 秒）上均通过 25/25 项契约测试。
+两者首次运行在 Windows 构建 26300 上的 `SyncDOnDemandContracts` 均失败。提供程序断开后，
+打开普通子目录也会返回 `0x801F0005`。使用不带按需下载回调的临时连接后移除成功。占用子目录
+的用例验证了释放失败时保留注册项，直至重试成功。两种架构均通过设置 `SYNCD_TEST_EXE` 的 Go 管道测试。
+
+原生 ARM64 对临时 Nextcloud 35.0.4、模拟 x64 对 34.0.7，均通过 `slow-server`（含待验证地址自动恢复、
+批准回执保持原样）、`network-lifetime`、`network`、`multi-account` 及 `sleep-resume`。上传途中挂起进程
+35 秒后，备用地址只完成一次上传，哈希、journal 和目录身份均一致。真实 Cloud Files 验收分别用时 59.7 秒
+和 56.0 秒，均通过并完成清理。本轮未覆盖物理休眠、原生 x64、完整服务器矩阵及 macOS。
+
 原生 Windows 11 ARM64 上的 0.1.4 验证（2026-12-01），协议 1.13，Control schema 13，MyGo v0.11.1，
 Nextcloud Desktop v35.0.5（23 个补丁已变基，`build/cv/ae-FE74F40DC050` 链接至 `build/syncd-ARM64`，
 `build/cv/xe-FE74F40DC050` 链接至 `build/syncd-x64`）：

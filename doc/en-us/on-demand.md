@@ -266,6 +266,11 @@ server keeps their content. Other local content and the journal stay. The folder
 entry goes with its registration. SyncD never calls upstream's `unregisterFolder`, which deletes
 shell-extension classes when no root of its provider remains.
 
+After the runtime disconnects, removal opens a temporary Cloud Files connection without hydration
+callbacks. It enumerates local children through directory handles without following junctions. If a
+directory cannot be read or a placeholder cannot be released, SyncD keeps the registration for
+retry. A failed enumeration cannot establish that a folder is empty (INV-07).
+
 A plain uninstall removes every on-demand folder first, so no registration or online-only file
 outlives the program ([packaging](packaging.md#uninstall)).
 

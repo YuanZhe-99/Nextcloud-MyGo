@@ -8,6 +8,26 @@
 
 ## Windows
 
+2026-12-12 backend checks on Windows 11 ARM64, Desktop v35.0.5 with the existing 23 patches.
+The standalone ARM64 core passed 22/22 contracts in 35.38 s. The initial run failed the credential
+reload test. It now checks cleanup while an endpoint is busy in the core build, which has no engine
+to reload. Engine-linked tests still require a refused reload to retain the installed credential
+and retry. Go 1.27.4 formatting, vet, tests with default settings and `CGO_ENABLED=0`, MyGo vet,
+488-message catalog validation and the documentation mirror check passed.
+
+Engine-linked SyncD passed 25/25 contracts on native ARM64 (52.09 s) and emulated x64 (64.39 s).
+Both initially failed `SyncDOnDemandContracts` on Windows build 26300. After provider disconnect,
+even opening an ordinary child directory returned `0x801F0005`. A temporary connection without
+hydration callbacks fixed removal. Holding a child directory now proves a failed release keeps the
+registration until retry. The Go pipe tests with `SYNCD_TEST_EXE` passed on both architectures.
+
+Disposable Nextcloud 35.0.4 on ARM64 and 34.0.7 on emulated x64 passed `slow-server` (including
+automatic recovery from pending and an unchanged approval receipt), `network-lifetime`, `network`,
+`multi-account` and `sleep-resume`. With the process suspended for 35 s during upload, the alternate
+finished the upload once and the hashes, journal and folder identity matched. Real Cloud Files
+acceptance passed in 59.7 s and 56.0 s respectively, including cleanup. Physical sleep, native x64,
+the full server matrix and macOS were not exercised in this pass.
+
 Version 0.1.4 verification on native Windows 11 ARM64 (2026-12-01), protocol 1.13, Control schema
 13, MyGo v0.11.1, Nextcloud Desktop v35.0.5 (23 patches rebased, `build/cv/ae-FE74F40DC050` linked
 into `build/syncd-ARM64` and `build/cv/xe-FE74F40DC050` linked into `build/syncd-x64`):

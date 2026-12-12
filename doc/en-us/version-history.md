@@ -1,5 +1,11 @@
 # Version history
 
+## Unreleased
+
+2026-12-12 backend check. Desktop v35.0.5 and its 23 patches checked, unchanged. Server test
+targets move to 35.0.4 and 34.0.7. MyGo v0.11.1 remains the latest stable tag. Go 1.27.5 is
+available for the frontend pass. Automatic verification now publishes recovered addresses.
+
 ## 0.1.4
 
 Upstream upgrades, service-connection stability fixes, Network address controls, icon centering,

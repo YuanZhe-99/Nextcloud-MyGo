@@ -706,7 +706,8 @@ void removalDuringRenewal() {
 /// one reserved, and the reload completes once the check ends (INV-03/12/13).
 /// Inputs: atStartup restarts in `installed` first: the refusal must not stop
 /// every restart.
-/// Notes: regression for a refused reload read as a storage failure.
+/// Notes: regression for a refused reload read as a storage failure. Without
+/// an engine there is no reload gate, so cleanup must finish even while busy.
 void refusedReload(bool atStartup) {
   QTemporaryDir root;
   require(root.isValid(), "temporary profile unavailable");
@@ -733,6 +734,7 @@ void refusedReload(bool atStartup) {
       q.addBindValue(uuid());
     require(q.exec(), "endpoint check fixture failed");
   };
+#ifdef SYNCD_WITH_ENGINE
   // Holds on Qt events for a fixed span: long enough for a refused reload to
   // have stopped SyncD, shorter than its first one-second retry.
   const auto settle = [] {
@@ -749,8 +751,8 @@ void refusedReload(bool atStartup) {
                     1,
             message);
   };
+#endif
   const auto completed = [&](Control &control, const char *message) {
-    refuse(false);
     waitFor([&] { return phase() == "succeeded"; });
     require(!ReauthTestAccess::stopped(control) && phase() == "succeeded" &&
                 readCredential(vault.stable) == "owned-new-secret" &&
@@ -788,12 +790,14 @@ void refusedReload(bool atStartup) {
       refuse(true);
       LoginTestAccess::verify(ReauthTestAccess::flow(control, renewal),
                               "owned-user", "owned-uid", "owned-home");
+#ifdef SYNCD_WITH_ENGINE
       waitFor([&] { return phase() == "installed"; });
       settle();
       installedKept(control, "a refused reload after installation stopped "
                              "SyncD or undid the installed credential");
-      completed(control, "the refused reload did not complete once the "
-                         "endpoint check ended");
+      refuse(false);
+#endif
+      completed(control, "credential cleanup after installation failed");
     } else {
       // The state a refused reload leaves when SyncD exits before cleanup.
       writeCredential(vault.previous, "owned-user", "owned-old-secret");
@@ -813,6 +817,7 @@ void refusedReload(bool atStartup) {
   if (atStartup) {
     Control restart(path);
     refuse(true); // Startup recovery has already settled interrupted checks.
+#ifdef SYNCD_WITH_ENGINE
     waitFor([&] {
       QSqlQuery q(db);
       return q.exec("SELECT reason FROM folders") && q.next() &&
@@ -827,8 +832,9 @@ void refusedReload(bool atStartup) {
                     .toObject()
                     .value("state") == "error",
             "a refused reload hid the account's attention state");
-    completed(restart, "the refused startup reload did not complete once the "
-                       "endpoint check ended");
+    refuse(false);
+#endif
+    completed(restart, "credential cleanup after restart failed");
   }
   db.close();
   db = {};

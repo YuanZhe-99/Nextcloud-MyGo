@@ -111,48 +111,72 @@ bool revertPlaceholder(const QString &path) {
 /// online-only ones; it never deletes an entry whose content is on disk.
 /// Returns: false when an entry could not be released.
 bool releaseTree(const QString &root) {
-  bool released = true;
+  // After the VFS disconnects, Windows can refuse even a plain child
+  // directory with ERROR_FLT_INVALID_NAME_REQUEST. Keep a local-only
+  // connection for the walk without installing hydration callbacks.
+  CF_CONNECTION_KEY key{};
+  const CF_CALLBACK_REGISTRATION callbacks[] = {CF_CALLBACK_REGISTRATION_END};
+  if (FAILED(CfConnectSyncRoot(
+          reinterpret_cast<LPCWSTR>(root.utf16()), callbacks, nullptr,
+          CF_CONNECT_FLAG_BLOCK_SELF_IMPLICIT_HYDRATION, &key)))
+    return false;
+  const auto disconnect = qScopeGuard([&] { CfDisconnectSyncRoot(key); });
+  alignas(FILE_ID_EXTD_DIR_INFO) BYTE buffer[32768];
   QStringList pending{root}, directories;
   while (!pending.isEmpty()) {
     const auto directory = pending.takeLast();
     directories.append(directory);
-    const auto pattern = directory + "\\*";
-    WIN32_FIND_DATAW entry{};
-    auto search = FindFirstFileExW(reinterpret_cast<LPCWSTR>(pattern.utf16()),
-                                   FindExInfoBasic, &entry,
-                                   FindExSearchNameMatch, nullptr, 0);
-    if (search == INVALID_HANDLE_VALUE) {
-      if (GetLastError() != ERROR_FILE_NOT_FOUND)
-        released = false;
-      continue;
+    const auto longPath = OCC::FileSystem::longWinPath(directory);
+    const auto handle =
+        CreateFileW(reinterpret_cast<LPCWSTR>(longPath.utf16()),
+                    FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES,
+                    FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                    nullptr, OPEN_EXISTING,
+                    FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT |
+                        FILE_FLAG_OPEN_NO_RECALL,
+                    nullptr);
+    if (handle == INVALID_HANDLE_VALUE)
+      return false;
+    const auto close = qScopeGuard([&] { CloseHandle(handle); });
+    while (GetFileInformationByHandleEx(handle, FileIdExtdDirectoryInfo, buffer,
+                                        sizeof(buffer))) {
+      ULONG offset = 0;
+      do {
+        const auto &entry =
+            *reinterpret_cast<const FILE_ID_EXTD_DIR_INFO *>(buffer + offset);
+        offset = entry.NextEntryOffset ? offset + entry.NextEntryOffset : 0;
+        const auto name = QString::fromWCharArray(
+            entry.FileName, entry.FileNameLength / sizeof(WCHAR));
+        if (name == "." || name == "..")
+          continue;
+        const auto path = directory + '\\' + name;
+        if (IsReparseTagNameSurrogate(entry.ReparsePointTag))
+          continue;
+        const auto state = CfGetPlaceholderStateFromAttributeTag(
+            entry.FileAttributes, entry.ReparsePointTag);
+        const bool placeholder = state != CF_PLACEHOLDER_STATE_INVALID &&
+                                 (state & CF_PLACEHOLDER_STATE_PLACEHOLDER);
+        const bool directoryEntry =
+            entry.FileAttributes & FILE_ATTRIBUTE_DIRECTORY;
+        const bool online = state & (CF_PLACEHOLDER_STATE_PARTIAL |
+                                     CF_PLACEHOLDER_STATE_PARTIALLY_ON_DISK);
+        if (directoryEntry) {
+          // An unpopulated directory has no local children to keep; it is
+          // removed below only if it really is empty.
+          if (!placeholder || !online)
+            pending.append(path);
+          else
+            directories.append(path);
+        } else if (placeholder && online) {
+          if (!DeleteFileW(reinterpret_cast<LPCWSTR>(path.utf16())))
+            return false;
+        } else if (placeholder && !revertPlaceholder(path)) {
+          return false;
+        }
+      } while (offset);
     }
-    do {
-      const auto name = QString::fromWCharArray(entry.cFileName);
-      if (name == "." || name == "..")
-        continue;
-      const auto path = directory + '\\' + name;
-      const auto state = placeholderState(entry);
-      const bool placeholder = state != CF_PLACEHOLDER_STATE_INVALID &&
-                               (state & CF_PLACEHOLDER_STATE_PLACEHOLDER);
-      const bool directoryEntry =
-          entry.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY;
-      const bool online = state & (CF_PLACEHOLDER_STATE_PARTIAL |
-                                   CF_PLACEHOLDER_STATE_PARTIALLY_ON_DISK);
-      if (directoryEntry) {
-        // An unpopulated directory has no local children to keep; it is
-        // removed below only if it really is empty.
-        if (!placeholder || !online)
-          pending.append(path);
-        else
-          directories.append(path);
-      } else if (placeholder && online) {
-        if (!DeleteFileW(reinterpret_cast<LPCWSTR>(path.utf16())))
-          released = false;
-      } else if (placeholder && !revertPlaceholder(path)) {
-        released = false;
-      }
-    } while (FindNextFileW(search, &entry));
-    FindClose(search);
+    if (GetLastError() != ERROR_NO_MORE_FILES)
+      return false;
   }
   // Children before parents; the root's own state ends with unregistration.
   for (auto it = directories.crbegin(); it != directories.crend(); ++it) {
@@ -163,7 +187,7 @@ bool releaseTree(const QString &root) {
                                    FindExInfoBasic, &entry,
                                    FindExSearchNameMatch, nullptr, 0);
     if (search == INVALID_HANDLE_VALUE)
-      continue;
+      return false;
     FindClose(search);
     const auto state = placeholderState(entry);
     if (state == CF_PLACEHOLDER_STATE_INVALID ||
@@ -173,12 +197,12 @@ bool releaseTree(const QString &root) {
                  CF_PLACEHOLDER_STATE_PARTIALLY_ON_DISK)) {
       if (!RemoveDirectoryW(reinterpret_cast<LPCWSTR>(it->utf16())) &&
           !revertPlaceholder(*it))
-        released = false;
+        return false;
     } else if (!revertPlaceholder(*it)) {
-      released = false;
+      return false;
     }
   }
-  return released;
+  return true;
 }
 
 constexpr auto classesKey = LR"(Software\Classes\CLSID\)";
@@ -650,7 +674,8 @@ QString OnDemandRoot::unregister(const QString &localPath,
     return releaseNavigation(entries({}), sid) ? QString{}
                                                : "UNSUPPORTED_FOLDER_MODE";
   const auto named = recordedClsid(syncRootId(identity, sid));
-  const bool released = releaseTree(nativeRoot(localPath).chopped(1));
+  if (!releaseTree(nativeRoot(localPath).chopped(1)))
+    return "LOCAL_ROOT_UNAVAILABLE";
   // Never upstream's unregisterFolder: when no root of this provider remains
   // it deletes shell-extension classes that may belong to the official client.
   if (!OCC::CfApiWrapper::unregisterSyncRoot(recorded, provider,
@@ -660,5 +685,5 @@ QString OnDemandRoot::unregister(const QString &localPath,
     return "UNSUPPORTED_FOLDER_MODE";
   if (!releaseNavigation(entries(named), sid))
     return "UNSUPPORTED_FOLDER_MODE";
-  return released ? QString{} : "LOCAL_ROOT_UNAVAILABLE";
+  return {};
 }
