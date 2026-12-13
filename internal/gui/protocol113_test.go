@@ -16,7 +16,7 @@ import (
 func TestQuarantinedEndpointReverify(t *testing.T) {
 	a, m := testApp(t, true)
 	a.page = pageNetwork
-	tt := ui.NewTester(a.view, 1200, 780)
+	tt := ui.NewTester(a.view, 1200, 1100)
 	tt.Frame()
 	if !tt.HasText(L.ActionVerifyAgain()) {
 		t.Fatal("quarantined address does not show inline Verify again button")

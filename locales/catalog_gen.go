@@ -34,42 +34,6 @@ type Messages struct{ locale string }
 // source language.
 func In(locale string) Messages { return Messages{locale} }
 
-// NavOverview says "Overview"
-// in the language the app shows.
-func NavOverview() string {
-	return i18n.Say(func(l string) string { return In(l).NavOverview() })
-}
-
-// NavOverview says "Overview"
-// in the language of msgs.
-func (msgs Messages) NavOverview() string {
-	return Catalog.Format(msgs.locale, "NavOverview", nil)
-}
-
-// NavFolders says "Accounts & folders"
-// in the language the app shows.
-func NavFolders() string {
-	return i18n.Say(func(l string) string { return In(l).NavFolders() })
-}
-
-// NavFolders says "Accounts & folders"
-// in the language of msgs.
-func (msgs Messages) NavFolders() string {
-	return Catalog.Format(msgs.locale, "NavFolders", nil)
-}
-
-// NavNetwork says "Network"
-// in the language the app shows.
-func NavNetwork() string {
-	return i18n.Say(func(l string) string { return In(l).NavNetwork() })
-}
-
-// NavNetwork says "Network"
-// in the language of msgs.
-func (msgs Messages) NavNetwork() string {
-	return Catalog.Format(msgs.locale, "NavNetwork", nil)
-}
-
 // NavActivity says "Activity"
 // in the language the app shows.
 func NavActivity() string {
@@ -332,18 +296,6 @@ func ActionSignInBrowser() string {
 // in the language of msgs.
 func (msgs Messages) ActionSignInBrowser() string {
 	return Catalog.Format(msgs.locale, "ActionSignInBrowser", nil)
-}
-
-// ActionManageFolders says "Manage folders"
-// in the language the app shows.
-func ActionManageFolders() string {
-	return i18n.Say(func(l string) string { return In(l).ActionManageFolders() })
-}
-
-// ActionManageFolders says "Manage folders"
-// in the language of msgs.
-func (msgs Messages) ActionManageFolders() string {
-	return Catalog.Format(msgs.locale, "ActionManageFolders", nil)
 }
 
 // ActionAddAccount says "Add an account"
@@ -1102,54 +1054,6 @@ func (msgs Messages) NoFolders() string {
 	return Catalog.Format(msgs.locale, "NoFolders", nil)
 }
 
-// ColFolder says "Folder"
-// in the language the app shows.
-func ColFolder() string {
-	return i18n.Say(func(l string) string { return In(l).ColFolder() })
-}
-
-// ColFolder says "Folder"
-// in the language of msgs.
-func (msgs Messages) ColFolder() string {
-	return Catalog.Format(msgs.locale, "ColFolder", nil)
-}
-
-// ColPaths says "On this PC ⇄ On the server"
-// in the language the app shows.
-func ColPaths() string {
-	return i18n.Say(func(l string) string { return In(l).ColPaths() })
-}
-
-// ColPaths says "On this PC ⇄ On the server"
-// in the language of msgs.
-func (msgs Messages) ColPaths() string {
-	return Catalog.Format(msgs.locale, "ColPaths", nil)
-}
-
-// ColStatus says "Status"
-// in the language the app shows.
-func ColStatus() string {
-	return i18n.Say(func(l string) string { return In(l).ColStatus() })
-}
-
-// ColStatus says "Status"
-// in the language of msgs.
-func (msgs Messages) ColStatus() string {
-	return Catalog.Format(msgs.locale, "ColStatus", nil)
-}
-
-// AccountSignedIn says "Signed in · {count, plural, one {# address} other {# addresses}} verified"
-// in the language the app shows.
-func AccountSignedIn(count int) string {
-	return i18n.Say(func(l string) string { return In(l).AccountSignedIn(count) })
-}
-
-// AccountSignedIn says "Signed in · {count, plural, one {# address} other {# addresses}} verified"
-// in the language of msgs.
-func (msgs Messages) AccountSignedIn(count int) string {
-	return Catalog.Format(msgs.locale, "AccountSignedIn", map[string]any{"count": count})
-}
-
 // AccountSignedOut says "Signed out by the server: its folders wait until you sign in again"
 // in the language the app shows.
 func AccountSignedOut() string {
@@ -1304,18 +1208,6 @@ func NetworkHowChosen() string {
 // in the language of msgs.
 func (msgs Messages) NetworkHowChosen() string {
 	return Catalog.Format(msgs.locale, "NetworkHowChosen", nil)
-}
-
-// AddressesOf says "Addresses of this server"
-// in the language the app shows.
-func AddressesOf() string {
-	return i18n.Say(func(l string) string { return In(l).AddressesOf() })
-}
-
-// AddressesOf says "Addresses of this server"
-// in the language of msgs.
-func (msgs Messages) AddressesOf() string {
-	return Catalog.Format(msgs.locale, "AddressesOf", nil)
 }
 
 // EndpointInUse says "In use"
@@ -1796,18 +1688,6 @@ func ConfirmDelete() string {
 // in the language of msgs.
 func (msgs Messages) ConfirmDelete() string {
 	return Catalog.Format(msgs.locale, "ConfirmDelete", nil)
-}
-
-// AlsoNeedsAttention says "Also needs attention"
-// in the language the app shows.
-func AlsoNeedsAttention() string {
-	return i18n.Say(func(l string) string { return In(l).AlsoNeedsAttention() })
-}
-
-// AlsoNeedsAttention says "Also needs attention"
-// in the language of msgs.
-func (msgs Messages) AlsoNeedsAttention() string {
-	return Catalog.Format(msgs.locale, "AlsoNeedsAttention", nil)
 }
 
 // Recent says "Recent"
@@ -2422,18 +2302,6 @@ func (msgs Messages) SetupStepStart() string {
 	return Catalog.Format(msgs.locale, "SetupStepStart", nil)
 }
 
-// LanguageLabel says "Language"
-// in the language the app shows.
-func LanguageLabel() string {
-	return i18n.Say(func(l string) string { return In(l).LanguageLabel() })
-}
-
-// LanguageLabel says "Language"
-// in the language of msgs.
-func (msgs Messages) LanguageLabel() string {
-	return Catalog.Format(msgs.locale, "LanguageLabel", nil)
-}
-
 // SetupWelcomeTitle says "Welcome to Nextcloud MyGo"
 // in the language the app shows.
 func SetupWelcomeTitle() string {
@@ -2840,18 +2708,6 @@ func GroupPreferences() string {
 // in the language of msgs.
 func (msgs Messages) GroupPreferences() string {
 	return Catalog.Format(msgs.locale, "GroupPreferences", nil)
-}
-
-// GroupSync says "Sync"
-// in the language the app shows.
-func GroupSync() string {
-	return i18n.Say(func(l string) string { return In(l).GroupSync() })
-}
-
-// GroupSync says "Sync"
-// in the language of msgs.
-func (msgs Messages) GroupSync() string {
-	return Catalog.Format(msgs.locale, "GroupSync", nil)
 }
 
 // PageGeneral says "General"
@@ -5506,18 +5362,6 @@ func (msgs Messages) SidebarSignIn() string {
 	return Catalog.Format(msgs.locale, "SidebarSignIn", nil)
 }
 
-// SidebarMoreAccounts says "{count, plural, one {# more account} other {# more accounts}}"
-// in the language the app shows.
-func SidebarMoreAccounts(count int) string {
-	return i18n.Say(func(l string) string { return In(l).SidebarMoreAccounts(count) })
-}
-
-// SidebarMoreAccounts says "{count, plural, one {# more account} other {# more accounts}}"
-// in the language of msgs.
-func (msgs Messages) SidebarMoreAccounts(count int) string {
-	return Catalog.Format(msgs.locale, "SidebarMoreAccounts", map[string]any{"count": count})
-}
-
 // OneAccountOnly says "This version of the sync service supports one account."
 // in the language the app shows.
 func OneAccountOnly() string {
@@ -5900,4 +5744,400 @@ func DetailHydrating(folder string) string {
 // in the language of msgs.
 func (msgs Messages) DetailHydrating(folder string) string {
 	return Catalog.Format(msgs.locale, "DetailHydrating", map[string]any{"folder": folder})
+}
+
+// NavHome says "Home"
+// in the language the app shows.
+func NavHome() string {
+	return i18n.Say(func(l string) string { return In(l).NavHome() })
+}
+
+// NavHome says "Home"
+// in the language of msgs.
+func (msgs Messages) NavHome() string {
+	return Catalog.Format(msgs.locale, "NavHome", nil)
+}
+
+// SidebarHide says "Hide the sidebar"
+// in the language the app shows.
+func SidebarHide() string {
+	return i18n.Say(func(l string) string { return In(l).SidebarHide() })
+}
+
+// SidebarHide says "Hide the sidebar"
+// in the language of msgs.
+func (msgs Messages) SidebarHide() string {
+	return Catalog.Format(msgs.locale, "SidebarHide", nil)
+}
+
+// SidebarShow says "Show the sidebar"
+// in the language the app shows.
+func SidebarShow() string {
+	return i18n.Say(func(l string) string { return In(l).SidebarShow() })
+}
+
+// SidebarShow says "Show the sidebar"
+// in the language of msgs.
+func (msgs Messages) SidebarShow() string {
+	return Catalog.Format(msgs.locale, "SidebarShow", nil)
+}
+
+// SidebarAccounts says "Accounts"
+// in the language the app shows.
+func SidebarAccounts() string {
+	return i18n.Say(func(l string) string { return In(l).SidebarAccounts() })
+}
+
+// SidebarAccounts says "Accounts"
+// in the language of msgs.
+func (msgs Messages) SidebarAccounts() string {
+	return Catalog.Format(msgs.locale, "SidebarAccounts", nil)
+}
+
+// AddMenu says "Add an account or a folder"
+// in the language the app shows.
+func AddMenu() string {
+	return i18n.Say(func(l string) string { return In(l).AddMenu() })
+}
+
+// AddMenu says "Add an account or a folder"
+// in the language of msgs.
+func (msgs Messages) AddMenu() string {
+	return Catalog.Format(msgs.locale, "AddMenu", nil)
+}
+
+// CountAccounts says "{count, plural, one {# account} other {# accounts}}"
+// in the language the app shows.
+func CountAccounts(count int) string {
+	return i18n.Say(func(l string) string { return In(l).CountAccounts(count) })
+}
+
+// CountAccounts says "{count, plural, one {# account} other {# accounts}}"
+// in the language of msgs.
+func (msgs Messages) CountAccounts(count int) string {
+	return Catalog.Format(msgs.locale, "CountAccounts", map[string]any{"count": count})
+}
+
+// CountFolders says "{count, plural, one {# folder} other {# folders}}"
+// in the language the app shows.
+func CountFolders(count int) string {
+	return i18n.Say(func(l string) string { return In(l).CountFolders(count) })
+}
+
+// CountFolders says "{count, plural, one {# folder} other {# folders}}"
+// in the language of msgs.
+func (msgs Messages) CountFolders(count int) string {
+	return Catalog.Format(msgs.locale, "CountFolders", map[string]any{"count": count})
+}
+
+// CardSync says "Sync"
+// in the language the app shows.
+func CardSync() string {
+	return i18n.Say(func(l string) string { return In(l).CardSync() })
+}
+
+// CardSync says "Sync"
+// in the language of msgs.
+func (msgs Messages) CardSync() string {
+	return Catalog.Format(msgs.locale, "CardSync", nil)
+}
+
+// ActionAddresses says "Addresses"
+// in the language the app shows.
+func ActionAddresses() string {
+	return i18n.Say(func(l string) string { return In(l).ActionAddresses() })
+}
+
+// ActionAddresses says "Addresses"
+// in the language of msgs.
+func (msgs Messages) ActionAddresses() string {
+	return Catalog.Format(msgs.locale, "ActionAddresses", nil)
+}
+
+// FilterNeedsYou says "Needs you"
+// in the language the app shows.
+func FilterNeedsYou() string {
+	return i18n.Say(func(l string) string { return In(l).FilterNeedsYou() })
+}
+
+// FilterNeedsYou says "Needs you"
+// in the language of msgs.
+func (msgs Messages) FilterNeedsYou() string {
+	return Catalog.Format(msgs.locale, "FilterNeedsYou", nil)
+}
+
+// FigureSpeed says "Speed"
+// in the language the app shows.
+func FigureSpeed() string {
+	return i18n.Say(func(l string) string { return In(l).FigureSpeed() })
+}
+
+// FigureSpeed says "Speed"
+// in the language of msgs.
+func (msgs Messages) FigureSpeed() string {
+	return Catalog.Format(msgs.locale, "FigureSpeed", nil)
+}
+
+// FigureMoved says "Moved"
+// in the language the app shows.
+func FigureMoved() string {
+	return i18n.Say(func(l string) string { return In(l).FigureMoved() })
+}
+
+// FigureMoved says "Moved"
+// in the language of msgs.
+func (msgs Messages) FigureMoved() string {
+	return Catalog.Format(msgs.locale, "FigureMoved", nil)
+}
+
+// FigureFiles says "Files so far"
+// in the language the app shows.
+func FigureFiles() string {
+	return i18n.Say(func(l string) string { return In(l).FigureFiles() })
+}
+
+// FigureFiles says "Files so far"
+// in the language of msgs.
+func (msgs Messages) FigureFiles() string {
+	return Catalog.Format(msgs.locale, "FigureFiles", nil)
+}
+
+// CredentialStoreWindows says "App password in Credential Manager"
+// in the language the app shows.
+func CredentialStoreWindows() string {
+	return i18n.Say(func(l string) string { return In(l).CredentialStoreWindows() })
+}
+
+// CredentialStoreWindows says "App password in Credential Manager"
+// in the language of msgs.
+func (msgs Messages) CredentialStoreWindows() string {
+	return Catalog.Format(msgs.locale, "CredentialStoreWindows", nil)
+}
+
+// CredentialStoreMac says "App password in the Keychain"
+// in the language the app shows.
+func CredentialStoreMac() string {
+	return i18n.Say(func(l string) string { return In(l).CredentialStoreMac() })
+}
+
+// CredentialStoreMac says "App password in the Keychain"
+// in the language of msgs.
+func (msgs Messages) CredentialStoreMac() string {
+	return Catalog.Format(msgs.locale, "CredentialStoreMac", nil)
+}
+
+// CountOnDemand says "{count} on demand"
+// in the language the app shows.
+func CountOnDemand(count int) string {
+	return i18n.Say(func(l string) string { return In(l).CountOnDemand(count) })
+}
+
+// CountOnDemand says "{count} on demand"
+// in the language of msgs.
+func (msgs Messages) CountOnDemand(count int) string {
+	return Catalog.Format(msgs.locale, "CountOnDemand", map[string]any{"count": count})
+}
+
+// CountFullFiles says "{count} with full files"
+// in the language the app shows.
+func CountFullFiles(count int) string {
+	return i18n.Say(func(l string) string { return In(l).CountFullFiles(count) })
+}
+
+// CountFullFiles says "{count} with full files"
+// in the language of msgs.
+func (msgs Messages) CountFullFiles(count int) string {
+	return Catalog.Format(msgs.locale, "CountFullFiles", map[string]any{"count": count})
+}
+
+// SignedIn says "Signed in"
+// in the language the app shows.
+func SignedIn() string {
+	return i18n.Say(func(l string) string { return In(l).SignedIn() })
+}
+
+// SignedIn says "Signed in"
+// in the language of msgs.
+func (msgs Messages) SignedIn() string {
+	return Catalog.Format(msgs.locale, "SignedIn", nil)
+}
+
+// TileAddress says "Address in use"
+// in the language the app shows.
+func TileAddress() string {
+	return i18n.Say(func(l string) string { return In(l).TileAddress() })
+}
+
+// TileAddress says "Address in use"
+// in the language of msgs.
+func (msgs Messages) TileAddress() string {
+	return Catalog.Format(msgs.locale, "TileAddress", nil)
+}
+
+// TileChecked says "Last full check"
+// in the language the app shows.
+func TileChecked() string {
+	return i18n.Say(func(l string) string { return In(l).TileChecked() })
+}
+
+// TileChecked says "Last full check"
+// in the language of msgs.
+func (msgs Messages) TileChecked() string {
+	return Catalog.Format(msgs.locale, "TileChecked", nil)
+}
+
+// TileSignIn says "Sign-in"
+// in the language the app shows.
+func TileSignIn() string {
+	return i18n.Say(func(l string) string { return In(l).TileSignIn() })
+}
+
+// TileSignIn says "Sign-in"
+// in the language of msgs.
+func (msgs Messages) TileSignIn() string {
+	return Catalog.Format(msgs.locale, "TileSignIn", nil)
+}
+
+// TabFolders says "Folders {count}"
+// in the language the app shows.
+func TabFolders(count int) string {
+	return i18n.Say(func(l string) string { return In(l).TabFolders(count) })
+}
+
+// TabFolders says "Folders {count}"
+// in the language of msgs.
+func (msgs Messages) TabFolders(count int) string {
+	return Catalog.Format(msgs.locale, "TabFolders", map[string]any{"count": count})
+}
+
+// TabNetwork says "Network {count}"
+// in the language the app shows.
+func TabNetwork(count int) string {
+	return i18n.Say(func(l string) string { return In(l).TabNetwork(count) })
+}
+
+// TabNetwork says "Network {count}"
+// in the language of msgs.
+func (msgs Messages) TabNetwork(count int) string {
+	return Catalog.Format(msgs.locale, "TabNetwork", map[string]any{"count": count})
+}
+
+// TabsLabel says "What the account shows"
+// in the language the app shows.
+func TabsLabel() string {
+	return i18n.Say(func(l string) string { return In(l).TabsLabel() })
+}
+
+// TabsLabel says "What the account shows"
+// in the language of msgs.
+func (msgs Messages) TabsLabel() string {
+	return Catalog.Format(msgs.locale, "TabsLabel", nil)
+}
+
+// ActivitySub says "All accounts · newest first"
+// in the language the app shows.
+func ActivitySub() string {
+	return i18n.Say(func(l string) string { return In(l).ActivitySub() })
+}
+
+// ActivitySub says "All accounts · newest first"
+// in the language of msgs.
+func (msgs Messages) ActivitySub() string {
+	return Catalog.Format(msgs.locale, "ActivitySub", nil)
+}
+
+// AllowAsksAgain says "Allowing asks once more."
+// in the language the app shows.
+func AllowAsksAgain() string {
+	return i18n.Say(func(l string) string { return In(l).AllowAsksAgain() })
+}
+
+// AllowAsksAgain says "Allowing asks once more."
+// in the language of msgs.
+func (msgs Messages) AllowAsksAgain() string {
+	return Catalog.Format(msgs.locale, "AllowAsksAgain", nil)
+}
+
+// Today says "Today"
+// in the language the app shows.
+func Today() string {
+	return i18n.Say(func(l string) string { return In(l).Today() })
+}
+
+// Today says "Today"
+// in the language of msgs.
+func (msgs Messages) Today() string {
+	return Catalog.Format(msgs.locale, "Today", nil)
+}
+
+// NavigationRow says "Navigation"
+// in the language the app shows.
+func NavigationRow() string {
+	return i18n.Say(func(l string) string { return In(l).NavigationRow() })
+}
+
+// NavigationRow says "Navigation"
+// in the language of msgs.
+func (msgs Messages) NavigationRow() string {
+	return Catalog.Format(msgs.locale, "NavigationRow", nil)
+}
+
+// NavigationHint says "Accounts in the sidebar or in a bar of tabs at the top."
+// in the language the app shows.
+func NavigationHint() string {
+	return i18n.Say(func(l string) string { return In(l).NavigationHint() })
+}
+
+// NavigationHint says "Accounts in the sidebar or in a bar of tabs at the top."
+// in the language of msgs.
+func (msgs Messages) NavigationHint() string {
+	return Catalog.Format(msgs.locale, "NavigationHint", nil)
+}
+
+// NavSidebar says "Sidebar"
+// in the language the app shows.
+func NavSidebar() string {
+	return i18n.Say(func(l string) string { return In(l).NavSidebar() })
+}
+
+// NavSidebar says "Sidebar"
+// in the language of msgs.
+func (msgs Messages) NavSidebar() string {
+	return Catalog.Format(msgs.locale, "NavSidebar", nil)
+}
+
+// NavTopTabs says "Top tabs"
+// in the language the app shows.
+func NavTopTabs() string {
+	return i18n.Say(func(l string) string { return In(l).NavTopTabs() })
+}
+
+// NavTopTabs says "Top tabs"
+// in the language of msgs.
+func (msgs Messages) NavTopTabs() string {
+	return Catalog.Format(msgs.locale, "NavTopTabs", nil)
+}
+
+// GroupThisPC says "This PC"
+// in the language the app shows.
+func GroupThisPC() string {
+	return i18n.Say(func(l string) string { return In(l).GroupThisPC() })
+}
+
+// GroupThisPC says "This PC"
+// in the language of msgs.
+func (msgs Messages) GroupThisPC() string {
+	return Catalog.Format(msgs.locale, "GroupThisPC", nil)
+}
+
+// ArtGrantAccess says "Grant access"
+// in the language the app shows.
+func ArtGrantAccess() string {
+	return i18n.Say(func(l string) string { return In(l).ArtGrantAccess() })
+}
+
+// ArtGrantAccess says "Grant access"
+// in the language of msgs.
+func (msgs Messages) ArtGrantAccess() string {
+	return Catalog.Format(msgs.locale, "ArtGrantAccess", nil)
 }

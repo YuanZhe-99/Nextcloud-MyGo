@@ -51,21 +51,38 @@ was dismissed (folders SyncD no longer lists are dropped the next time a note is
 
 ## Main window
 
-- **Title bar:** drawn by the view: the mark, the name, a handle that moves the window, and
-  Windows 11's caption buttons.
-- **Sidebar:** the accounts, each with its server or Sign in again (up to four, then the rest
-  counted; each opens Accounts & folders), the four pages with the count of what waits on
-  Activity, Settings, and the overall state as a dot and a word with the address the chosen
-  account uses (opens Network). The overall state is the first that applies: unknown, paused,
-  needs you (a deletion review, an account to sign in again, a full server, a folder waiting or
-  failing), syncing, offline, last sync finished (without `fullSync`), up to date.
-- **Overview:** Pause sync / Resume sync and Check now; what sync does now, with the phase and
-  the files so far (`phase`, `filesDone`) rather than an invented total, also on each syncing
-  folder's card; the address the chosen account uses and why; every item that needs the user,
-  each with its one button (a full server has none: only freeing space there helps); the folders.
-- **Accounts & folders:** Add an account; per account its sign-in state, Add a folder or Sign in
-  in browser (then Open the browser again and Cancel while it waits), and in a menu Sign in again
-  and Remove this account; its folders with their mode (when `virtualFiles` is on or the folder is
+- **Window:** the design language of Kyokai and EasyTier MyGo (`design/`): no system title bar
+  (`titleBarOptions`); on the window's material (Mica on Windows 11) the navigation and one pane
+  with rounded corners, 8 points from the window's edges. The pane's header is the title bar: what
+  leads (the page's icon or the account's avatar), the title and one line, a state, the page's
+  actions, and on Windows the window's minimize, maximize (with Windows 11's snap layouts) and close
+  drawn by the view after a separator; the header's empty room moves the window. Neutral colors are
+  zinc; the accent follows the desktop's accent color (MyGo's default themes); state colors are
+  words of their own (green, amber, red); icons are Lucide. Pane corners are 4 points on Windows and
+  Linux and 14 on macOS (`paneCorner`). On macOS the traffic lights stay and the header lines up
+  with them (`titleBarMetrics`); that path is not yet verified on a Mac (M6).
+- **Sidebar:** Hide the sidebar and + (Add an account where SyncD supports another, Add a folder)
+  at the top; Home with the mark; Accounts and how many, each account with its initial, the
+  state's dot, its server (with the user where two accounts share one), and its state in words
+  with the address it uses (each opens its pane); at the foot Activity with the count of what
+  waits, the appearance (system, light, dark in turn), Settings, and the overall state as a dot and
+  a word (opens Home). Hidden, the sidebar folds to a rail of icons and avatars, their names in
+  tooltips. Settings › General › Navigation puts the same items in a bar of tabs across the top
+  instead. The overall state is the first that applies: unknown, paused, needs you (a deletion
+  review, an account to sign in again, a full server, a folder waiting or failing), syncing,
+  offline, last sync finished (without `fullSync`), up to date.
+- **Home:** how many accounts and folders and the overall state; Pause sync / Resume sync and
+  Check now; Sync, what sync does now, with the phase and the files so far (`phase`, `filesDone`)
+  rather than an invented total, also on each syncing folder's card; Connected through, the
+  address the chosen account uses and why, with Addresses (its Network tab); every item that needs
+  the user, each with its one button (a full server has none: only freeing space there helps);
+  the folders of every account as cards, All or Needs you.
+- **Account:** its initial, server, user and state; Add a folder or Sign in in browser (then Open
+  the browser again and Cancel while it waits), and in a menu Sign in again and Remove this
+  account; what needs the user for this account; four figures (the address in use, the folders
+  and their modes, the last full check, the sign-in and where the app password is kept: Credential
+  Manager on Windows, Keychain on macOS); then the tabs Folders and Network. **Folders:** each
+  folder with its mode (when `virtualFiles` is on or the folder is
   on demand; for an on-demand folder its availability: Always on this PC or Online only, from protocol
   1.12 `availability`), paths, state, the reason in words, and Open, Pause or Resume, Review, and in a
   menu Check now, how the files stay on this PC, and Stop syncing. With protocol 1.12 an on-demand
@@ -79,7 +96,8 @@ was dismissed (folders SyncD no longer lists are dropped the next time a note is
   is already on the PC, with Dismiss, which is remembered in `gui.json`. Removing a folder or an account asks first and says that the files
   stay on both sides; removing an account is one `accounts.remove`, which stops its folders itself
   after a running cycle.
-- **Network:** Automatic or Always use one address (only with `endpointAutoSwitch`); the account's
+- **Network tab:** Automatic or Always use one address (only with `endpointAutoSwitch`) and Add an
+  address beside the tabs; the account's
   addresses, the one in use first and those under a security quarantine last, each with where it
   leads (its kind, when the name does not say it), its two trust steps (approved, then same server
   verified, waiting for verification, or a sign-in not accepted at this address), why it is blocked
@@ -109,7 +127,7 @@ was dismissed (folders SyncD no longer lists are dropped the next time a note is
   recent history, filtered: uploads, downloads, deletions and renames (protocol 1.10) each with the
   side they happened on and their count, under Files; switches and switches that did not happen,
   with why in words (a sync that did not reach a safe point in time for `QUIESCE_STALLED`), under
-  Network. Its times, like the Network page's recent switches, are on the local
+  Network. Its times, like the Network tab's recent switches, are on the local
   clock (SyncD reports UTC): today as a time, then Yesterday, then a date.
 
 ## Dialogs
@@ -122,10 +140,17 @@ was dismissed (folders SyncD no longer lists are dropped the next time a note is
 - **Rename address:** the name and where the address leads (`endpoints.rename`), saved with Save or
   Enter; it says that neither changes which server is trusted.
 - **Questions:** removing, stopping and allowing deletions use an alert with Cancel first.
+- The address dialogs close with Esc or ×, never with a click beside them, so a half-typed address
+  is not lost; the window's buttons stay usable over the dimming (`scrimWindowButtons`), as over
+  Settings.
 
 ## First-run setup
 
-Shown instead of the pages while SyncD reports no account, and for Add an account: Your server,
+Shown instead of the pages while SyncD reports no account, and for Add an account, as a tour: on
+the left an illustration of each step (the server, this computer and the ways between them; the
+browser where access is granted; folders on their way; everything in place), drawn by the view
+(`setupart.go`); on the right the step, with its dots, the language and the window's buttons, and
+its buttons at the foot. The steps: Your server,
 Sign in (Login Flow v2 in the browser; the interface never sees a password; an account already
 added says so plainly and setup stays at Your server), Folders (the server's folders are listed
 again each time the step is shown and on Refresh, so a folder made on the server since appears; a
@@ -145,25 +170,25 @@ Start syncing. Add a folder opens the Folders step for an account that exists.
 
 ## Settings
 
-A sheet over the dimmed window, opened from the sidebar's gear: search and the pages on the
-left (General, Notifications, Sync and storage, Network, About & updates, Diagnostics), the page
-on the right as sections of rows, each an icon tile, a title over one sentence, and its
-control.
+A sheet over the dimmed window, opened from the navigation's gear, closed with × or Esc: search
+and the pages on the left in three groups (Preferences: General, Notifications; This PC: Sync and
+storage, Network, Diagnostics; Nextcloud MyGo: About & updates), the page on the right as
+sections of rows, each an icon tile, a title over one sentence, and its control.
 
 | Page | Settings |
 |---|---|
-| General | language (Follow Windows, English, 简体中文), appearance, open at sign-in, start in the tray, the close button, add another account |
+| General | language (Follow Windows, English, 简体中文), appearance, navigation (Sidebar or Top tabs), open at sign-in, start in the tray, the close button, add another account |
 | Notifications | deletions to review, signing in again, conflicts, updates |
 | Sync and storage | pause every folder; deletion protection, always on |
-| Network | a link to the Network page |
+| Network | opens the chosen account's Network tab |
 | About & updates | the update, check daily, install automatically (never, when idle, every day at 03:00), version with SyncD's version and protocol, source code, licenses |
 | Diagnostics | SyncD's start report (previous version and schema, schema, self-check and its reason codes) and why the pipe last ended (`Remote.Disconnect`), shown nowhere else; SyncD's runtime reading (`diagnostics.snapshot`: versions, startup, epochs, counters); the support bundle SyncD makes (`diagnostics.export`), its path, Open folder and Copy path |
 
 ## Tray and closing
 
-- A click on the tray icon opens the flyout (state, what needs the user, the folders, Open,
-  Pause, Check now, Close window only, Quit and stop syncing); a right click opens the same
-  actions as a menu. Both call what the window calls.
+- A click on the tray icon opens the flyout, a small pane in the same style (state, what needs
+  the user, the folders, Open, Pause, Check now, Settings, Close window only, Quit and stop
+  syncing); a right click opens the same actions as a menu. Both call what the window calls.
 - The close button keeps the app in the tray (said once) or, as General chooses, closes the
   window; either way SyncD keeps syncing. Only Quit and stop syncing stops it (`daemon.shutdown`);
   if SyncD does not stop, the interface stays and says so.

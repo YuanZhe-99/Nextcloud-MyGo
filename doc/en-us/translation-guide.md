@@ -85,6 +85,12 @@ and Latin words only where it helps readability.
 | region (of a MyGo view) | 区域 |
 | signal (MyGo state) | 信号 |
 | flyout (tray panel) | 浮出面板 |
+| Home (the main page) | 主页 |
+| sidebar | 边栏 |
+| rail (the folded sidebar) | 窄栏 |
+| top tabs (navigation) | 顶部标签 |
+| pane (the main window's) | 面板 |
+| This PC (in the interface) | 本机 |
 | server storage full (quota) | 服务器存储空间已满 |
 | start report | 启动报告 |
 | placeholder | 占位文件 |

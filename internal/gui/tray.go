@@ -109,7 +109,7 @@ func (a *App) hideFlyout() {
 
 // flyHead is the flyout's state line.
 type flyHead struct {
-	col s.Color
+	o   overall
 	sub string
 }
 
@@ -120,32 +120,31 @@ type flyFolder struct {
 	hollow, active bool
 }
 
-// flyoutView is the tray's panel: the state, what needs the user, the
-// folders, and the actions (design/Tray.html).
+// flyoutView is the tray's panel (design/Tray.html), the menu bar's
+// popover on macOS: the state, what needs the user, the folders, the
+// actions the window has, and Settings, Close window only and Quit and stop
+// syncing.
 func (a *App) flyoutView() {
-	applyTheme()
 	p := pal()
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(p.subtle), s.TextColor(p.text), s.FontSize(fontBody)).Children(func() {
-		ui.Row().Style(s.Width(s.Fill), s.Gap(12), s.Padding(16), s.Background(p.pane), s.BorderWidth(0, 0, 1, 0), s.BorderColor(p.border)).Children(func() {
-			show(a, func() flyHead {
-				sn := a.snap
-				o := overallOf(sn)
-				sub := o.word()
-				if len(sn.Accounts) > 0 && sn.Daemon.Connected {
-					if e, _, ok := activeEndpoint(sn, sn.Accounts[0].ID); ok {
-						sub += " · " + L.SidebarThrough(e.Name)
-					}
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(p.pane), s.TextColor(p.text), s.FontSize(fontBody)).Children(func() {
+		show(a, func() flyHead {
+			sn := a.snap
+			o := overallOf(sn)
+			sub := o.word()
+			if len(sn.Accounts) > 0 && sn.Daemon.Connected {
+				if e, _, ok := activeEndpoint(sn, sn.Accounts[0].ID); ok {
+					sub += " · " + L.SidebarThrough(e.Name)
 				}
-				return flyHead{o.color(p), sub}
-			}, func(h flyHead) {
-				ui.Box().Children(func() {
-					mark(36)
-					ui.Box().Style(s.Width(12), s.Height(12), s.Radius(6), s.Background(h.col), s.BorderWidth(2), s.BorderColor(p.pane), s.Position(s.Absolute), s.Right(-3), s.Bottom(-3))
+			}
+			return flyHead{o, sub}
+		}, func(h flyHead) {
+			ui.Row().Style(s.Width(s.Fill), s.Gap(10), s.Padding(14, 16, 10, 16), s.Align(s.Center)).Children(func() {
+				mark(28)
+				ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+					ui.Text("Nextcloud MyGo").Style(s.FontWeight(s.Bold))
+					muted(h.sub, fontSmall).Style(s.Ellipsis("…"), s.MaxLines(1))
 				})
-				ui.Column().Style(s.Grow(1)).Children(func() {
-					ui.Text("Nextcloud MyGo").Style(s.FontWeight(600))
-					muted(h.sub, fontSmall)
-				})
+				statusPill(h.o.word(), h.o.color(p))
 			})
 		})
 		a.region(func() any {
@@ -164,13 +163,13 @@ func (a *App) flyoutView() {
 			return fmt.Sprint(ids)
 		}, func() {
 			sn := a.snap
-			ui.Column().Style(s.Width(s.Fill), s.Padding(12, 16), s.Gap(8)).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Padding(0, 8), s.Gap(2)).Children(func() {
 				for _, d := range sn.Decisions {
 					if d.Kind != syncd.DecisionBulkDeletions {
 						continue
 					}
 					f, _ := sn.Folder(d.FolderID)
-					flyoutNotice("fly-d-"+d.ID, icWarn, p.warnBg, p.warnBorder, p.warn, L.FolderNeedsReview()+": "+f.Name, L.FolderDeletions(d.Count)).OnClick(a.act(func() {
+					flyoutNotice("fly-d-"+d.ID, icShieldWarn, p.warnBg, p.warn, L.FolderNeedsReview()+": "+f.Name, L.FolderDeletions(d.Count)).OnClick(a.act(func() {
 						a.hideFlyout()
 						a.page = pageActivity
 						a.Focus()
@@ -178,17 +177,17 @@ func (a *App) flyoutView() {
 				}
 				for _, acc := range sn.Accounts {
 					if needsSignIn(sn, acc) {
-						flyoutNotice("fly-s-"+acc.ID, icLock, p.pane, p.border, p.muted, L.AttnSignInTitle(""), accountName(acc)).OnClick(a.act(func() {
+						flyoutNotice("fly-s-"+acc.ID, icKey, s.Color{}, p.muted, L.AttnSignInTitle(""), accountName(acc)).OnClick(a.act(func() {
 							a.hideFlyout()
-							a.page = pageFolders
+							a.page, a.account = pageFolders, acc.ID
 							a.Focus()
 						}))
 					}
 				}
 			})
 		})
-		ui.ScrollView().Key("fly-folders").Style(s.Grow(1), s.Width(s.Fill), s.Padding(4, 16)).Children(func() {
-			muted(L.TrayFolders(), fontSmall).Style(s.FontWeight(600), s.Padding(6, 0))
+		ui.ScrollView().Key("fly-folders").Style(s.Grow(1), s.Width(s.Fill), s.Padding(4, 8)).Children(func() {
+			muted(L.TrayFolders(), fontSmall).Style(s.FontWeight(s.Bold), s.Padding(6, 8, 2, 8))
 			a.each(func() []string { return folderIDs(a.snap) }, func(id string) {
 				show(a, func() flyFolder {
 					f, _ := a.snap.Folder(id)
@@ -209,59 +208,74 @@ func (a *App) flyoutView() {
 					}
 					return flyFolder{f.Name, word, col, hollow, folderActive(f)}
 				}, func(l flyFolder) {
-					ui.Row().Key("fly-f-"+id).Style(s.Width(s.Fill), s.Gap(10), s.Padding(8, 0), s.Align(s.Center)).Children(func() {
+					ui.Row().Key("fly-f-"+id).Style(s.Width(s.Fill), s.Gap(10), s.Padding(7, 8), s.Radius(radiusCtl), s.Align(s.Center)).Children(func() {
+						ui.Icon(icFolder).Style(s.Width(16), s.Height(16), s.TextColor(p.muted))
+						ui.Text(l.name).Style(s.FontSize(13), s.Grow(1), s.MinWidth(0), s.Ellipsis("…"), s.MaxLines(1))
 						if l.active {
-							ui.Spinner().Style(s.FontSize(12), s.TextColor(l.col)).Label(l.word)
+							ui.Spinner().Style(s.Width(10), s.Height(10), s.TextColor(l.col)).Label(l.word)
 						} else {
 							dot(l.col, l.hollow)
 						}
-						ui.Text(l.name).Style(s.FontSize(13), s.Grow(1), s.Ellipsis("…"), s.MaxLines(1))
-						muted(l.word, 13)
+						ui.Text(l.word).Style(s.FontSize(fontSmall), s.TextColor(l.col), s.NoShrink(true))
 					})
 				})
 			})
 		})
-		ui.Column().Style(s.Width(s.Fill), s.Padding(12, 16), s.Gap(8), s.Background(p.pane), s.BorderWidth(1, 0, 0, 0), s.BorderColor(p.border)).Children(func() {
-			ui.Row().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
-				primary("fly-open", L.TrayOpen(), nil).Style(s.Grow(1)).OnClick(func() {
-					a.hideFlyout()
-					a.Focus()
-				})
-				show(a, func() bool { return a.snap.Daemon.AllPaused }, func(paused bool) {
-					label := L.ActionPause()
-					if paused {
-						label = L.ActionResume()
-					}
-					button("fly-pause", label, nil).Disabled(follow(a, func() bool { return !a.snap.Daemon.Connected || a.busy["all"] })).OnClick(a.act(a.togglePause))
-				})
-				button("fly-check", L.ActionCheckNow(), nil).Disabled(follow(a, func() bool { return !a.snap.Daemon.Connected || a.snap.Daemon.AllPaused })).OnClick(a.act(a.checkAll))
+		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Padding(8, 16, 12, 16)).Children(func() {
+			button("fly-open", L.TrayOpen(), icTray).Style(s.Grow(1)).OnClick(func() {
+				a.hideFlyout()
+				a.Focus()
 			})
-			ui.Row().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
-				flatButton("fly-close", L.TrayCloseWindow(), p.text).OnClick(a.QuitWindow)
-				flatButton("fly-quit", L.TrayQuitStop(), p.danger).OnClick(a.QuitAndStop)
+			show(a, func() bool { return a.snap.Daemon.AllPaused }, func(paused bool) {
+				label, icon := L.ActionPause(), icPause
+				if paused {
+					label, icon = L.ActionResume(), icPlay
+				}
+				button("fly-pause", label, icon).Style(s.Grow(1)).Disabled(follow(a, func() bool { return !a.snap.Daemon.Connected || a.busy["all"] })).OnClick(a.act(a.togglePause))
 			})
+			button("fly-check", L.ActionCheckNow(), icRefresh).Style(s.Grow(1)).Disabled(follow(a, func() bool { return !a.snap.Daemon.Connected || a.snap.Daemon.AllPaused })).OnClick(a.act(a.checkAll))
+		})
+		ui.Column().Style(s.Width(s.Fill), s.Padding(6, 8, 8, 8), s.BorderWidth(1, 0, 0, 0), s.BorderColor(p.border)).Children(func() {
+			flatButton("fly-settings", icGear, L.NavSettings(), p.text).OnClick(a.act(func() {
+				a.hideFlyout()
+				a.openSettings(spGeneral)
+				a.Focus()
+			}))
+			flatButton("fly-close", icWinX, L.TrayCloseWindow(), p.text).OnClick(a.QuitWindow)
+			flatButton("fly-quit", icPower, L.TrayQuitStop(), p.danger).OnClick(a.QuitAndStop)
 		})
 	})
 }
 
-// flyoutNotice is a card in the flyout.
-func flyoutNotice(key string, icon *ui.SVG, bg, border, tone s.Color, title, body string) ui.Element {
-	return ui.ButtonBase().Key(key).Label(title).Style(s.Width(s.Fill), s.Padding(10, 12), s.Radius(radiusCard), s.Background(bg), s.BorderWidth(1), s.BorderColor(border)).Children(func() {
-		ui.Row().Style(s.Width(s.Fill), s.Gap(10)).Children(func() {
-			ui.Icon(icon).Style(s.FontSize(18), s.TextColor(tone))
+// flyoutNotice is a row of the flyout for something that needs the user,
+// on bg when set.
+func flyoutNotice(key string, icon *ui.SVG, bg, tone s.Color, title, body string) ui.Element {
+	p := pal()
+	look := s.Hover(s.Background(p.hover))
+	tileBg := p.tileBg
+	if bg.IsSet() {
+		look, tileBg = s.Background(bg), bg
+	}
+	return ui.ButtonBase().Key(key).Label(title).Style(s.Width(s.Fill), s.Padding(8), s.Radius(radiusCtl), look).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Gap(10), s.Align(s.Center)).Children(func() {
+			tile(icon, 28, tileBg, tone)
 			ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
-				ui.Text(title).Style(s.FontSize(13), s.FontWeight(600), s.Ellipsis("…"), s.MaxLines(1))
+				ui.Text(title).Style(s.FontSize(13), s.FontWeight(s.Bold), s.Ellipsis("…"), s.MaxLines(1))
 				muted(body, fontSmall).Style(s.Ellipsis("…"), s.MaxLines(1))
 			})
+			ui.Icon(icRight).Style(s.Width(14), s.Height(14), s.TextColor(p.muted))
 		})
 	})
 }
 
-// flatButton is a button without a frame, its label in fg.
-func flatButton(key, label string, fg s.Color) ui.Element {
+// flatButton is a menu-like row of the flyout: an icon and words in fg.
+func flatButton(key string, icon *ui.SVG, label string, fg s.Color) ui.Element {
 	p := pal()
-	return ui.ButtonBase().Key(key).Label(label).Style(s.Grow(1), s.Height(30), s.Radius(radiusCtl), s.Align(s.Center), s.Justify(s.Center), s.Hover(s.Background(p.hover))).Children(func() {
-		ui.Text(label).Style(s.FontSize(13), s.TextColor(fg))
+	return ui.ButtonBase().Key(key).Label(label).Style(s.Width(s.Fill), s.Height(32), s.Padding(0, 8), s.Radius(radiusCtl), s.Hover(s.Background(p.hover))).Children(func() {
+		ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
+			ui.Icon(icon).Style(s.Width(16), s.Height(16), s.TextColor(fg))
+			ui.Text(label).Style(s.FontSize(13), s.TextColor(fg))
+		})
 	})
 }
 

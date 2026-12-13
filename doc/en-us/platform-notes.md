@@ -8,6 +8,15 @@
 
 ## Windows
 
+2026-12-12 interface redesign on Windows 11 ARM64 (Go 1.27.5, MyGo v1.0.0-beta.12): `gofmt`, `go vet`,
+the Go tests with default settings and `CGO_ENABLED=0`, MyGo vet, the 509-message catalog check and
+the documentation mirror check passed. Every page, Settings page, setup step and the tray flyout
+were rendered in both appearances and languages and checked by eye against `design/`; the native
+window ran against the Mock with Mica, the desktop's accent color and the view's own window
+buttons. Not run: the real Go/C++ pipe, a real Nextcloud server, x64, the tray flyout opened from
+the taskbar, and macOS, whose window code (traffic lights, 14-point corners, sidebar material) is
+written but has never run.
+
 2026-12-12 frontend pass on Windows 11 ARM64: Go 1.27.5, MyGo v1.0.0-beta.12. `gofmt`, `go vet`, the Go
 tests with default settings and `CGO_ENABLED=0`, MyGo vet (47 s), the 489-message catalog check and
 the documentation mirror check passed. Every page, Settings page, setup step and the tray flyout

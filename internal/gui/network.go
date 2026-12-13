@@ -15,88 +15,29 @@ import (
 	L "github.com/YuanZhe-99/Nextcloud-MyGo/locales"
 )
 
-// networkHead is what the Network page's header shows.
-type networkHead struct {
-	auto, live, busy, noAccount bool
-	policy                      syncd.Policy
-}
-
-// networkPage is an account's addresses with their two trust steps, why
-// the one in use was chosen, and the recent switches
-// (design/Network.html).
-func (a *App) networkPage() {
-	pageHeader(L.NavNetwork(), func() {
-		show(a, func() networkHead {
-			sn := a.snap
-			n, _ := sn.Network(a.account)
-			return networkHead{auto: sn.Daemon.Capabilities["endpointAutoSwitch"], live: sn.Daemon.Connected, busy: a.busy["policy"], noAccount: a.account == "", policy: n.Policy}
-		}, func(h networkHead) {
-			// Automatic choice is offered only when SyncD supports it; an
-			// account already on it can still leave it (never presented as
-			// supported otherwise).
-			if h.auto || h.policy == syncd.PolicyAuto {
-				mode := 0
-				if h.policy != syncd.PolicyAuto {
-					mode = 1
-				}
-				sel := ui.NewSignal(mode)
-				ui.Segmented(sel, L.NetworkModeAuto(), L.NetworkModeFixed()).Key("net-mode").Label(L.NetworkHowChosen()).Disabled(!h.live || h.busy || h.noAccount).
-					OnChange(a.act(func() {
-						m := sel.Peek()
-						if m != 1 && !h.auto {
-							return
-						}
-						pol, fixed := syncd.PolicyAuto, ""
-						if m == 1 {
-							n, _ := a.snap.Network(a.account)
-							pol, fixed = syncd.PolicyFixed, n.ActiveID
-							if fixed == "" {
-								fixed = mainEndpoint(a.snap, a.account)
-							}
-						}
-						a.requestPolicy(a.account, pol, fixed)
-					}))
-			}
-			primary("net-add", L.ActionAddAddress(), icPlus).Disabled(h.noAccount || !h.live).OnClick(a.act(a.openAddAddress))
-		})
-	})
-	a.region(func() any {
-		if len(a.snap.Accounts) < 2 {
-			return ""
-		}
-		return fmt.Sprint(a.account, a.snap.Accounts)
-	}, func() {
-		if len(a.snap.Accounts) > 1 {
-			a.accountTabs()
+// networkTab is an account's addresses with their two trust steps, and
+// beside each other why the one in use was chosen and the recent switches
+// (design/AccountNetwork.html). The choice of address and Add an address
+// sit on the tabs' row (accountTabs).
+func (a *App) networkTab(id string) {
+	p := pal()
+	show(a, func() bool { return !a.snap.Daemon.Capabilities["endpointAutoSwitch"] && a.snap.Daemon.Connected }, func(note bool) {
+		if note {
+			notice(false, icInfo, p.subtle, p.border, p.muted, L.AutoUnavailable(), "", nil)
 		}
 	})
-	pageBody("net-body", func() {
-		show(a, func() bool { return !a.snap.Daemon.Capabilities["endpointAutoSwitch"] && a.snap.Daemon.Connected }, func(note bool) {
-			if !note {
-				return
+	listBox().Key("net-list").Children(func() {
+		a.each(func() []string {
+			var ids []string
+			for _, e := range sortedEndpoints(a.snap, id) {
+				ids = append(ids, e.ID)
 			}
-			p := pal()
-			ui.Row().Style(s.Width(s.Fill), s.Gap(10), s.Padding(10, 14), s.Radius(radiusCard), s.Background(p.subtle)).Children(func() {
-				ui.Icon(icInfo).Style(s.FontSize(16), s.TextColor(p.muted))
-				muted(L.AutoUnavailable(), 13).Style(s.Wrap(true), s.Grow(1), s.MinWidth(0))
-			})
-		})
-		ui.Box().Style(s.Columns(s.Tracks(s.Fr(1.65), s.Fr(1))), s.Gap(20), s.Width(s.Fill), s.Align(s.Start)).Children(func() {
-			ui.Column().Style(s.Gap(10), s.MinWidth(0)).Children(func() {
-				sectionTitle(L.AddressesOf())
-				a.each(func() []string {
-					var ids []string
-					for _, e := range sortedEndpoints(a.snap, a.account) {
-						ids = append(ids, e.ID)
-					}
-					return ids
-				}, a.endpointCard)
-			})
-			ui.Column().Style(s.Gap(20), s.MinWidth(0)).Children(func() {
-				a.whyCard()
-				a.switchList()
-			})
-		})
+			return ids
+		}, a.endpointCard)
+	})
+	ui.Box().Style(s.Columns(s.Tracks(s.Fr(1), s.Fr(1))), s.Gap(12), s.Width(s.Fill), s.Align(s.Start)).Children(func() {
+		a.whyCard()
+		a.switchList()
 	})
 }
 
@@ -144,27 +85,6 @@ func (a *App) verifyEndpoint(e syncd.Endpoint) {
 			a.setToast(L.ToastAddressVerified(e.Name))
 		default:
 			a.setToast(errText(err))
-		}
-	})
-}
-
-// accountTabs chooses the account whose addresses the page shows.
-func (a *App) accountTabs() {
-	p := pal()
-	ui.Row().Style(s.Width(s.Fill), s.Gap(20), s.Padding(0, 28), s.BorderWidth(0, 0, 1, 0), s.BorderColor(p.hover)).Role(ui.RoleTabList).Children(func() {
-		for _, acc := range a.snap.Accounts {
-			on := acc.ID == a.account
-			look := s.Of()
-			if on {
-				look = s.Of(s.BorderWidth(0, 0, 2, 0), s.BorderColor(p.accent))
-			}
-			ui.ButtonBase().Key("net-tab-"+acc.ID).Role(ui.RoleTab).Label(accountName(acc)).Style(s.Height(36), s.Padding(0, 2), look).Children(func() {
-				if on {
-					ui.Text(accountName(acc)).Style(s.FontWeight(600))
-				} else {
-					ui.Text(accountName(acc)).Style(s.TextColor(p.muted))
-				}
-			}).OnClick(a.act(func() { a.account = acc.ID }))
 		}
 	})
 }
@@ -224,37 +144,41 @@ func (a *App) endpointView(l endpointLine) {
 	blocked := blockedWords(e)
 	usable := e.Verified == syncd.VerifyVerified && e.Reachable && !e.Blocked && live
 	pending := l.requested == e.ID
-	border, bg, iconCol := p.border, p.pane, p.muted
+	first := slices.IndexFunc(sortedEndpoints(a.snap, e.AccountID), func(o syncd.Endpoint) bool { return o.ID == e.ID }) == 0
+	bg, tileBg, tileFg, dotCol := p.pane, p.tileBg, p.muted, s.Color{}
 	switch {
 	case e.InUse && live:
-		border, bg, iconCol = p.tintBorder, p.tint.Alpha(0.35), p.success
+		tileBg, tileFg, dotCol = p.successBg, p.success, p.success
 	case failed:
-		border, bg, iconCol = p.dangerBorder, p.dangerBg, p.danger
+		bg, tileBg, tileFg = p.dangerBg, p.dangerBg, p.danger
 	}
 	icon := kindIcon(e.Kind)
 	if failed {
-		icon = icBlock
+		icon = icShieldWarn
 	}
-	ui.Row().Key("ep-"+e.ID).Style(s.Width(s.Fill), s.Gap(14), s.Padding(14, 16), s.Radius(radiusCard), s.BorderWidth(1), s.BorderColor(border), s.Background(bg)).Children(func() {
-		ui.Icon(icon).Style(s.FontSize(22), s.TextColor(iconCol))
-		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
-			ui.Row().Style(s.Gap(8), s.Wrap(true)).Children(func() {
-				ui.Text(e.Name).Style(s.FontWeight(600))
+	ui.Row().Key("ep-"+e.ID).Style(s.Width(s.Fill), s.Gap(12), s.Padding(12, 16), s.Background(bg), s.Align(s.Center), listRule(first)).Children(func() {
+		roundTile(icon, 36, tileBg, tileFg, dotCol)
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(3)).Children(func() {
+			ui.Row().Style(s.Gap(8), s.Wrap(true), s.Align(s.Center)).Children(func() {
+				ui.Text(e.Name).Style(s.FontWeight(s.Bold))
 				switch {
 				case e.InUse && live:
-					pill(L.EndpointInUse(), p.accent, p.onAccent)
+					pill(L.EndpointInUse(), p.tint, p.accentText)
 				case pending:
 					pill(L.EndpointSwitchingTo(), p.tint, p.accentText)
 				}
 				if e.Main {
-					pill(L.EndpointMain(), p.hover, p.muted)
+					pill(L.EndpointMain(), p.tileBg, p.muted)
+				}
+				if failed {
+					pill(L.TrustBlocked(), p.dangerBg, p.danger)
 				}
 			})
 			where := e.URL
 			if k := kindWord(e.Kind); k != e.Name {
 				where = k + " · " + e.URL
 			}
-			muted(where, 13).Style(s.Ellipsis("…"), s.MaxLines(1))
+			muted(where, fontSmall).Style(s.Ellipsis("…"), s.MaxLines(1))
 			if failed {
 				ui.Text(blocked).Style(s.FontSize(fontSmall), s.FontWeight(600), s.TextColor(p.danger), s.Wrap(true))
 				return
@@ -276,26 +200,25 @@ func (a *App) endpointView(l endpointLine) {
 				muted(blocked, fontSmall).Style(s.Wrap(true))
 			}
 		})
-		ui.Row().Style(s.Gap(8), s.NoShrink(true), s.AlignSelf(s.Center)).Children(func() {
+		ui.Row().Style(s.Gap(8), s.NoShrink(true), s.Align(s.Center)).Children(func() {
 			// How it answers: the probe's round trip once one succeeded.
 			answers := func() {
 				if !usable && blocked != "" {
-					return // its card says why already
+					return // its row says why already
 				}
-				ui.Column().Style(s.Align(s.End)).Children(func() {
-					if !usable {
-						muted(L.Unreachable(), 13)
-						return
-					}
-					word := L.LatencyReachable()
-					if e.LatencyMs > 0 && l.fastest {
-						word = L.LatencyFastest()
-					}
-					ui.Text(word).Style(s.FontSize(13))
-					if e.LatencyMs > 0 {
-						muted(L.LatencyMs(strconv.Itoa(e.LatencyMs)), fontSmall)
-					}
-				})
+				if !usable {
+					stateChip(L.Unreachable(), "", p.muted, true, false)
+					return
+				}
+				word := L.LatencyReachable()
+				if e.LatencyMs > 0 && l.fastest {
+					word = L.LatencyFastest()
+				}
+				detail := ""
+				if e.LatencyMs > 0 {
+					detail = L.LatencyMs(strconv.Itoa(e.LatencyMs))
+				}
+				stateChip(word, detail, p.success, false, false)
 			}
 			verify := a.act(func() { a.verifyEndpoint(e) })
 			switch {
@@ -313,7 +236,7 @@ func (a *App) endpointView(l endpointLine) {
 			}
 			// Every address card exposes actions in its overflow menu: switch,
 			// always-use, verify again, open/copy URL, rename, and remove.
-			button("ep-more-"+e.ID, "", icMore).Label(L.ActionMore()).Tooltip(L.ActionMore()).PopoverMenuButton(func(m *ui.Menu) {
+			button("ep-more-"+e.ID, "", icMore).Label(L.ActionMore()).Tooltip(L.ActionMore()).Style(s.Background(s.Transparent), s.BorderWidth(0)).PopoverMenuButton(func(m *ui.Menu) {
 				switching := !usable || pending || l.busyPolicy || l.requested != "" || !live
 				if !e.InUse {
 					m.Item(L.MenuSwitchAddress()).Disabled(switching).OnClick(a.act(func() {
@@ -436,28 +359,30 @@ func (a *App) whyCard() {
 		if !w.shown {
 			return
 		}
-		ui.Column().Style(s.Gap(10), s.Padding(16), s.Radius(radiusCard), s.Background(p.subtle)).Children(func() {
-			sectionTitle(L.WhyTitle(w.name))
+		card().Style(s.Gap(10), s.Padding(16)).Children(func() {
+			ui.Text(L.WhyTitle(w.name)).Style(s.FontWeight(s.Bold)).Level(2)
 			if w.switching {
 				ui.Text(L.Switching()).Style(s.FontSize(13), s.TextColor(p.accentText), s.Wrap(true))
 			}
 			for _, r := range a.whyLines() {
-				icon, col := icCheck, p.success
+				icon, col := icShieldOK, p.success
 				if r.quiet {
 					icon, col = icInfo, p.muted
 				}
-				ui.Row().Style(s.Gap(8), s.Align(s.Start)).Children(func() {
-					ui.Icon(icon).Style(s.FontSize(16), s.TextColor(col))
-					ui.Text(r.words).Style(s.FontSize(13), s.Wrap(true), s.Grow(1), s.MinWidth(0))
+				ui.Row().Style(s.Gap(10), s.Align(s.Start)).Children(func() {
+					ui.Icon(icon).Style(s.Width(16), s.Height(16), s.TextColor(col))
+					ui.Text(r.words).Style(s.Wrap(true), s.Grow(1), s.MinWidth(0))
 				})
 			}
 			if w.last != "" {
-				ui.Row().Style(s.Gap(8), s.Align(s.Start)).Children(func() {
-					ui.Icon(icClock).Style(s.FontSize(16), s.TextColor(p.muted))
-					ui.Text(w.last).Style(s.FontSize(13), s.Wrap(true), s.Grow(1), s.MinWidth(0))
+				ui.Row().Style(s.Gap(10), s.Align(s.Start)).Children(func() {
+					ui.Icon(icClock).Style(s.Width(16), s.Height(16), s.TextColor(p.muted))
+					ui.Text(w.last).Style(s.Wrap(true), s.Grow(1), s.MinWidth(0))
 				})
 			}
-			muted(L.WhyNote(), fontSmall).Style(s.Wrap(true))
+			ui.Box().Style(s.Width(s.Fill), s.Padding(9, 12), s.Radius(radiusCtl), s.Background(p.tileBg)).Children(func() {
+				muted(L.WhyNote(), 13).Style(s.Wrap(true))
+			})
 		})
 	})
 }
@@ -556,29 +481,29 @@ func (a *App) switchRows() []switchLine {
 
 // switchList is the account's recent switches, newest first.
 func (a *App) switchList() {
-	p := pal()
-	ui.Column().Children(func() {
-		ui.Box().Style(s.Margin(0, 0, 8, 0)).Children(func() { sectionTitle(L.RecentSwitches()) })
+	card().Style(s.Gap(10), s.Padding(16)).Children(func() {
+		ui.Text(L.RecentSwitches()).Style(s.FontWeight(s.Bold)).Level(2)
 		a.region(func() any { return fmt.Sprint(a.switchRows(), stateKnown(a.snap)) }, func() {
 			rows := a.switchRows()
-			if len(rows) == 0 && stateKnown(a.snap) {
-				muted(L.NoSwitches(), 13)
-			}
-			for i, sw := range rows {
-				rule := s.Of()
-				if i < len(rows)-1 {
-					rule = s.Of(s.BorderWidth(0, 0, 1, 0), s.BorderColor(p.hover))
+			if len(rows) == 0 {
+				if stateKnown(a.snap) {
+					muted(L.NoSwitches(), 13)
 				}
-				ui.Row().Style(s.Gap(12), s.Padding(10, 0), s.Align(s.Start), rule).Children(func() {
-					muted(sw.at, fontSmall).Style(s.Width(72), s.NoShrink(true))
-					ui.Column().Style(s.Gap(2), s.Grow(1), s.MinWidth(0)).Children(func() {
-						ui.Text(sw.title).Style(s.FontSize(13), s.FontWeight(600), s.Wrap(true))
-						if sw.body != "" {
-							muted(sw.body, 13).Style(s.Wrap(true))
-						}
-					})
-				})
+				return
 			}
+			listBox().Children(func() {
+				for i, sw := range rows {
+					ui.Row().Style(s.Width(s.Fill), s.Gap(12), s.Padding(10, 14), s.Align(s.Start), listRule(i == 0)).Children(func() {
+						muted(sw.at, fontSmall).Style(s.Width(72), s.NoShrink(true), s.FontFeatures("tnum"))
+						ui.Column().Style(s.Gap(2), s.Grow(1), s.MinWidth(0)).Children(func() {
+							ui.Text(sw.title).Style(s.FontSize(13), s.FontWeight(s.Bold), s.Wrap(true))
+							if sw.body != "" {
+								muted(sw.body, fontSmall).Style(s.Wrap(true))
+							}
+						})
+					})
+				}
+			})
 		})
 	})
 }
@@ -647,61 +572,55 @@ func (a *App) addrDialog() {
 				a.changed()
 			}
 		})
-		ui.Dialog(open, func(ui.Element) {
-			ui.Column().Style(s.Width(560), s.Gap(16)).Children(func() {
-				ui.Column().Style(s.Gap(4)).Children(func() {
-					ui.Text(L.AddAddressTitle()).Style(s.FontSize(20), s.FontWeight(600)).Level(1)
-					muted(L.AddAddressSubtitle(accountName(acc)), fontBody)
+		formDialog(a, "addr", open, 580, L.AddAddressTitle(), L.AddAddressSubtitle(accountName(acc)), func() {
+			step := 1
+			if k.isStaged {
+				step = 2
+			}
+			stepper(step, L.StepAddress(), L.StepApprove(), L.StepVerify())
+			ui.Row().Style(s.Gap(12), s.Width(s.Fill)).Children(func() {
+				ui.Column().Style(s.Grow(1), s.Gap(6)).Children(func() {
+					ui.Text(L.FieldName()).Style(s.FontSize(13), s.FontWeight(600))
+					ui.TextInput(f.name).Placeholder(L.FieldNamePlaceholder()).ReadOnly(k.isStaged).Key("addr-name").Label(L.FieldName())
 				})
-				step := 1
-				if k.isStaged {
-					step = 2
-				}
-				stepper(step, L.StepAddress(), L.StepApprove(), L.StepVerify())
-				ui.Row().Style(s.Gap(12), s.Width(s.Fill)).Children(func() {
-					ui.Column().Style(s.Grow(1), s.Gap(6)).Children(func() {
-						ui.Text(L.FieldName()).Style(s.FontSize(13), s.FontWeight(600))
-						ui.TextInput(f.name).Placeholder(L.FieldNamePlaceholder()).ReadOnly(k.isStaged).Key("addr-name").Label(L.FieldName())
-					})
-					ui.Column().Style(s.Grow(2), s.Gap(6)).Children(func() {
-						ui.Text(L.FieldAddress()).Style(s.FontSize(13), s.FontWeight(600))
-						in := ui.TextInput(f.url).Placeholder("https://cloud.vpn.example").ReadOnly(k.isStaged).Key("addr-url").Label(L.FieldAddress())
-						if k.failed != "" {
-							in.Error(k.failed)
-						}
-					})
-				})
-				ui.Column().Style(s.Gap(6)).Children(func() {
-					ui.Text(L.FieldKind()).Style(s.FontSize(13), s.FontWeight(600))
-					ui.Segmented(f.kind, kindWord(addrKinds[0]), kindWord(addrKinds[1]), kindWord(addrKinds[2])).Key("addr-kind").Label(L.FieldKind()).Disabled(k.isStaged).Style(s.AlignSelf(s.Start))
-				})
-				if !k.isStaged {
-					muted(L.AddressChecking(), fontSmall).Style(s.Wrap(true))
-				} else {
-					a.approveSection(k.staged, acc)
-				}
-				ui.Column().Style(s.Gap(6), s.Padding(16), s.Radius(radiusCard), s.BorderWidth(1), s.BorderColor(p.border), s.BorderStyle(s.Dashed)).Children(func() {
-					ui.Text(L.VerifyTitle()).Style(s.FontSize(fontSection), s.FontWeight(600))
-					muted(L.VerifyBody(), 13).Style(s.Wrap(true))
-				})
-				ui.Row().Style(s.Gap(10), s.Justify(s.End), s.Width(s.Fill)).Children(func() {
-					button("addr-cancel", L.ActionCancel(), nil).OnClick(func() { open.Set(false) })
-					if !k.isStaged {
-						primary("addr-check", L.ActionCheckAddress(), nil).Disabled(follow(a, func() bool { return a.busy["stage"] || f.url.Get() == "" })).OnClick(a.act(a.stageAddress))
-						return
+				ui.Column().Style(s.Grow(2), s.Gap(6)).Children(func() {
+					ui.Text(L.FieldAddress()).Style(s.FontSize(13), s.FontWeight(600))
+					in := ui.TextInput(f.url).Placeholder("https://cloud.vpn.example").ReadOnly(k.isStaged).Key("addr-url").Label(L.FieldAddress())
+					if k.failed != "" {
+						in.Error(k.failed)
 					}
-					id := k.staged.ID
-					primary("addr-approve", L.ActionApproveVerify(), nil).Disabled(follow(a, func() bool { return !f.agree.Get() || !k.staged.SecureTLS || a.busy["approve"] })).OnClick(a.act(func() {
-						a.do("approve", func() error { _, err := a.client.ApproveEndpoint(id); return err }, func(err error) {
-							if err != nil {
-								a.setToast(errText(err))
-								return
-							}
-							a.addr = newAddrForm()
-							a.setToast(L.AddressAdded())
-						})
-					}))
 				})
+			})
+			ui.Column().Style(s.Gap(6)).Children(func() {
+				ui.Text(L.FieldKind()).Style(s.FontSize(13), s.FontWeight(600))
+				ui.Segmented(f.kind, kindWord(addrKinds[0]), kindWord(addrKinds[1]), kindWord(addrKinds[2])).Key("addr-kind").Label(L.FieldKind()).Disabled(k.isStaged).Style(s.AlignSelf(s.Start))
+			})
+			if !k.isStaged {
+				muted(L.AddressChecking(), fontSmall).Style(s.Wrap(true))
+			} else {
+				a.approveSection(k.staged, acc)
+			}
+			ui.Column().Style(s.Gap(6), s.Padding(16), s.Radius(radiusCard), s.BorderWidth(1), s.BorderColor(p.border), s.BorderStyle(s.Dashed)).Children(func() {
+				ui.Text(L.VerifyTitle()).Style(s.FontSize(fontSection), s.FontWeight(600))
+				muted(L.VerifyBody(), 13).Style(s.Wrap(true))
+			})
+			ui.Row().Style(s.Gap(10), s.Justify(s.End), s.Width(s.Fill)).Children(func() {
+				button("addr-cancel", L.ActionCancel(), nil).OnClick(func() { open.Set(false) })
+				if !k.isStaged {
+					primary("addr-check", L.ActionCheckAddress(), nil).Disabled(follow(a, func() bool { return a.busy["stage"] || f.url.Get() == "" })).OnClick(a.act(a.stageAddress))
+					return
+				}
+				id := k.staged.ID
+				primary("addr-approve", L.ActionApproveVerify(), nil).Disabled(follow(a, func() bool { return !f.agree.Get() || !k.staged.SecureTLS || a.busy["approve"] })).OnClick(a.act(func() {
+					a.do("approve", func() error { _, err := a.client.ApproveEndpoint(id); return err }, func(err error) {
+						if err != nil {
+							a.setToast(errText(err))
+							return
+						}
+						a.addr = newAddrForm()
+						a.setToast(L.AddressAdded())
+					})
+				}))
 			})
 		})
 	})
@@ -749,24 +668,53 @@ func (a *App) renameDialog() {
 				a.changed()
 			}
 		})
-		ui.Dialog(open, func(ui.Element) {
-			ui.Column().Style(s.Width(440), s.Gap(16)).Children(func() {
-				ui.Text(L.RenameAddressTitle()).Style(s.FontSize(20), s.FontWeight(600)).Level(1)
-				ui.Column().Style(s.Gap(6)).Children(func() {
-					ui.Text(L.FieldName()).Style(s.FontSize(13), s.FontWeight(600))
-					ui.TextInput(f.name).Placeholder(L.FieldNamePlaceholder()).OnSubmit(a.act(a.saveRename)).Key("rename-name").Label(L.FieldName()).AutoFocus()
-				})
-				ui.Column().Style(s.Gap(6)).Children(func() {
-					ui.Text(L.FieldKind()).Style(s.FontSize(13), s.FontWeight(600))
-					ui.Segmented(f.kind, kindWord(addrKinds[0]), kindWord(addrKinds[1]), kindWord(addrKinds[2])).Key("rename-kind").Label(L.FieldKind()).Style(s.AlignSelf(s.Start))
-				})
-				muted(L.RenameAddressNote(), fontSmall).Style(s.Wrap(true))
-				ui.Row().Style(s.Gap(10), s.Justify(s.End), s.Width(s.Fill)).Children(func() {
-					button("rename-cancel", L.ActionCancel(), nil).OnClick(func() { open.Set(false) })
-					primary("rename-save", L.ActionSave(), nil).Disabled(follow(a, func() bool { return strings.TrimSpace(f.name.Get()) == "" || a.busy["ep-"+r.id] })).OnClick(a.act(a.saveRename))
+		formDialog(a, "rename", open, 460, L.RenameAddressTitle(), "", func() {
+			ui.Column().Style(s.Gap(6)).Children(func() {
+				ui.Text(L.FieldName()).Style(s.FontSize(13), s.FontWeight(600))
+				ui.TextInput(f.name).Placeholder(L.FieldNamePlaceholder()).OnSubmit(a.act(a.saveRename)).Key("rename-name").Label(L.FieldName()).AutoFocus()
+			})
+			ui.Column().Style(s.Gap(6)).Children(func() {
+				ui.Text(L.FieldKind()).Style(s.FontSize(13), s.FontWeight(600))
+				ui.Segmented(f.kind, kindWord(addrKinds[0]), kindWord(addrKinds[1]), kindWord(addrKinds[2])).Key("rename-kind").Label(L.FieldKind()).Style(s.AlignSelf(s.Start))
+			})
+			muted(L.RenameAddressNote(), fontSmall).Style(s.Wrap(true))
+			ui.Row().Style(s.Gap(10), s.Justify(s.End), s.Width(s.Fill)).Children(func() {
+				button("rename-cancel", L.ActionCancel(), nil).OnClick(func() { open.Set(false) })
+				primary("rename-save", L.ActionSave(), nil).Disabled(follow(a, func() bool { return strings.TrimSpace(f.name.Get()) == "" || a.busy["ep-"+r.id] })).OnClick(a.act(a.saveRename))
+			})
+		})
+	})
+}
+
+// formDialog is a dialog that holds a form, over the dimmed window: its
+// title with × and a line under it, then its body. × and Escape close it,
+// a click outside never does, so a stray click keeps what was typed
+// (EasyTier MyGo's formDialogBase); the window's buttons stay above the
+// dimming.
+func formDialog(a *App, key string, open *ui.Signal[bool], width float32, title, sub string, body func()) {
+	p := pal()
+	ui.Show(open, func() {
+		ui.Overlay(func() {
+			back := ui.Column().Key(key+"-back").Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Right(0), s.Bottom(0),
+				s.Background(p.scrim), s.Align(s.Center), s.Padding(88, 24, 24, 24)).Modal()
+			back.OverlayShortcut(0, ui.KeyEscape, func() { open.Set(false) })
+			back.Children(func() {
+				ui.Column().Key(key).Role(ui.RoleDialog).Label(title).Style(s.Width(width), s.Radius(radiusDlg), s.Background(p.pane), s.Shadow(sheetShadow),
+					s.Padding(18, 22, 20, 22), s.Gap(16)).Children(func() {
+					ui.Row().Style(s.Width(s.Fill), s.Gap(12), s.Align(s.Start)).Children(func() {
+						ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+							ui.Text(title).Style(s.FontSize(18), s.FontWeight(s.Bold)).Level(1)
+							if sub != "" {
+								muted(sub, 13).Style(s.Wrap(true))
+							}
+						})
+						iconButton(key+"-close", icClose, L.WindowClose(), false).OnClick(func() { open.Set(false) })
+					})
+					body()
 				})
 			})
 		})
+		a.scrimWindowButtons(key + "-win")
 	})
 }
 

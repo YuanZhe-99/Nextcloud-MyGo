@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Account, network — Nextcloud MyGo</title>
+<link rel="stylesheet" href="mygo.css">
+</head>
+<body data-page="account:personal" data-note="An account's addresses: two trust steps each, why the one in use was chosen, and the recent switches.">
+<div class="window">
+  <main class="pane">
+    <header class="pane-header">
+      <span class="avatar sm">A</span>
+      <span class="ph-title">cloud.example.com</span>
+      <span class="ph-sub">Alex · alex@cloud.example.com</span>
+      <span class="pill sync"><span class="dot"></span>Syncing</span>
+      <span class="grow"></span>
+      <a class="btn" href="AddAddress.html"><i data-icon="plus"></i>Add an address</a>
+      <button class="btn icon" title="More"><i data-icon="more"></i></button>
+    </header>
+    <div class="pane-body">
+      <div class="inner">
+        <section class="tiles">
+          <div class="stat"><div class="k">Address in use</div><div class="v"><span class="dot c-ok"></span>Home network</div><div class="x">Automatic · 8 ms</div></div>
+          <div class="stat"><div class="k">Folders</div><div class="v num">3</div><div class="x">2 on demand · 1 full files</div></div>
+          <div class="stat"><div class="k">Last full check</div><div class="v">2 min ago</div><div class="x">Next when something changes</div></div>
+          <div class="stat"><div class="k">Sign-in</div><div class="v"><i data-icon="circle-check" data-size="16" class="t-ok"></i>Signed in</div><div class="x" data-mac="App password in the Keychain">App password in Credential Manager</div></div>
+        </section>
+
+        <div class="row" style="margin-top:4px">
+          <span class="seg"><a href="Account.html" style="color:inherit;text-decoration:none"><span style="padding:4px 12px;display:inline-flex;gap:6px">Folders <span class="n">3</span></span></a><span class="on">Network <span class="n">4</span></span></span>
+          <span class="grow"></span>
+          <span class="small muted">Which address</span>
+          <span class="seg"><span class="on">Automatic</span><span>Always use one</span></span>
+        </div>
+
+        <div class="list">
+          <div class="item">
+            <span class="tile lg ok"><i data-icon="home"></i><i class="corner-dot c-ok"></i></span>
+            <div class="col grow">
+              <div class="row"><span class="t">Home network</span><span class="capsule accent">In use</span></div>
+              <div class="s mono">https://cloud.lan.example</div>
+              <div class="row small" style="gap:14px;margin-top:5px">
+                <span class="row t-ok" style="gap:4px"><i data-icon="check" data-size="13" data-stroke="2.5"></i>Approved</span>
+                <span class="row t-ok" style="gap:4px"><i data-icon="check" data-size="13" data-stroke="2.5"></i>Same server verified</span>
+              </div>
+            </div>
+            <span class="chip"><span class="dot c-ok"></span><span class="col"><span class="w">Fastest</span><span class="d">8 ms</span></span></span>
+            <button class="icon-btn" title="More"><i data-icon="more"></i></button>
+          </div>
+          <div class="item">
+            <span class="tile lg"><i data-icon="globe"></i></span>
+            <div class="col grow">
+              <div class="row"><span class="t">Internet</span><span class="capsule">Main address</span></div>
+              <div class="s mono">https://cloud.example.com</div>
+              <div class="row small" style="gap:14px;margin-top:5px">
+                <span class="row t-ok" style="gap:4px"><i data-icon="check" data-size="13" data-stroke="2.5"></i>Approved</span>
+                <span class="row t-ok" style="gap:4px"><i data-icon="check" data-size="13" data-stroke="2.5"></i>Same server verified</span>
+              </div>
+            </div>
+            <span class="chip"><span class="dot c-ok"></span><span class="col"><span class="w">Reachable</span><span class="d">64 ms</span></span></span>
+            <button class="btn sm">Use this one</button>
+            <button class="icon-btn" title="More"><i data-icon="more"></i></button>
+          </div>
+          <div class="item">
+            <span class="tile lg"><i data-icon="shield"></i></span>
+            <div class="col grow">
+              <div class="row"><span class="t">VPN</span></div>
+              <div class="s mono">https://cloud.vpn.example</div>
+              <div class="row small" style="gap:14px;margin-top:5px">
+                <span class="row t-ok" style="gap:4px"><i data-icon="check" data-size="13" data-stroke="2.5"></i>Approved</span>
+                <span class="row muted" style="gap:5px"><span class="spinner" style="width:11px;height:11px;border-width:1.5px"></span>Waiting for verification — not used until it passes</span>
+              </div>
+            </div>
+            <span class="chip"><span class="dot c-muted"></span><span class="col"><span class="w">Not checked yet</span><span class="d">–</span></span></span>
+            <button class="btn sm">Verify now</button>
+            <button class="icon-btn" title="More"><i data-icon="more"></i></button>
+          </div>
+          <div class="item" style="background:var(--danger-tint)">
+            <span class="tile lg danger"><i data-icon="shield-alert"></i></span>
+            <div class="col grow">
+              <div class="row"><span class="t">Old NAS address</span><span class="capsule danger">Blocked</span></div>
+              <div class="s mono">https://nas.example.net</div>
+              <div class="small t-danger" style="margin-top:5px">It answers as a different server. Your sign-in is never sent there.</div>
+            </div>
+            <span class="chip"><span class="dot c-danger"></span><span class="col"><span class="w">Not used</span><span class="d">Security block</span></span></span>
+            <button class="btn sm">Verify again</button>
+            <button class="icon-btn" title="More"><i data-icon="more"></i></button>
+          </div>
+        </div>
+
+        <section style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px">
+          <div class="card">
+            <span class="card-title">Why Home network</span>
+            <div class="col" style="gap:9px">
+              <div class="row" style="align-items:flex-start;gap:10px"><i data-icon="shield-check" class="t-ok"></i><span>Verified as the same server, with the same account and folders, as the main address</span></div>
+              <div class="row" style="align-items:flex-start;gap:10px"><i data-icon="wifi" class="t-ok"></i><span>Answers about 8 times faster than the internet address</span></div>
+              <div class="row" style="align-items:flex-start;gap:10px"><i data-icon="circle-check" class="t-ok"></i><span>No failures since you joined this network</span></div>
+            </div>
+            <div class="why muted">Switches happen only between transfers, so nothing is uploaded twice. All folders of the account switch together.</div>
+          </div>
+          <div class="card">
+            <span class="card-title">Recent switches</span>
+            <div class="list">
+              <div class="item"><span class="small muted num" style="width:64px">14:02</span><span class="dot c-ok"></span><span class="col grow"><span>Internet → Home network</span><span class="s">You joined your home network; it is faster.</span></span></div>
+              <div class="item"><span class="small muted num" style="width:64px">08:47</span><span class="dot c-ok"></span><span class="col grow"><span>Home network → Internet</span><span class="s">The home network stopped answering.</span></span></div>
+              <div class="item"><span class="small muted" style="width:64px">Yesterday</span><span class="dot c-warn"></span><span class="col grow"><span>Switch to VPN didn't happen</span><span class="s">A sync didn't reach a safe point in time.</span></span></div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+<script src="frame.js"></script>
+</body>
+</html>

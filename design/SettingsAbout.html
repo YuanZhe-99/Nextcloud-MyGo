@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings, about and updates — Nextcloud MyGo</title>
+<link rel="stylesheet" href="mygo.css">
+</head>
+<body data-page="home" data-note="About & updates: an update installs only at a safe point; UI and sync service update together.">
+<div class="window">
+  <main class="pane">
+    <header class="pane-header">
+      <i data-icon="home" class="ph-icon"></i><span class="ph-title">Home</span><span class="ph-sub">2 accounts · 6 folders</span>
+      <span class="pill sync"><span class="dot"></span>Syncing</span><span class="grow"></span>
+      <button class="btn"><i data-icon="pause"></i>Pause sync</button><button class="btn"><i data-icon="refresh"></i>Check now</button>
+    </header>
+    <div class="pane-body"><div class="inner">
+      <section style="display:grid;grid-template-columns:1.15fr 1fr;gap:12px"><div class="card" style="height:190px"></div><div class="card" style="height:190px"></div></section>
+      <div class="card" style="height:70px"></div><div class="card" style="height:70px"></div>
+    </div></div>
+  </main>
+
+  <div class="scrim"></div>
+  <div class="sheet">
+    <div class="sheet-head"><span class="t">Settings</span><button class="icon-btn" title="Close"><i data-icon="x"></i></button></div>
+    <div class="sheet-main">
+      <nav class="sheet-nav">
+        <div class="field" style="height:32px"><i data-icon="search" class="muted" data-size="14"></i><span class="ph">Search settings</span></div>
+        <div class="grp">Preferences</div>
+        <a class="nv" href="Settings.html"><i data-icon="gear"></i>General</a>
+        <span class="nv"><i data-icon="bell"></i>Notifications</span>
+        <div class="grp" data-mac="This Mac">This PC</div>
+        <span class="nv"><i data-icon="drive"></i>Sync and storage</span>
+        <span class="nv"><i data-icon="globe"></i>Network</span>
+        <span class="nv"><i data-icon="log"></i>Diagnostics</span>
+        <div class="grp">Nextcloud MyGo</div>
+        <a class="nv on" href="SettingsAbout.html"><i data-icon="info"></i>About &amp; updates</a>
+      </nav>
+      <div class="sheet-page"><div class="inner">
+        <h1>About &amp; updates</h1>
+        <p class="lead">The version you run, where its source lives, and how it updates.</p>
+
+        <div class="sgroup">Updates</div>
+        <div class="list">
+          <div class="srow" style="background:var(--accent-tint)"><span class="tile accent"><i data-icon="download"></i></span><div class="col grow"><span class="t">Version 0.1.5 is available</span><span class="s">Signed and checked. It installs once sync reaches a safe point; the app and the sync service update together.</span></div><a class="btn sm ghost" href="#">What's new</a><button class="btn sm primary">Install and restart</button></div>
+          <div class="srow"><span class="tile"><i data-icon="refresh"></i></span><div class="col grow"><span class="t">Check for updates every day</span><span class="s">Last checked today at 09:12.</span></div><button class="btn sm">Check now</button><span class="switch on"></span></div>
+          <div class="srow"><span class="tile"><i data-icon="clock"></i></span><div class="col grow"><span class="t">Install updates automatically</span><span class="s">Never while files are moving, a deletion waits for you, or the address is switching.</span></div><span class="field select" style="min-width:210px"><span>When the computer is idle</span><i data-icon="chevron-down" data-size="14"></i></span></div>
+        </div>
+
+        <div class="sgroup">Nextcloud MyGo</div>
+        <div class="list">
+          <div class="srow"><span class="mark" style="width:28px;height:28px;border-radius:8px"></span><div class="col grow"><span class="t">Version 0.1.4</span><span class="s" data-mac="macOS 26 · Apple silicon · sync service 0.1.4, running">Windows 11 · ARM64 · sync service 0.1.4, running</span></div><button class="btn sm"><i data-icon="code"></i>Source code</button></div>
+          <div class="srow"><span class="tile"><i data-icon="scale"></i></span><div class="col grow"><span class="t">License</span><span class="s">GPL-3.0. Built on the Nextcloud Desktop sync engine and MyGo.</span></div><button class="btn sm">Open source licenses</button></div>
+          <div class="srow"><span class="tile"><i data-icon="sparkle"></i></span><div class="col grow"><span class="t">Design</span><span class="s">Shares its look with Kyokai and EasyTier MyGo. The Nextcloud name and icon are trademarks of Nextcloud GmbH.</span></div></div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+</div>
+<script src="frame.js"></script>
+</body>
+</html>

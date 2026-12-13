@@ -2,64 +2,80 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Tray flyout</title>
-</head>
-<body>
-<x-dc>
-<helmet>
+<title>Tray flyout and menu bar — Nextcloud MyGo</title>
+<link rel="stylesheet" href="mygo.css">
 <style>
-body{margin:0}
-a{color:#0069A6}a:hover{color:#00507F}
-button{font:inherit}
+  .desk { background: linear-gradient(135deg, #7BA7D9 0%, #A9C7E8 45%, #D9C7E6 100%); }
+  .theme-dark .desk { background: linear-gradient(135deg, #0F1E33 0%, #1C2C47 50%, #2B2140 100%); }
+  .taskbar { position: absolute; left: 0; right: 0; bottom: 0; height: 48px; background: rgba(243, 243, 243, 0.85); backdrop-filter: blur(20px); border-top: 1px solid rgba(0,0,0,.08); display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding: 0 12px; font-size: 12px; }
+  .theme-dark .taskbar { background: rgba(32, 32, 32, 0.88); border-top-color: rgba(255,255,255,.08); color: #fff; }
+  .tb-icon { width: 32px; height: 32px; border-radius: 6px; display: flex; align-items: center; justify-content: center; }
+  .tb-icon.on { background: rgba(0,0,0,.06); }
+  .theme-dark .tb-icon.on { background: rgba(255,255,255,.08); }
+  .menubar { position: absolute; left: 0; right: 0; top: 0; height: 28px; background: rgba(246, 246, 246, 0.7); backdrop-filter: blur(20px); display: flex; align-items: center; gap: 14px; padding: 0 14px; font-size: 13px; color: #1d1d1f; }
+  .theme-dark .menubar { background: rgba(30, 30, 30, 0.55); color: #fff; }
+  .mb-item { padding: 2px 6px; border-radius: 5px; display: flex; align-items: center; gap: 4px; }
+  .mb-item.on { background: rgba(0,0,0,.1); }
+  .theme-dark .mb-item.on { background: rgba(255,255,255,.18); }
+  .flyout { position: absolute; width: 360px; background: var(--pane); border-radius: 10px; box-shadow: 0 16px 48px rgba(0,0,0,.28), 0 0 0 1px rgba(0,0,0,.06); overflow: hidden; }
+  .theme-dark .flyout { box-shadow: 0 16px 48px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.1); }
+  .os-win .flyout { right: 12px; bottom: 60px; }
+  .os-mac .flyout { right: 96px; top: 34px; border-radius: 14px; }
+  .fly-head { display: flex; align-items: center; gap: 10px; padding: 14px 16px 10px; }
+  .fly-sec { padding: 4px 8px; }
+  .fly-row { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 8px; font-size: 13.5px; }
+  .fly-row:hover { background: var(--hover); }
+  .fly-foot { border-top: 1px solid var(--hairline); padding: 6px 8px 8px; }
+  .glyph { width: 18px; height: 12px; display: inline-block; }
 </style>
-</helmet>
-<div style="width: 380px; height: 560px; box-sizing: border-box; background: #F7F9FB; border: 1px solid #C9D1DA; border-radius: 10px; box-shadow: 0 12px 32px rgba(20,30,45,0.2); font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; color: #1B1D21; font-size: 14px; display: flex; flex-direction: column; overflow: hidden">
-  <div style="padding: 16px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #E3E8EE; background: #FFFFFF">
-    <div style="width: 36px; height: 36px; border-radius: 8px; background: #0072B5; display: flex; align-items: center; justify-content: center; position: relative">
-      <svg width="26" height="13" viewBox="0 0 32 16" fill="none" stroke="#FFFFFF" stroke-width="3" aria-hidden="true"><circle cx="5" cy="8" r="3.5"></circle><circle cx="16" cy="8" r="5.5"></circle><circle cx="27" cy="8" r="3.5"></circle></svg>
-      <span style="position: absolute; right: -3px; bottom: -3px; width: 12px; height: 12px; border-radius: 6px; background: #0F7B3F; border: 2px solid #FFFFFF"></span>
-    </div>
-    <div style="flex: 1; display: flex; flex-direction: column">
-      <span style="font-weight: 600">Nextcloud MyGo</span>
-      <span style="font-size: 12px; color: #4A5260">Syncing · through Home network</span>
-    </div>
+</head>
+<body data-shell="none" data-note="The tray flyout on Windows, the menu bar popover on macOS: the same state, what needs you, the folders and the actions the window has.">
+<div class="window desk">
+
+  <div class="menubar mac-only">
+    <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.1zM13.9 5c.7-.9 1.2-2 1-3.2-1 0-2.3.7-3 1.6-.7.8-1.3 2-1.1 3.1 1.2.1 2.3-.6 3.1-1.5z"/></svg>
+    <b>Finder</b><span>File</span><span>Edit</span><span>View</span><span>Go</span><span>Window</span>
+    <span class="grow"></span>
+    <span class="mb-item on" title="Nextcloud MyGo"><svg class="glyph" viewBox="0 0 32 16" fill="none" stroke="currentColor" stroke-width="3"><circle cx="5" cy="8" r="3.5"/><circle cx="16" cy="8" r="5.5"/><circle cx="27" cy="8" r="3.5"/></svg></span>
+    <i data-icon="wifi" data-size="15"></i><span>Sat Dec 12</span><span>17:43</span>
   </div>
-  <div style="padding: 12px 16px; display: flex; flex-direction: column; gap: 8px">
-    <a href="Activity.html" style="display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 8px; background: #FFF6E5; border: 1px solid #F1D49B; color: #1B1D21; text-decoration: none">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8A4B00" stroke-width="1.8" aria-hidden="true"><path d="M12 3l10 18H2z"></path><path d="M12 10v5M12 18v.5"></path></svg>
-      <span style="flex: 1; font-size: 13px"><span style="font-weight: 600">Photos waits for your review</span><br><span style="color: #5B4520">142 deletions on this PC</span></span>
-    </a>
-    <a href="Folders.html" style="display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 8px; background: #FFFFFF; border: 1px solid #DCE2E8; color: #1B1D21; text-decoration: none">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4A5260" stroke-width="1.8" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="1.5"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg>
-      <span style="flex: 1; font-size: 13px"><span style="font-weight: 600">Sign in again</span><br><span style="color: #4A5260">alex@work.example</span></span>
-    </a>
+
+  <div class="taskbar win-only">
+    <span class="tb-icon"><i data-icon="chevron-down" data-size="14" style="transform:rotate(180deg)"></i></span>
+    <span class="tb-icon on" title="Nextcloud MyGo"><svg class="glyph" viewBox="0 0 32 16" fill="none" stroke="currentColor" stroke-width="3"><circle cx="5" cy="8" r="3.5"/><circle cx="16" cy="8" r="5.5"/><circle cx="27" cy="8" r="3.5"/></svg></span>
+    <span class="tb-icon"><i data-icon="wifi" data-size="16"></i></span>
+    <span class="col" style="text-align:right;line-height:1.25;margin-left:6px"><span>17:43</span><span>2026-12-12</span></span>
   </div>
-  <div style="padding: 4px 16px; display: flex; flex-direction: column; flex: 1">
-    <span style="font-size: 12px; font-weight: 600; color: #4A5260; padding: 6px 0">FOLDERS</span>
-    <div style="display: flex; align-items: center; gap: 10px; padding: 8px 0; font-size: 13px"><span style="width: 8px; height: 8px; border-radius: 4px; background: #0F7B3F"></span><span style="flex: 1">Documents</span><span style="color: #4A5260">Up to date</span></div>
-    <div style="display: flex; align-items: center; gap: 10px; padding: 8px 0; font-size: 13px"><span style="width: 8px; height: 8px; border-radius: 4px; background: #0069A6"></span><span style="flex: 1">Projects</span><span style="color: #4A5260">Uploading</span></div>
-    <div style="display: flex; align-items: center; gap: 10px; padding: 8px 0; font-size: 13px"><span style="width: 8px; height: 8px; border-radius: 4px; background: #8A4B00"></span><span style="flex: 1">Photos</span><span style="color: #4A5260">Waiting for you</span></div>
-    <div style="display: flex; align-items: center; gap: 10px; padding: 8px 0; font-size: 13px"><span style="width: 8px; height: 8px; border-radius: 4px; border: 2px solid #4A5260; box-sizing: border-box"></span><span style="flex: 1">Team share</span><span style="color: #4A5260">Waiting for sign-in</span></div>
-  </div>
-  <div style="padding: 12px 16px; border-top: 1px solid #E3E8EE; background: #FFFFFF; display: flex; flex-direction: column; gap: 8px">
-    <div style="display: flex; gap: 8px">
-      <a href="Main.html" style="flex: 1; height: 34px; border-radius: 6px; background: #0072B5; color: #FFFFFF; text-decoration: none; display: flex; align-items: center; justify-content: center; font-weight: 600">Open Nextcloud MyGo</a>
-      <button style="height: 34px; padding: 0 12px; border-radius: 6px; border: 1px solid #C9D1DA; background: #FFFFFF; color: #1B1D21">Pause</button>
-      <button style="height: 34px; padding: 0 12px; border-radius: 6px; border: 1px solid #C9D1DA; background: #FFFFFF; color: #1B1D21">Check now</button>
+
+  <div class="flyout">
+    <div class="fly-head">
+      <span class="mark" style="width:28px;height:28px;border-radius:8px"></span>
+      <div class="col grow"><span class="bold">Nextcloud MyGo</span><span class="small muted">Syncing · through Home network</span></div>
+      <span class="pill sync"><span class="dot"></span>Syncing</span>
     </div>
-    <div style="display: flex; gap: 8px; font-size: 13px">
-      <button style="flex: 1; height: 30px; border: 0; border-radius: 6px; background: transparent; color: #1B1D21">Close window only</button>
-      <button style="flex: 1; height: 30px; border: 0; border-radius: 6px; background: transparent; color: #B42318">Quit and stop syncing</button>
+    <div class="fly-sec">
+      <div class="fly-row" style="background:var(--warn-tint)"><span class="tile warn"><i data-icon="shield-alert"></i></span><span class="col grow"><span class="bold">Photos waits for your review</span><span class="small muted">142 deletions on <span data-mac="this Mac">this PC</span></span></span><button class="btn sm primary">Review</button></div>
+      <div class="fly-row"><span class="tile"><i data-icon="key"></i></span><span class="col grow"><span class="bold">Sign in again</span><span class="small muted">alex@work.example</span></span><i data-icon="chevron-right" data-size="14" class="muted"></i></div>
+    </div>
+    <div class="fly-sec">
+      <div class="small bold muted" style="padding:6px 8px 2px">Folders</div>
+      <div class="fly-row"><i data-icon="folder" class="muted"></i><span class="grow">Documents</span><span class="row small t-ok" style="gap:6px"><span class="dot c-ok"></span>Up to date</span></div>
+      <div class="fly-row"><i data-icon="folder" class="muted"></i><span class="grow">Projects</span><span class="row small t-sync" style="gap:6px"><span class="spinner" style="width:10px;height:10px;border-width:1.5px"></span>Uploading · 3 files</span></div>
+      <div class="fly-row"><i data-icon="folder" class="muted"></i><span class="grow">Photos</span><span class="row small t-warn" style="gap:6px"><span class="dot c-warn"></span>Waiting for you</span></div>
+      <div class="fly-row"><i data-icon="folder" class="muted"></i><span class="grow">Team share</span><span class="row small muted" style="gap:6px"><span class="dot c-hollow"></span>Waiting for sign-in</span></div>
+    </div>
+    <div class="row" style="padding:8px 16px 12px;gap:8px">
+      <button class="btn sm grow"><i data-icon="window"></i>Open</button>
+      <button class="btn sm grow"><i data-icon="pause"></i>Pause</button>
+      <button class="btn sm grow"><i data-icon="refresh"></i>Check now</button>
+    </div>
+    <div class="fly-foot">
+      <div class="fly-row"><i data-icon="gear" class="muted"></i><span>Settings…</span></div>
+      <div class="fly-row win-only"><i data-icon="x" class="muted"></i><span>Close window only</span></div>
+      <div class="fly-row t-danger"><i data-icon="power"></i><span class="grow">Quit and stop syncing</span><span class="small muted mac-only">⌘Q</span></div>
     </div>
   </div>
 </div>
-</x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":380,"height":560}}'>
-class Component extends DCLogic {
-  renderVals() {
-    return {};
-  }
-}
-</script>
+<script src="frame.js"></script>
 </body>
 </html>

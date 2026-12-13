@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Setup, Finder — Nextcloud MyGo</title>
+<link rel="stylesheet" href="mygo.css">
+</head>
+<body data-shell="setup" data-step="4" data-os-force="mac" data-note="macOS only (M6): the File Provider domain needs the user's consent in System Settings before on-demand folders show in Finder. Windows skips this step.">
+<div class="window">
+  <div class="setup-art"></div>
+  <main class="pane">
+    <header class="pane-header">
+      <span class="steps-dots"><i class="done"></i><i class="done"></i><i class="done"></i><i class="on"></i><i></i></span>
+      <span class="grow"></span>
+      <span class="field select" style="min-width:170px;height:32px"><span>System language</span><i data-icon="chevron-down" data-size="14"></i></span>
+    </header>
+    <div class="setup-body">
+      <div class="inner">
+        <h1>Show your files in Finder</h1>
+        <p class="lead">On-demand folders live in Finder under Locations. macOS asks you once to allow Nextcloud MyGo there.</p>
+        <div class="list">
+          <div class="srow"><span class="tile accent"><i data-icon="finder"></i></span><div class="col grow"><span class="t">Nextcloud MyGo in Finder</span><span class="s">System Settings › General › Login Items &amp; Extensions › File Providers</span></div><span class="pill warn"><span class="dot"></span>Not allowed yet</span></div>
+          <div class="srow"><span class="tile"><i data-icon="power"></i></span><div class="col grow"><span class="t">Open at login</span><span class="s">So your files keep syncing after a restart. Applied at once.</span></div><span class="switch on"></span></div>
+        </div>
+        <div class="row" style="gap:10px"><button class="btn primary">Open System Settings</button><span class="small muted">This page notices when you have allowed it.</span></div>
+        <div class="row small muted" style="gap:8px;align-items:flex-start"><i data-icon="info" data-size="14"></i><span>Without it, sync still works for full-file folders; on-demand folders wait, and Home reminds you.</span></div>
+      </div>
+    </div>
+    <footer class="setup-foot">
+      <a class="btn" href="SetupFolders.html">Back</a>
+      <span class="grow"></span>
+      <a class="btn ghost" href="SetupFinish.html">Later</a>
+      <a class="btn primary" href="SetupFinish.html">Continue</a>
+    </footer>
+  </main>
+</div>
+<script src="frame.js"></script>
+</body>
+</html>

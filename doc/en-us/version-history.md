@@ -14,6 +14,13 @@ refused sign-in and a security quarantine apart, shows SyncD's automatic verific
 snapshot reports it without asking for it, and never lets a stale failed Verify receipt speak over
 a verified snapshot. The Mock verifies addresses as SyncD does. Desktop v35.0.5 checked, unchanged.
 
+2026-12-12 interface redesign. The interface takes Kyokai's and EasyTier MyGo's design language
+ahead of macOS: no system title bar, the navigation on the window's material (a sidebar, its rail,
+or top tabs) and one pane with the desktop's accent color; Home replaces Overview; each account
+has its own pane with Folders and Network tabs; Settings is a grouped sheet; setup is a tour with
+illustrations; the tray flyout follows. Go 1.27.5, MyGo v1.0.0-beta.12 and Desktop v35.0.5
+checked, unchanged.
+
 ## 0.1.4
 
 Upstream upgrades, service-connection stability fixes, Network address controls, icon centering,

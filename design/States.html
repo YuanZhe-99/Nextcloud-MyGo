@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sync service not connected — Nextcloud MyGo</title>
+<link rel="stylesheet" href="mygo.css">
+</head>
+<body data-page="home" data-nav="rail" data-status="unknown" data-note="Disconnected is not current: the last known lists stay, greyed, under a notice; commands wait; nothing reads as healthy. Shown with the sidebar folded to its rail.">
+<div class="window">
+  <main class="pane">
+    <header class="pane-header">
+      <i data-icon="home" class="ph-icon"></i>
+      <span class="ph-title">Home</span>
+      <span class="ph-sub">2 accounts · 6 folders</span>
+      <span class="pill muted"><span class="dot"></span>Unknown</span>
+      <span class="grow"></span>
+      <button class="btn" disabled><i data-icon="pause"></i>Pause sync</button>
+      <button class="btn" disabled><i data-icon="refresh"></i>Check now</button>
+    </header>
+    <div class="pane-body">
+      <div class="inner">
+        <div class="notice">
+          <span class="round"><i data-icon="cloud-off"></i></span>
+          <div class="col grow">
+            <span class="t">No connection to the sync service</span>
+            <span class="s">What you see is from 14:21 and may be out of date. Changes wait until it is back; your files are not affected.</span>
+          </div>
+          <span class="row small muted" style="gap:8px"><span class="spinner"></span>Trying again…</span>
+          <button class="btn">Diagnostics</button>
+        </div>
+
+        <section style="display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:12px;opacity:.62">
+          <div class="card">
+            <div class="row"><span class="card-title">Sync</span><span class="grow"></span><span class="pill muted"><span class="dot"></span>Unknown</span></div>
+            <span style="font-size:22px;font-weight:700;line-height:1.2">Last known at 14:21</span>
+            <span class="muted">Uploading in Projects, 3 files so far</span>
+          </div>
+          <div class="card">
+            <div class="row"><span class="card-title">Connected through</span></div>
+            <div class="row" style="gap:12px">
+              <span class="tile lg"><i data-icon="home"></i></span>
+              <div class="col grow"><span style="font-size:18px;font-weight:700">Home network</span><span class="small muted">Last known · not current</span></div>
+            </div>
+          </div>
+        </section>
+
+        <div class="section-head"><h2>Folders</h2><span class="n">6</span><span class="small muted">· last known</span></div>
+        <div class="list surface" style="opacity:.62">
+          <div class="item"><span class="tile lg"><i data-icon="folder"></i></span><div class="col grow"><span class="t">Documents</span><span class="s">cloud.example.com</span></div><span class="row small muted" style="gap:6px"><span class="dot c-muted"></span>Was up to date at 14:21</span></div>
+          <div class="item"><span class="tile lg"><i data-icon="folder"></i></span><div class="col grow"><span class="t">Projects</span><span class="s">cloud.example.com</span></div><span class="row small muted" style="gap:6px"><span class="dot c-muted"></span>Was uploading at 14:21</span></div>
+          <div class="item"><span class="tile lg"><i data-icon="folder"></i></span><div class="col grow"><span class="t">Photos</span><span class="s">cloud.example.com</span></div><span class="row small t-warn" style="gap:6px"><span class="dot c-warn"></span>Waiting for your review</span></div>
+          <div class="item"><span class="tile lg"><i data-icon="folder"></i></span><div class="col grow"><span class="t">Team share</span><span class="s">work.example</span></div><span class="row small muted" style="gap:6px"><span class="dot c-hollow"></span>Waiting for sign-in</span></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+<script src="frame.js"></script>
+</body>
+</html>

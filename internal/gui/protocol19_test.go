@@ -91,8 +91,8 @@ func TestAccountAuth(t *testing.T) {
 	}
 }
 
-// TestSidebarListsAccounts: every account is in the sidebar up to four,
-// then the rest are counted; each opens Accounts & folders.
+// TestSidebarListsAccounts: every account has its row in the sidebar,
+// which opens that account's pane.
 func TestSidebarListsAccounts(t *testing.T) {
 	servers := []string{"one.example", "two.example", "three.example", "four.example", "five.example"}
 	for _, n := range []int{1, 2, 4, 5} {
@@ -104,41 +104,39 @@ func TestSidebarListsAccounts(t *testing.T) {
 		a := snapApp(t, s)
 		tt := ui.NewTester(a.view, 1200, 780)
 		tt.Frame()
-		shown := min(n, sidebarShown)
-		if n > sidebarShown {
-			shown = sidebarShown - 1
-			if !tt.HasText(L.SidebarMoreAccounts(n - shown)) {
-				t.Errorf("%d accounts: the rest are not counted", n)
+		for _, srv := range servers[:n] {
+			if !tt.HasText(srv) {
+				t.Errorf("%d accounts: %s is not listed", n, srv)
 			}
 		}
-		for i, srv := range servers[:n] {
-			if tt.HasText(srv) != (i < shown) {
-				t.Errorf("%d accounts: %s shown = %v", n, srv, i < shown)
-			}
-		}
-		if err := tt.Click(accountName(s.Accounts[0])); err != nil {
+		last := s.Accounts[n-1]
+		if err := tt.Click(accountName(last)); err != nil {
 			t.Fatal(err)
 		}
 		tt.Frame()
-		if a.page != pageFolders {
-			t.Errorf("%d accounts: the account does not open Accounts & folders", n)
+		if a.page != pageFolders || a.account != last.ID {
+			t.Errorf("%d accounts: the account does not open its pane", n)
 		}
 	}
 }
 
 // TestAddAccountNeedsMultiAccount: a further account is offered only where
-// SyncD supports several; the first always is.
+// SyncD supports several (Settings › General, and the + menu); the first
+// always is.
 func TestAddAccountNeedsMultiAccount(t *testing.T) {
 	for _, multi := range []bool{true, false} {
 		s := realSnapshot()
 		s.Daemon.Capabilities["multiAccount"] = multi
 		a := snapApp(t, s)
-		a.page = pageFolders
+		if a.canAddAccount() != multi {
+			t.Fatalf("multiAccount %v: can add = %v", multi, !multi)
+		}
+		a.openSettings(spGeneral)
 		tt := ui.NewTester(a.view, 1200, 780)
 		tt.Frame()
-		b, ok := tt.AccessByRole(ui.RoleButton, L.ActionAddAccount())
+		b, ok := tt.AccessByRole(ui.RoleButton, L.ActionAddAccountShort())
 		if !ok || b.Disabled == multi {
-			t.Fatalf("multiAccount %v: Add an account enabled = %v", multi, !b.Disabled)
+			t.Fatalf("multiAccount %v: Add account enabled = %v", multi, !b.Disabled)
 		}
 	}
 }
@@ -524,8 +522,8 @@ func TestConversionNoteStaysClosed(t *testing.T) {
 		return a, tt
 	}
 	_, tt := open()
-	if !tt.HasText(L.ConversionDone()) || !tt.HasText(L.ConversionOwned()) {
-		t.Fatal("the sample's converted and pending folders are not explained")
+	if !tt.HasText(L.ConversionDone()) {
+		t.Fatal("the sample's converted folder is not explained")
 	}
 	shoot(t, tt, "folders-conversion")
 	if err := tt.Click(L.ActionDismiss()); err != nil {
@@ -536,8 +534,15 @@ func TestConversionNoteStaysClosed(t *testing.T) {
 		t.Fatal("the note did not close")
 	}
 	a, tt := open()
-	if tt.HasText(L.ConversionDone()) || !tt.HasText(L.ConversionOwned()) {
-		t.Fatal("after a restart the closed note is back or the pending line is gone")
+	if tt.HasText(L.ConversionDone()) {
+		t.Fatal("after a restart the closed note is back")
+	}
+	// The pending folder is the other account's, in that account's pane.
+	a.account = "a-work"
+	a.changed()
+	tt.Frame()
+	if !tt.HasText(L.ConversionOwned()) {
+		t.Fatal("after a restart the pending line is gone")
 	}
 	if !slices.Equal(a.Prefs().ConversionNotesClosed, []string{"f-projects"}) {
 		t.Fatalf("closed notes = %v", a.Prefs().ConversionNotesClosed)

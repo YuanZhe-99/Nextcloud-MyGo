@@ -100,7 +100,12 @@ func folderActive(f syncd.Folder) bool {
 
 // overallOf never presents stale, unknown or unsupported backend state as
 // synchronized (PLAN.md §13.6, §13.7).
-func overallOf(s syncd.Snapshot) overall {
+func overallOf(s syncd.Snapshot) overall { return overallFor(s, "") }
+
+// overallFor is overallOf for one account's decisions, sign-in and
+// folders, or for all of them when accountID is "".
+func overallFor(s syncd.Snapshot, accountID string) overall {
+	mine := func(id string) bool { return accountID == "" || id == accountID }
 	if !s.Daemon.Connected || !s.Daemon.StateAvailable {
 		return overallUnknown
 	}
@@ -108,17 +113,21 @@ func overallOf(s syncd.Snapshot) overall {
 		return overallPaused
 	}
 	for _, d := range s.Decisions {
-		if d.Kind == syncd.DecisionBulkDeletions {
+		if d.Kind == syncd.DecisionBulkDeletions && mine(d.AccountID) {
 			return overallNeedsYou
 		}
 	}
 	for _, acc := range s.Accounts {
-		if needsSignIn(s, acc) {
+		if mine(acc.ID) && needsSignIn(s, acc) {
 			return overallNeedsYou
 		}
 	}
-	syncing, offline := false, len(s.Folders) > 0
+	syncing, offline, any := false, true, false
 	for _, f := range s.Folders {
+		if !mine(f.AccountID) {
+			continue
+		}
+		any = true
 		switch f.State {
 		case syncd.FolderNeedsReview, syncd.FolderWaitingSignIn, syncd.FolderError:
 			return overallNeedsYou
@@ -139,7 +148,7 @@ func overallOf(s syncd.Snapshot) overall {
 	switch {
 	case syncing:
 		return overallSyncing
-	case offline:
+	case offline && any:
 		return overallOffline
 	case !s.Daemon.Capabilities["fullSync"]:
 		return overallFinished
@@ -551,7 +560,7 @@ func reasonSentence(r syncd.Reason) string {
 func kindIcon(k syncd.EndpointKind) *ui.SVG {
 	switch k {
 	case syncd.KindHome:
-		return icHouse
+		return icHome
 	case syncd.KindVPN:
 		return icShield
 	}

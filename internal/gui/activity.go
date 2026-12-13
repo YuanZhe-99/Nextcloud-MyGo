@@ -2,6 +2,7 @@ package gui
 
 import (
 	"fmt"
+	"strconv"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -31,50 +32,57 @@ func reviews(sn syncd.Snapshot) []syncd.Decision {
 	return out
 }
 
-// activityPage is the deletion review, what else needs the user, and the
-// recent history (design/Activity.html).
+// activityPage is the deletion reviews, what else needs the user, what
+// moves now, and the recent history by day (design/Activity.html).
 func (a *App) activityPage() {
-	pageHeader(L.NavActivity(), func() {
-		show(a, func() int { return waitingCount(a.snap) }, func(waiting int) {
-			ui.Segmented(a.filter, L.FilterAll(), L.FilterAttention(waiting), L.FilterFiles(), L.FilterNetwork()).Key("act-filter")
+	a.region(func() any { return waitingCount(a.snap) }, func() {
+		waiting := waitingCount(a.snap)
+		a.paneHeader(paneHead{
+			lead: headIcon(icClock), title: L.NavActivity(), sub: L.ActivitySub(),
+			actions: func() {
+				ui.Segmented(a.filter, L.FilterAll(), L.FilterAttention(waiting), L.FilterFiles(), L.FilterNetwork()).Key("act-filter").Label(L.NavActivity())
+			},
 		})
 	})
+	a.banners()
 	pageBody("act-body", func() {
-		// The reviews take a column of their own while the filter shows them.
-		type layout struct{ reviews bool }
-		ui.DynamicOn(func() layout {
-			a.rev.Get()
+		a.region(func() any {
 			f := a.filter.Get()
-			return layout{len(reviews(a.snap)) > 0 && (f == filterAll || f == filterAttention)}
-		}, func(l layout) {
-			tracks := s.Columns(s.Tracks(s.Fr(1)))
-			if l.reviews {
-				tracks = s.Columns(s.Tracks(s.Fr(1.5), s.Fr(1)))
+			return fmt.Sprint(f == filterAll || f == filterAttention, waitingCount(a.snap), stateKnown(a.snap))
+		}, func() {
+			f := a.filter.Peek()
+			if f != filterAll && f != filterAttention {
+				return
 			}
-			ui.Box().Style(tracks, s.Gap(20), s.Width(s.Fill), s.Align(s.Start)).Children(func() {
-				if l.reviews {
-					ui.Column().Style(s.Gap(16), s.MinWidth(0)).Children(func() {
-						a.each(func() []string {
-							var ids []string
-							for _, d := range reviews(a.snap) {
-								ids = append(ids, d.ID)
-							}
-							return ids
-						}, a.reviewCard)
-					})
-				}
-				ui.Column().Style(s.Gap(0), s.MinWidth(0)).Children(func() {
-					a.attentionSection()
-					a.happeningNow()
-					a.recentList()
-				})
-			})
+			sn := a.snap
+			switch n := waitingCount(sn); {
+			case n > 0:
+				sectionTitle(L.NeedsAttention(), strconv.Itoa(n))
+			case stateKnown(sn):
+				muted(L.NothingNeedsYou(), fontBody)
+			}
 		})
+		ui.Column().Style(s.Width(s.Fill), s.Gap(12)).Children(func() {
+			a.each(func() []string {
+				f := a.filter.Get()
+				if f != filterAll && f != filterAttention {
+					return nil
+				}
+				var ids []string
+				for _, d := range reviews(a.snap) {
+					ids = append(ids, d.ID)
+				}
+				return ids
+			}, a.reviewCard)
+		})
+		a.attentionSection()
+		a.happeningNow()
+		a.recentList()
 	})
 }
 
-// attentionSection is what else needs the user beside the reviews, or
-// that nothing does, while the filter shows it.
+// attentionSection is what else needs the user beside the reviews, while
+// the filter shows it.
 func (a *App) attentionSection() {
 	ui.DynamicOn(func() any {
 		a.rev.Get()
@@ -82,20 +90,12 @@ func (a *App) attentionSection() {
 		if f != filterAll && f != filterAttention {
 			return nil
 		}
-		return []any{a.attentionKey(), stateKnown(a.snap)}
+		return a.attentionKey()
 	}, func(k any) {
-		if k == nil {
+		if k == nil || waitingCount(a.snap) == len(reviews(a.snap)) {
 			return
 		}
-		sn := a.snap
-		others := waitingCount(sn) - len(reviews(sn))
-		switch {
-		case others > 0:
-			ui.Box().Style(s.Margin(0, 0, 8, 0)).Children(func() { sectionTitle(L.AlsoNeedsAttention()) })
-			ui.Column().Style(s.Gap(10), s.Margin(0, 0, 18, 0)).Children(func() { a.attentionItems("act") })
-		case len(reviews(sn)) == 0 && stateKnown(sn):
-			muted(L.NothingNeedsYou(), fontBody).Style(s.Margin(0, 0, 18, 0))
-		}
+		ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() { a.attentionItems("act", "") })
 	})
 }
 
@@ -111,56 +111,62 @@ type review struct {
 // Decide later, the safe one, first; allowing asks a second time
 // (PLAN.md §11.3, §17 item 6).
 func (a *App) reviewCard(id string) {
-	a.region(func() any {
+	model := func() (review, bool) {
 		sn := a.snap
 		for _, d := range sn.Decisions {
 			if d.ID == id {
 				f, _ := sn.Folder(d.FolderID)
 				acc, _ := sn.Account(d.AccountID)
-				return fmt.Sprint(review{d: d, folder: f.Name, path: f.LocalPath, host: acc.Server, busy: a.busy["d-"+id] || !sn.Daemon.Connected})
+				return review{d: d, folder: f.Name, path: f.LocalPath, host: acc.Server, busy: a.busy["d-"+id] || !sn.Daemon.Connected}, true
 			}
 		}
-		return ""
+		return review{}, false
+	}
+	a.region(func() any {
+		r, _ := model()
+		return fmt.Sprint(r)
 	}, func() {
-		for _, d := range a.snap.Decisions {
-			if d.ID == id {
-				f, _ := a.snap.Folder(d.FolderID)
-				acc, _ := a.snap.Account(d.AccountID)
-				a.reviewView(review{d: d, folder: f.Name, path: f.LocalPath, host: acc.Server, busy: a.busy["d-"+id] || !a.snap.Daemon.Connected})
-			}
+		if r, ok := model(); ok {
+			a.reviewView(r)
 		}
 	})
 }
 
-// reviewView shows a review.
+// reviewView shows a review: the proposal, the two sides as tiles, what
+// would be deleted as a list, and the answers.
 func (a *App) reviewView(r review) {
 	p := pal()
 	d := r.d
-	ui.Column().Key("review-"+d.ID).Style(s.BorderWidth(1), s.BorderColor(p.warnBorder), s.Radius(radiusDlg), s.Overflow(s.Clip), s.MinWidth(0)).Children(func() {
-		ui.Column().Style(s.Width(s.Fill), s.Padding(18, 20, 14, 20), s.Gap(6), s.Background(p.warnBg)).Children(func() {
-			ui.Text(L.ProtectionLabel(r.folder)).Style(s.FontSize(fontSmall), s.FontWeight(600), s.TextColor(p.warn))
-			ui.Text(L.ReviewTitle(d.Count)).Style(s.FontSize(20), s.FontWeight(600)).Level(2)
-			muted(L.ReviewBody(r.folder), 13).Style(s.Wrap(true))
+	ui.Column().Key("review-"+d.ID).Style(s.Width(s.Fill), s.Background(p.pane), s.BorderWidth(1), s.BorderColor(p.warnBorder), s.Radius(radiusCard), s.Padding(18), s.Gap(14), s.MinWidth(0)).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Gap(14), s.Align(s.Start)).Children(func() {
+			roundTile(icShieldWarn, 36, p.warnBg, p.warn, s.Color{})
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+				ui.Text(L.ProtectionLabel(r.folder)).Style(s.FontSize(fontSmall), s.FontWeight(s.Bold), s.TextColor(p.warn))
+				ui.Text(L.ReviewTitle(d.Count)).Style(s.FontSize(fontSection), s.FontWeight(s.Bold)).Level(2)
+				muted(L.ReviewBody(r.folder), 13).Style(s.Wrap(true))
+			})
+			if !d.Expires.IsZero() {
+				pill(L.ReviewExpires(d.Expires.Local().Format("15:04")), p.warnBg, p.warn)
+			}
 		})
-		// One row per direction: which side lost the files, and where the
+		// A tile per direction: which side lost the files, and where the
 		// deletion would be carried.
 		direction := func(key string, from, to *ui.SVG, fromName, toName, count string) {
-			ui.Row().Key(key).Style(s.Width(s.Fill), s.Gap(14), s.Padding(16, 20), s.BorderWidth(0, 0, 1, 0), s.BorderColor(p.warnBorder)).Children(func() {
-				side := func(icon *ui.SVG, label string) {
-					ui.Column().Style(s.Width(130), s.NoShrink(true), s.Align(s.Center), s.Gap(4)).Children(func() {
-						ui.Icon(icon).Style(s.FontSize(28))
-						muted(label, fontSmall).Style(s.Ellipsis("…"), s.MaxLines(1))
+			ui.Row().Key(key).Style(s.Width(s.Fill), s.Gap(10), s.Align(s.Center)).Children(func() {
+				side := func(icon *ui.SVG, name, line string) {
+					cardRow().Style(s.Grow(1), s.Padding(12, 14), s.Gap(12), s.Align(s.Center)).Children(func() {
+						tile(icon, 28, p.tileBg, p.muted)
+						ui.Column().Style(s.MinWidth(0)).Children(func() {
+							muted(name, fontSmall).Style(s.Ellipsis("…"), s.MaxLines(1))
+							if line != "" {
+								ui.Text(line).Style(s.FontWeight(s.Bold), s.TextColor(p.warn), s.Wrap(true))
+							}
+						})
 					})
 				}
-				side(from, fromName)
-				ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Gap(4)).Children(func() {
-					ui.Text(count).Style(s.FontSize(fontSmall), s.FontWeight(600), s.TextColor(p.warn), s.TextAlign(s.Center), s.Wrap(true))
-					ui.Row().Style(s.Width(s.Fill)).Children(func() {
-						ui.Box().Style(s.Grow(1), s.Height(2), ui.GradientFill(ui.Stripes{Color: p.warn, Width: 6, Gap: 5}))
-						ui.Icon(icChevron).Style(s.FontSize(16), s.TextColor(p.warn), s.Rotate(-90))
-					})
-				})
-				side(to, toName)
+				side(from, fromName, "")
+				ui.Icon(icArrowRight).Style(s.Width(16), s.Height(16), s.TextColor(p.warn), s.NoShrink(true))
+				side(to, toName, count)
 			})
 		}
 		if d.RemoteDeletes > 0 {
@@ -169,55 +175,48 @@ func (a *App) reviewView(r review) {
 		if d.LocalDeletes > 0 {
 			direction("rv-local", icCloud, icMonitor, r.host, L.ThisPC(), L.ReviewWouldDeletePC(d.LocalDeletes))
 		}
-		ui.Column().Style(s.Width(s.Fill), s.Padding(12, 20), s.Gap(4)).Children(func() {
-			if len(d.Groups) > 0 {
-				muted(L.ReviewWhat(), fontSmall).Style(s.FontWeight(600), s.Margin(0, 0, 6, 0))
-			}
-			for i, g := range d.Groups {
-				rule := s.Of()
-				if i < len(d.Groups)-1 {
-					rule = s.Of(s.BorderWidth(0, 0, 1, 0), s.BorderColor(p.hover))
-				}
-				ui.Row().Style(s.Width(s.Fill), s.Gap(10), s.Padding(9, 0), rule).Children(func() {
-					// SyncD names a group by a representative path and counts its
-					// files; a size only when it sends one (1.9 does not).
-					icon, name, what := icFolder, g.Name, L.ReviewFiles(g.Files)
-					if g.Bytes > 0 {
-						what = L.ReviewGroup(g.Files, size(g.Bytes))
-					}
-					if g.Loose {
-						icon, name, what = icFile, L.ReviewLoose(g.Files, g.Name), ""
-						if g.Bytes > 0 {
-							what = size(g.Bytes)
-						}
-					}
-					ui.Icon(icon).Style(s.FontSize(16))
-					ui.Text(name).Style(s.Grow(1), s.MinWidth(0), s.Ellipsis("…"), s.MaxLines(1))
-					if what != "" {
-						muted(what, 13).Style(s.NoShrink(true))
+		if len(d.Groups) > 0 {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
+				muted(L.ReviewWhat(), fontSmall).Style(s.FontWeight(s.Bold))
+				listBox().Children(func() {
+					for i, g := range d.Groups {
+						ui.Row().Style(s.Width(s.Fill), s.Gap(12), s.Padding(10, 14), s.Align(s.Center), listRule(i == 0)).Children(func() {
+							// SyncD names a group by a representative path and counts
+							// its files; a size only when it sends one (1.9 does not).
+							icon, name, what := icFolder, g.Name, L.ReviewFiles(g.Files)
+							if g.Bytes > 0 {
+								what = L.ReviewGroup(g.Files, size(g.Bytes))
+							}
+							if g.Loose {
+								icon, name, what = icFile, L.ReviewLoose(g.Files, g.Name), ""
+								if g.Bytes > 0 {
+									what = size(g.Bytes)
+								}
+							}
+							tile(icon, 28, p.tileBg, p.muted)
+							ui.Text(name).Style(s.Grow(1), s.MinWidth(0), s.Ellipsis("…"), s.MaxLines(1))
+							if what != "" {
+								muted(what, fontSmall).Style(s.NoShrink(true), s.FontFeatures("tnum"))
+							}
+						})
 					}
 				})
-			}
-			muted(L.ReviewKeep(), 13).Style(s.Wrap(true))
-			if !d.Expires.IsZero() {
-				muted(L.ReviewExpires(d.Expires.Local().Format("15:04")), fontSmall).Style(s.Wrap(true))
-			}
-		})
-		ui.Row().Style(s.Width(s.Fill), s.Gap(10), s.Padding(14, 20), s.Background(p.subtle), s.BorderWidth(1, 0, 0, 0), s.BorderColor(p.hover)).Children(func() {
+			})
+		}
+		muted(L.ReviewKeep(), 13).Style(s.Wrap(true))
+		ui.Row().Style(s.Width(s.Fill), s.Gap(10), s.Align(s.Center)).Children(func() {
 			primary("rv-later-"+d.ID, L.ActionDecideLater(), nil).Disabled(r.busy).OnClick(a.act(func() {
 				a.answer(d, syncd.ActionLater, "")
 				a.page = pageOverview
 			}))
-			button("rv-open-"+d.ID, L.ActionOpenFolder(), nil).OnClick(func() { a.openPath(r.path) })
+			button("rv-open-"+d.ID, L.ActionOpenFolder(), icFolderOpen).OnClick(func() { a.openPath(r.path) })
 			ui.Spacer()
-			ui.ButtonBase().Key("rv-delete-"+d.ID).Label(L.ActionAllowDeletions(d.Count)).Disabled(r.busy).
-				Style(s.Height(32), s.Padding(0, 14), s.Radius(radiusCtl), s.BorderWidth(1), s.BorderColor(p.dangerBorder), s.Background(p.pane)).
-				Children(func() { ui.Text(L.ActionAllowDeletions(d.Count)).Style(s.FontWeight(600), s.TextColor(p.danger)) }).
-				OnClick(a.act(func() {
-					a.ask(L.ConfirmDeleteTitle(d.Count), L.ConfirmDeleteBody(r.folder), L.ConfirmDelete(), func() {
-						a.answer(d, syncd.ActionApproveDeletion, L.ToastAllowed())
-					})
-				}))
+			muted(L.AllowAsksAgain(), fontSmall)
+			dangerButton("rv-delete-"+d.ID, L.ActionAllowDeletions(d.Count), icTrash).Disabled(r.busy).OnClick(a.act(func() {
+				a.ask(L.ConfirmDeleteTitle(d.Count), L.ConfirmDeleteBody(r.folder), L.ConfirmDelete(), func() {
+					a.answer(d, syncd.ActionApproveDeletion, L.ToastAllowed())
+				})
+			}))
 		})
 	})
 }
@@ -239,12 +238,15 @@ func (a *App) answer(d syncd.Decision, act syncd.Action, done string) {
 
 // recentRow is one entry of the recent history, in words.
 type recentRow struct {
-	icon              *ui.SVG
-	title, detail, at string
-	wrap              bool
+	icon                   *ui.SVG
+	tone                   int // 0 neutral, 1 accent, 2 success, 3 warning
+	title, detail, day, at string
+	wrap                   bool
 }
 
-// recentRows is the recent history the filter shows, at most 30 entries.
+// recentRows is the recent history the filter shows, at most 30 entries,
+// each with its day (Today, Yesterday or a date) and its time, on the local
+// clock: SyncD reports times in UTC.
 func (a *App) recentRows(filter int) []recentRow {
 	sn := a.snap
 	now := time.Now()
@@ -258,7 +260,7 @@ func (a *App) recentRows(filter int) []recentRow {
 			break
 		}
 		f, _ := sn.Folder(e.FolderID)
-		r := recentRow{icon: icUp, detail: f.Name, at: clock(e.At, now)}
+		r := recentRow{icon: icUp, tone: 1, detail: f.Name, day: dayName(e.At, now), at: e.At.In(now.Location()).Format("15:04")}
 		switch e.Kind {
 		case syncd.ActUploaded:
 			r.title = L.ActUploaded(e.Name)
@@ -266,34 +268,44 @@ func (a *App) recentRows(filter int) []recentRow {
 				r.title = L.ActUploadedN(e.Count)
 			}
 		case syncd.ActDownloaded:
-			r.icon, r.title = icDown, L.ActDownloaded(e.Name)
+			r.icon, r.tone, r.title = icDown, 2, L.ActDownloaded(e.Name)
 			if e.Name == "" {
 				r.title = L.ActDownloadedN(e.Count)
 			}
 		case syncd.ActDeleted:
-			r.icon, r.title, r.detail = icTrash, L.ActDeleted(e.Name), L.ActDeletedDetail(f.Name)
+			r.icon, r.tone, r.title, r.detail = icTrash, 0, L.ActDeleted(e.Name), L.ActDeletedDetail(f.Name)
 			if e.Name == "" {
 				r.title = L.ActDeletedN(e.Count)
 			}
 		case syncd.ActDeletedLocal:
-			r.icon, r.title, r.detail = icTrash, L.ActDeletedLocalN(e.Count), L.ActDeletedLocalDetail(f.Name)
+			r.icon, r.tone, r.title, r.detail = icTrash, 0, L.ActDeletedLocalN(e.Count), L.ActDeletedLocalDetail(f.Name)
 		case syncd.ActRenamedRemote:
-			r.icon, r.title, r.detail = icFile, L.ActRenamedRemoteN(e.Count), L.ActRenamedRemoteDetail(f.Name)
+			r.icon, r.tone, r.title, r.detail = icPencil, 0, L.ActRenamedRemoteN(e.Count), L.ActRenamedRemoteDetail(f.Name)
 		case syncd.ActRenamedLocal:
-			r.icon, r.title, r.detail = icFile, L.ActRenamedLocalN(e.Count), L.ActRenamedLocalDetail(f.Name)
+			r.icon, r.tone, r.title, r.detail = icPencil, 0, L.ActRenamedLocalN(e.Count), L.ActRenamedLocalDetail(f.Name)
 		case syncd.ActSwitched:
-			r.icon, r.title, r.detail = icGlobe, L.ActSwitched(e.Name), ""
+			r.icon, r.tone, r.title, r.detail = icSwitch, 0, L.ActSwitched(e.Name), ""
 		case syncd.ActSwitchFailed:
 			// The reason is the point of the entry; it is never cut off.
-			r.icon, r.title, r.detail, r.wrap = icWarn, switchFailed(sn, e), "", true
+			r.icon, r.tone, r.title, r.detail, r.wrap = icWarn, 3, switchFailed(sn, e), "", true
 		}
 		rows = append(rows, r)
 	}
 	return rows
 }
 
-// recentList is the recent history, filtered, unless the filter shows
-// only what needs the user.
+// dayName is the day a list's entries group under: Today, Yesterday, or
+// the date, on now's clock.
+func dayName(t, now time.Time) string {
+	if c := clock(t, now); len(c) == 5 && c[2] == ':' {
+		return L.Today()
+	} else {
+		return c
+	}
+}
+
+// recentList is the recent history, filtered, by day, unless the filter
+// shows only what needs the user.
 func (a *App) recentList() {
 	p := pal()
 	type recent struct {
@@ -308,33 +320,47 @@ func (a *App) recentList() {
 		if !r.shown {
 			return
 		}
-		ui.Box().Style(s.Margin(0, 0, 4, 0)).Children(func() { sectionTitle(L.Recent()) })
 		rows := a.recentRows(a.filter.Peek())
 		if len(rows) == 0 {
 			if r.known {
+				sectionTitle(L.Recent())
 				muted(L.NothingYet(), 13)
 			}
 			return
 		}
-		for i, e := range rows {
-			rule := s.Of()
-			if i < len(rows)-1 {
-				rule = s.Of(s.BorderWidth(0, 0, 1, 0), s.BorderColor(p.hover))
+		for start := 0; start < len(rows); {
+			end := start + 1
+			for end < len(rows) && rows[end].day == rows[start].day {
+				end++
 			}
-			ui.Row().Key(i).Style(s.Width(s.Fill), s.Gap(12), s.Padding(10, 0), s.Align(s.Start), rule).Children(func() {
-				ui.Icon(e.icon).Style(s.FontSize(16), s.TextColor(p.muted))
-				ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
-					if e.wrap {
-						ui.Text(e.title).Style(s.FontSize(13), s.Wrap(true))
-					} else {
-						ui.Text(e.title).Style(s.FontSize(13), s.Ellipsis("…"), s.MaxLines(1))
-					}
-					if e.detail != "" {
-						muted(e.detail, fontSmall)
-					}
-				})
-				muted(e.at, fontSmall)
+			day := rows[start:end]
+			ui.Text(day[0].day).Style(s.FontSize(13), s.FontWeight(s.Bold), s.TextColor(p.muted), s.Margin(6, 4, -6, 4))
+			listBox().Key("act-day-" + strconv.Itoa(start)).Children(func() {
+				for i, e := range day {
+					ui.Row().Style(s.Width(s.Fill), s.Gap(12), s.Padding(10, 16), s.Align(s.Center), listRule(i == 0)).Children(func() {
+						muted(e.at, fontSmall).Style(s.Width(44), s.NoShrink(true), s.FontFeatures("tnum"))
+						bg, fg := p.tileBg, p.muted
+						switch e.tone {
+						case 1:
+							bg, fg = p.tint, p.accentText
+						case 2:
+							bg, fg = p.successBg, p.success
+						case 3:
+							bg, fg = p.warnBg, p.warn
+						}
+						tile(e.icon, 28, bg, fg)
+						if e.wrap {
+							ui.Text(e.title).Style(s.Wrap(true), s.Grow(1), s.MinWidth(0))
+						} else {
+							ui.Text(e.title).Style(s.Ellipsis("…"), s.MaxLines(1), s.Grow(1), s.MinWidth(0))
+						}
+						if e.detail != "" {
+							pill(e.detail, p.tileBg, p.muted)
+						}
+					})
+				}
 			})
+			start = end
 		}
 	})
 }
@@ -361,25 +387,14 @@ func (a *App) happeningNow() {
 		if k == "" || len(live) == 0 {
 			return
 		}
-		ui.Box().Style(s.Margin(0, 0, 8, 0)).Children(func() { sectionTitle(L.HappeningNow()) })
-		ui.Column().Style(s.Width(s.Fill), s.Gap(8), s.Margin(0, 0, 18, 0)).Children(func() {
-			for _, f := range live {
-				card().Key("act-live-"+f.id).Style(s.Width(s.Fill), s.Padding(12, 14), s.Gap(6)).Children(func() {
-					ui.Row().Style(s.Width(s.Fill), s.Gap(10), s.Align(s.Center)).Children(func() {
-						if f.active {
-							ui.Spinner().Label(f.word).Style(s.FontSize(14), s.TextColor(f.col))
-						} else {
-							dot(f.col, f.hollow)
-						}
-						ui.Text(f.name).Style(s.FontWeight(600), s.Grow(1), s.MinWidth(0), s.Ellipsis("…"), s.MaxLines(1))
-						ui.Text(f.word).Style(s.FontSize(13), s.FontWeight(600), s.TextColor(f.col), s.NoShrink(true))
-					})
-					if f.detail != "" {
-						muted(f.detail, fontSmall).Style(s.Wrap(true))
-					}
-					if f.active {
-						ui.ProgressBar(-1).Style(s.Width(s.Fill), s.Height(3))
-					}
+		p := pal()
+		sectionTitle(L.HappeningNow())
+		listBox().Children(func() {
+			for i, f := range live {
+				ui.Row().Key("act-live-"+f.id).Style(s.Width(s.Fill), s.Gap(12), s.Padding(12, 16), s.Align(s.Center), listRule(i == 0)).Children(func() {
+					roundTile(icFolder, 36, p.tint, p.accentText, s.Color{})
+					ui.Text(f.name).Style(s.FontWeight(s.Bold), s.Grow(1), s.MinWidth(0), s.Ellipsis("…"), s.MaxLines(1))
+					stateChip(f.word, f.detail, f.col, f.hollow, f.active)
 				})
 			}
 		})

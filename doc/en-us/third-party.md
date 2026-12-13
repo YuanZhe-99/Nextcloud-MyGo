@@ -8,8 +8,10 @@ what it uses, and what that obliges. `THIRD_PARTY_NOTICES.md` holds the notices 
 | Component | Repository and version | Used for | License | Modifications | Obligations |
 |---|---|---|---|---|---|
 | MyGo | `egoist/mygo`, latest tag | UI framework, packaging | MIT | none | keep the copyright notice; its embedded Kage compiler and MingCute icon are Apache-2.0 |
-| Kyokai and Easytier-MyGo files | `YuanZhe-99/Kyokai`, `YuanZhe-99/Easytier-MyGo` | `tools/checkdocs`, the `internal/version` pattern, the MyGo maintenance skill, the conventions | AGPL-3.0 / GPL-3.0, relicensed under GPL-3.0 by their author | adapted names and comments | none beyond Nextcloud-MyGo's own license |
+| Kyokai and Easytier-MyGo files | `YuanZhe-99/Kyokai`, `YuanZhe-99/Easytier-MyGo` | `tools/checkdocs`, the `internal/version` pattern, the MyGo maintenance skill, the conventions, the interface's design language and window chrome, the first-run illustration's computer (`setupart.go`) | AGPL-3.0 / GPL-3.0, relicensed under GPL-3.0 by their author | adapted names and comments | none beyond Nextcloud-MyGo's own license |
 | Nextcloud Desktop | `nextcloud/desktop`, latest release tag | the sync engine (`libsync`, `common`) linked into SyncD, and its Windows CFAPI plugin (`nextcloudsync_vfs_cfapi.dll`, without the shell extension) for on-demand folders; the application icon | GPL-2.0-or-later and other file-level licenses | patches in `patches/nextcloud/` only | keep file headers; ship the license texts, the corresponding source and the build patches |
+| Lucide | `lucide-icons/lucide` | the interface's icons, inline in `internal/gui/style.go` | ISC | copied as SVG paths | keep the copyright and permission notice (`THIRD_PARTY_NOTICES.md`) |
+| Simple Icons | `simple-icons/simple-icons` | the Apple logo on the first-run illustration's computer on macOS | CC0 1.0 | none | none; the logo is Apple's trademark (below) |
 
 ## Trademarks
 
@@ -24,6 +26,10 @@ at 1024×1024; `mygo build` makes it the executable's icon, which the shortcut a
 `backend/platform/windows/syncd.ico` (the icon of `nextcloud-mygo-syncd.exe`, shown by Explorer for its Cloud
 Files sync roots and navigation entries) is generated from `resources/icon.png` at 16, 20, 24, 32, 40, 48, 64,
 128 and 256 px, as PNG-compressed entries.
+
+The first-run illustration draws this computer with its system's mark: the Apple logo (Simple
+Icons) on macOS and the Windows logo, drawn as four panes, on Windows. They are trademarks of
+Apple Inc. and Microsoft Corporation, used only to identify the computer's system.
 
 ## Planned components
 

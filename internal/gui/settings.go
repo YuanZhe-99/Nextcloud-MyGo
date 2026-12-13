@@ -101,7 +101,7 @@ func matches(query string) map[settingsPage]bool {
 }
 
 // settingsSheet is Settings over the dimmed window: search and the pages
-// on the left, the page on the right (design/SettingsGeneral.html).
+// on the left, the page on the right (design/Settings.html).
 func (a *App) settingsSheet() {
 	p := pal()
 	show(a, func() bool { return a.settings.open }, func(shown bool) {
@@ -116,23 +116,24 @@ func (a *App) settingsSheet() {
 			}
 		})
 		ui.DialogBase(open, func(backdrop, panel ui.Element) {
-			backdrop.Style(s.Background(p.scrim))
-			panel.Style(s.Width(s.Percent(90)), s.MaxWidth(1152), s.Height(s.Percent(90)), s.MaxHeight(720), s.Radius(radiusDlg), s.Background(p.pane),
-				s.Shadow(s.BoxShadow{Y: 18, Blur: 48, Color: s.RGBA(10, 16, 24, 0.3)}), s.Overflow(s.Clip)).Label(L.SettingsTitle()).Children(func() {
+			backdrop.Style(s.Background(p.scrim), s.Padding(sheetTop, sheetX, sheetBottom, sheetX))
+			panel.Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(radiusDlg), s.Background(p.pane),
+				s.Shadow(sheetShadow), s.Overflow(s.Clip)).Label(L.SettingsTitle()).Children(func() {
 				ui.Row().Style(s.Width(s.Fill), s.Height(52), s.NoShrink(true), s.Padding(0, 12, 0, 20), s.BorderWidth(0, 0, 1, 0), s.BorderColor(p.border)).Children(func() {
-					ui.Text(L.SettingsTitle()).Style(s.FontSize(16), s.FontWeight(600), s.Grow(1)).Level(1)
-					ui.ButtonBase().Key("set-close").Label(L.WindowClose()).Style(s.Width(36), s.Height(36), s.Radius(radiusCtl), s.Align(s.Center), s.Justify(s.Center), s.Hover(s.Background(p.hover))).
-						Children(func() { ui.Icon(icClose).Style(s.FontSize(16)) }).
-						OnClick(func() { open.Set(false) })
+					ui.Text(L.SettingsTitle()).Style(s.FontSize(fontSection), s.FontWeight(s.Bold), s.Grow(1)).Level(1)
+					iconButton("set-close", icClose, L.WindowClose(), false).OnClick(func() { open.Set(false) })
 				})
-				ui.Row().Style(s.Grow(1), s.Width(s.Fill), s.Align(s.Stretch)).Children(func() {
+				ui.Row().Style(s.Grow(1), s.Width(s.Fill), s.Align(s.Stretch), s.MinHeight(0)).Children(func() {
 					a.settingsNav()
-					ui.ScrollView().Key("set-page").Style(s.Grow(1), s.MinWidth(0), s.Padding(28, 40), s.Gap(22)).Children(func() {
-						a.region(func() any { return a.settings.page }, a.settingsPageView)
+					ui.ScrollView().Key("set-page").Style(s.Grow(1), s.MinWidth(0), s.Padding(26, 32, 32, 32), s.Align(s.Center)).Children(func() {
+						ui.Column().Style(s.Width(s.Fill), s.MaxWidth(720), s.Gap(18)).Children(func() {
+							a.region(func() any { return a.settings.page }, a.settingsPageView)
+						})
 					})
 				})
 			})
 		})
+		a.scrimWindowButtons("set-win")
 	})
 }
 
@@ -140,26 +141,29 @@ func (a *App) settingsSheet() {
 // The field stays outside the list, so typing never makes it again.
 func (a *App) settingsNav() {
 	p := pal()
-	ui.Column().Style(s.Width(248), s.NoShrink(true), s.Padding(14, 12), s.Gap(2), s.Background(p.subtle), s.BorderWidth(0, 1, 0, 0), s.BorderColor(p.border)).Children(func() {
-		ui.SearchField(a.settings.query).Placeholder(L.SearchSettings()).Key("set-search").Style(s.Margin(0, 0, 12, 0))
+	ui.Column().Style(s.Width(240), s.NoShrink(true), s.Padding(14, 12), s.Gap(2), s.BorderWidth(0, 1, 0, 0), s.BorderColor(p.border)).Children(func() {
+		ui.SearchField(a.settings.query).Placeholder(L.SearchSettings()).Key("set-search").Style(s.Margin(0, 0, 6, 0))
 		a.region(func() any {
 			return fmt.Sprint(a.settings.page, a.settings.query.Get(), a.upd.available != nil)
 		}, func() {
 			query := a.settings.query.Peek()
 			found := matches(query)
-			item := func(pg settingsPage, dotted bool) {
+			item := func(pg settingsPage, icon *ui.SVG, dotted bool) {
 				if query != "" && !found[pg] {
 					return
 				}
 				on := a.settings.page == pg
-				// Selected draws the accent while checked; the design's tint is
-				// a Checked style over it.
-				look := s.Of(s.Hover(s.Background(p.hover)), s.Checked(s.Background(p.tint), s.TextColor(p.accentText)))
-				ui.ButtonBase().Key("set-nav-"+itoa(int(pg))).Label(pg.name()).Selected(on).Style(s.Height(34), s.Padding(0, 10), s.Radius(radiusCtl), look).Children(func() {
-					ui.Row().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
-						t := ui.Text(pg.name()).Style(s.Grow(1))
+				look := s.Hover(s.Background(p.hover))
+				fg := p.muted
+				if on {
+					look, fg = s.Of(s.Background(p.subtle), s.Checked(s.Background(p.subtle), s.TextColor(p.text))), p.text
+				}
+				ui.ButtonBase().Key("set-nav-"+itoa(int(pg))).Label(pg.name()).Selected(on).Style(s.Height(32), s.Padding(0, 10), s.Radius(radiusCtl), look).Children(func() {
+					ui.Row().Style(s.Width(s.Fill), s.Gap(10), s.Align(s.Center)).Children(func() {
+						ui.Icon(icon).Style(s.Width(16), s.Height(16), s.TextColor(fg))
+						t := ui.Text(pg.name()).Style(s.Grow(1), s.TextColor(fg))
 						if on {
-							t.Style(s.FontWeight(600), s.TextColor(p.accentText))
+							t.Style(s.FontWeight(s.Bold))
 						}
 						if dotted {
 							dot(p.accent, false)
@@ -174,21 +178,21 @@ func (a *App) settingsNav() {
 			}
 			group := func(name string) {
 				if query == "" {
-					muted(name, fontSmall).Style(s.FontWeight(600), s.Padding(10, 10, 4, 10))
+					muted(name, fontSmall).Style(s.FontWeight(s.Bold), s.Padding(14, 10, 6, 10))
 				}
 			}
 			if query != "" && len(found) == 0 {
 				muted(L.NoSettingsFound(), 13).Style(s.Padding(6, 10))
 			}
 			group(L.GroupPreferences())
-			item(spGeneral, false)
-			item(spNotifications, false)
-			group(L.GroupSync())
-			item(spSync, false)
-			item(spNetwork, false)
+			item(spGeneral, icGear, false)
+			item(spNotifications, icBell, false)
+			group(L.GroupThisPC())
+			item(spSync, icDrive, false)
+			item(spNetwork, icGlobe, false)
+			item(spDiagnostics, icLog, false)
 			group("Nextcloud MyGo")
-			item(spAbout, a.upd.available != nil)
-			item(spDiagnostics, false)
+			item(spAbout, icInfo, a.upd.available != nil)
 		})
 	})
 }
@@ -197,8 +201,8 @@ func (a *App) settingsNav() {
 // sections of rows.
 func (a *App) settingsPageView() {
 	head := func(about string) {
-		ui.Column().Style(s.Gap(4), s.MaxWidth(720), s.Width(s.Fill)).Children(func() {
-			ui.Text(a.settings.page.name()).Style(s.FontSize(22), s.FontWeight(600)).Level(2)
+		ui.Column().Style(s.Gap(4), s.Width(s.Fill)).Children(func() {
+			ui.Text(a.settings.page.name()).Style(s.FontSize(fontTitle), s.FontWeight(s.Bold)).Level(2)
 			muted(about, fontBody)
 		})
 	}
@@ -213,7 +217,12 @@ func (a *App) settingsPageView() {
 		head(L.NetworkSettingsAbout())
 		section("", func(r *rows) {
 			r.row("set-net", icGlobe, L.NetworkSettingsRow(), L.NetworkSettingsHint(), func() {
-				button("set-net-open", L.ActionOpenNetwork(), nil).OnClick(a.act(func() { a.settings.open, a.page = false, pageNetwork }))
+				button("set-net-open", L.ActionOpenNetwork(), nil).OnClick(a.act(func() {
+					a.settings.open, a.page = false, pageNetwork
+					if _, ok := a.snap.Account(a.account); !ok && len(a.snap.Accounts) > 0 {
+						a.account = a.snap.Accounts[0].ID
+					}
+				}))
 			})
 		})
 	case spAbout:
@@ -238,15 +247,15 @@ func (r *rows) row(key string, icon *ui.SVG, title, hint string, control func())
 	p := pal()
 	look := s.Of()
 	if r.n > 0 {
-		look = s.Of(s.BorderWidth(1, 0, 0, 0), s.BorderColor(p.hover))
+		look = s.Of(s.BorderWidth(1, 0, 0, 0), s.BorderColor(p.border))
 	}
 	r.n++
-	ui.Row().Key(key).Style(s.Width(s.Fill), s.Gap(14), s.Padding(12, 16), look).Children(func() {
-		tile(icon, 32, p.hover, p.text)
+	ui.Row().Key(key).Style(s.Width(s.Fill), s.Gap(14), s.Padding(12, 16), s.MinHeight(56), s.Align(s.Center), look).Children(func() {
+		tile(icon, 28, p.tileBg, p.text)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
-			ui.Text(title).Style(s.FontWeight(600))
+			ui.Text(title).Style(s.FontWeight(s.Bold))
 			if hint != "" {
-				muted(hint, 13).Style(s.Wrap(true))
+				muted(hint, fontSmall).Style(s.Wrap(true))
 			}
 		})
 		ui.Row().Style(s.Gap(8), s.NoShrink(true)).Children(control)
@@ -256,11 +265,11 @@ func (r *rows) row(key string, icon *ui.SVG, title, hint string, control func())
 // section is a muted title over a rounded list of rows.
 func section(title string, build func(r *rows)) {
 	p := pal()
-	ui.Column().Style(s.Gap(8), s.MaxWidth(720), s.Width(s.Fill)).Children(func() {
+	ui.Column().Style(s.Gap(8), s.Width(s.Fill)).Children(func() {
 		if title != "" {
-			muted(title, 13).Style(s.FontWeight(600))
+			muted(title, 12.5).Style(s.FontWeight(s.Bold), s.Padding(0, 4))
 		}
-		ui.Column().Style(s.Width(s.Fill), s.BorderWidth(1), s.BorderColor(p.border), s.Radius(radiusCard), s.Overflow(s.Clip)).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Background(p.pane), s.BorderWidth(1), s.BorderColor(p.border), s.Radius(radiusCard), s.Overflow(s.Clip)).Children(func() {
 			build(&rows{})
 		})
 	})
@@ -279,10 +288,22 @@ func (a *App) generalPage() {
 			}
 			sel := ui.NewSignal(cur)
 			ui.Segmented(sel, L.ThemeSystem(), L.ThemeLight(), L.ThemeDark()).Key("set-theme-seg").Label(L.Appearance()).OnChange(a.act(func() {
+				a.setTheme(themes[sel.Peek()])
+			}))
+		})
+		r.row("set-nav", icLayout, L.NavigationRow(), L.NavigationHint(), func() {
+			cur := 0
+			if a.prefs.NavLayout == navTabs {
+				cur = 1
+			}
+			sel := ui.NewSignal(cur)
+			ui.Segmented(sel, L.NavSidebar(), L.NavTopTabs()).Key("set-nav-seg").Label(L.NavigationRow()).OnChange(a.act(func() {
 				pr := a.prefs
-				pr.Theme = themes[sel.Peek()]
+				pr.NavLayout = navSidebar
+				if sel.Peek() == 1 {
+					pr.NavLayout = navTabs
+				}
 				a.setPrefs(pr)
-				ApplyTheme(pr.Theme)
 			}))
 		})
 	})
@@ -494,7 +515,7 @@ func (a *App) aboutPage() {
 			r.row("ab-version", icInfo, L.VersionRow(version.Version), L.VersionHint(platformName(), ab.version, ab.state), func() {
 				link("ab-source", L.ActionSourceCode()).OnClick(func() { a.async(func() { _ = mygo.Shell.OpenExternal(sourceURL) }) })
 			})
-			r.row("ab-license", icDoc, L.LicenseRow(), L.LicenseHint(), func() {
+			r.row("ab-license", icScale, L.LicenseRow(), L.LicenseHint(), func() {
 				button("ab-licenses", L.ActionLicenses(), nil).OnClick(func() {
 					a.async(func() { _ = mygo.Shell.OpenExternal(sourceURL + "/blob/main/THIRD_PARTY_NOTICES.md") })
 				})
@@ -546,7 +567,7 @@ func (a *App) loadDiagnostics() {
 func (a *App) diagnosticsPage() {
 	p := pal()
 	section(L.SectionDiagnostics(), func(r *rows) {
-		r.row("dg-syncd", icPulse, L.SyncServiceRow(), L.SyncServiceHint(), func() {
+		r.row("dg-syncd", icMonitor, L.SyncServiceRow(), L.SyncServiceHint(), func() {
 			button("dg-refresh", L.ActionRefresh(), icRefresh).Disabled(follow(a, func() bool { return a.busy["diag"] })).OnClick(a.act(a.loadDiagnostics))
 		})
 		r.row("dg-bundle", icArchive, L.SupportBundle(), L.SupportBundleHint(), func() {

@@ -29,12 +29,20 @@ import (
 
 type page int
 
-// The main window's pages, in the sidebar's order.
+// What the pane shows: Home, an account (a.account) with its folders or
+// its addresses (the account's two tabs), or Activity.
 const (
 	pageOverview page = iota
 	pageFolders
 	pageNetwork
 	pageActivity
+)
+
+// The navigation's layouts (Prefs.NavLayout): the sidebar beside the pane,
+// or a bar of tabs over it.
+const (
+	navSidebar = ""
+	navTabs    = "tabs"
 )
 
 // App is the interface's state.
@@ -62,12 +70,13 @@ type App struct {
 	quitting bool
 
 	page    page
-	account string // the account the Network page shows
-	// filter is the Activity page's filter.
-	filter  *ui.Signal[int]
-	busy    map[string]bool
-	toast   string
-	toastAt time.Time
+	account string // the account the pane shows on its Folders and Network tabs
+	// filter is the Activity page's filter; homeFilter Home's folders'.
+	filter     *ui.Signal[int]
+	homeFilter *ui.Signal[int]
+	busy       map[string]bool
+	toast      string
+	toastAt    time.Time
 
 	settings settingsState
 	addr     addrForm
@@ -93,6 +102,11 @@ type Prefs struct {
 	CloseQuits bool `json:"closeQuits"`
 	// ToldTray: the first close into the tray said so.
 	ToldTray bool `json:"toldTray"`
+	// NavLayout is the navigation: the sidebar ("") or top tabs ("tabs").
+	NavLayout string `json:"navLayout"`
+	// SidebarRail folds the sidebar to a rail of icons; kept while top
+	// tabs show.
+	SidebarRail bool `json:"sidebarRail"`
 
 	NotifyDecisions bool `json:"notifyDecisions"`
 	NotifySignIn    bool `json:"notifySignIn"`
@@ -118,7 +132,7 @@ func defaultPrefs() Prefs {
 // New makes the interface for a SyncD client; dir holds gui.json.
 func New(client syncd.Client, dir string) *App {
 	ctx, cancel := context.WithCancel(context.Background())
-	a := &App{client: client, dir: dir, ctx: ctx, cancel: cancel, rev: ui.NewSignal(uint64(0)), filter: ui.NewSignal(0),
+	a := &App{client: client, dir: dir, ctx: ctx, cancel: cancel, rev: ui.NewSignal(uint64(0)), filter: ui.NewSignal(0), homeFilter: ui.NewSignal(0),
 		prefs: loadPrefs(dir), busy: map[string]bool{}, renewing: map[string]syncd.Login{}}
 	a.settings.query = ui.NewSignal("")
 	a.confirm.open = ui.NewSignal(false)
@@ -393,12 +407,11 @@ func (a *App) mainWindow() *mygo.Window {
 	if a.window != nil {
 		return a.window
 	}
-	w := mygo.NewWindow(mygo.WindowOptions{
-		Title: "Nextcloud MyGo", Width: 1200, Height: 780, MinWidth: 1000, MinHeight: 660,
-		TitleBarStyle: mygo.TitleBarHidden, HideWindowButtons: true,
+	w := mygo.NewWindow(titleBarOptions(mygo.WindowOptions{
+		Title: "Nextcloud MyGo", Width: 1280, Height: 800, MinWidth: 960, MinHeight: 640,
 		StateKey: "main", Hidden: true,
 		Content: ui.View(a.view),
-	})
+	}))
 	w.OnClose(a.handleClose)
 	a.window = w
 	return w

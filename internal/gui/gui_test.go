@@ -66,8 +66,8 @@ func TestPagesRender(t *testing.T) {
 		want func(L.Messages) string
 	}{
 		{"overview", pageOverview, 0, false, L.Messages.NeedsAttention},
-		{"folders", pageFolders, 0, false, L.Messages.ColPaths},
-		{"network", pageNetwork, 0, false, L.Messages.AddressesOf},
+		{"folders", pageFolders, 0, false, L.Messages.TileAddress},
+		{"network", pageNetwork, 0, false, L.Messages.RecentSwitches},
 		{"activity", pageActivity, 0, false, L.Messages.ReviewKeep},
 		{"settings-general", pageOverview, spGeneral, true, L.Messages.SectionStartClose},
 		{"settings-notifications", pageOverview, spNotifications, true, L.Messages.SectionNotify},
@@ -632,7 +632,7 @@ func TestReasonCodesHaveWords(t *testing.T) {
 			t.Errorf("%s has no words", code)
 		}
 	}
-	if w, col, _ := folderWord(syncd.Folder{State: "somethingNew"}, syncd.Snapshot{}, &lightPal); w != L.FolderUnknown() || col == lightPal.success {
+	if w, col, _ := folderWord(syncd.Folder{State: "somethingNew"}, syncd.Snapshot{}, pal()); w != L.FolderUnknown() || col == pal().success {
 		t.Error("an unknown folder state is not shown as unknown")
 	}
 }

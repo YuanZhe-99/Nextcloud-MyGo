@@ -140,99 +140,84 @@ type setupPhase struct {
 	step   int
 }
 
-// setupView is setup in the main window: the steps beside the step shown
-// (design/SetupWelcome.html … SetupFinish.html).
+// setupView is setup in the main window (design/SetupWelcome.html …
+// SetupFinish.html), as Kyokai's and EasyTier MyGo's first runs: the step's
+// illustration on the window's material, the traffic lights over it on
+// macOS, and beside it a pane with the steps as dots, the language, the
+// step, and Back and Continue.
 func (a *App) setupView() {
 	p := pal()
-	ui.Row().Style(s.Grow(1), s.Width(s.Fill), s.Align(s.Stretch)).Children(func() {
-		a.region(func() any {
-			st := a.setup
-			acc, _ := a.snap.Account(st.accountID)
-			return fmt.Sprint(st.step, acc, a.prefs.Language)
-		}, a.setupSide)
-		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Background(p.pane), s.Padding(48, 56, 32, 56), s.Gap(20)).Children(func() {
-			show(a, func() setupPhase { return setupPhase{a.setup.server, a.setup.step} }, func(ph setupPhase) {
-				switch ph.step {
-				case stepSignIn:
-					a.setupSignIn()
-				case stepFolders:
-					a.setupFolders()
-				case stepStart:
-					a.setupStart()
-				default:
-					a.setupServer()
-				}
-			})
-		})
-	})
-}
-
-// setupSide is the list of steps, the language while on the first, and
-// the account once signed in.
-func (a *App) setupSide() {
-	st := a.setup
-	ui.Column().Style(s.Width(300), s.NoShrink(true), s.Padding(32, 28), s.Gap(28)).Children(func() {
-		mark(64)
-		ui.Column().Style(s.Gap(14)).Label(L.SetupStepServer()).Children(func() {
-			for i, name := range []string{L.SetupStepServer(), L.SetupStepSignIn(), L.SetupStepFolders(), L.SetupStepStart()} {
-				setupStep(i+1, st.step, name)
-			}
-		})
-		ui.Spacer()
-		if st.step == stepServer {
-			ui.Column().Style(s.Gap(6)).Children(func() {
-				muted(L.LanguageLabel(), fontSmall)
-				a.languageSelect("setup-lang")
-			})
-		}
-		if st.step >= stepFolders {
-			if acc, ok := a.snap.Account(st.accountID); ok {
-				ui.Row().Style(s.Gap(10)).Children(func() {
-					avatar(acc, 32)
-					ui.Column().Children(func() {
-						ui.Text(L.SignedInAs(acc.DisplayName)).Style(s.FontSize(13), s.FontWeight(600))
-						muted(accountName(acc), fontSmall)
+	ui.Row().Key("setup-shell").Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch)).Children(func() {
+		a.setupArt()
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Padding(paneMargin, paneMargin, paneMargin, 0), s.PaddingTop(func() float32 { return paneTop(titleRoom()) })).Children(func() {
+			ui.Column().Key("pane").Style(s.Grow(1), s.Width(s.Fill), s.MinHeight(0), s.Radius(paneRadius), s.Overflow(s.Clip),
+				s.Background(p.pane), s.BorderWidth(1), s.BorderColor(p.border), s.Shadow(paneShadow)).Children(func() {
+				a.region(func() any { return fmt.Sprint(a.setup.step, a.prefs.Language) }, a.setupHead)
+				ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.MinHeight(0), s.Padding(12, 56, 20, 56), s.Align(s.Center)).Children(func() {
+					ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.MaxWidth(600), s.Gap(16)).Children(func() {
+						show(a, func() setupPhase { return setupPhase{a.setup.server, a.setup.step} }, func(ph setupPhase) {
+							switch ph.step {
+							case stepSignIn:
+								a.setupSignIn()
+							case stepFolders:
+								a.setupFolders()
+							case stepStart:
+								a.setupStart()
+							default:
+								a.setupServer()
+							}
+						})
 					})
 				})
-			}
-		}
+			})
+		})
 	})
 }
 
-// setupStep is a step in the list: done, current or to come.
-func setupStep(n, current int, name string) {
+// setupHead is the setup pane's header: the steps as dots (the current one
+// long), the language, and on Windows and Linux the window's buttons. It
+// moves the window.
+func (a *App) setupHead() {
 	p := pal()
-	ui.Row().Style(s.Gap(12)).Children(func() {
-		switch {
-		case n < current:
-			ui.Box().Style(s.Width(24), s.Height(24), s.Radius(12), s.Background(p.success), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-				ui.Icon(icCheck).Style(s.FontSize(12), s.TextColor(p.pane))
-			})
-			ui.Text(name).Style(s.FontWeight(600), s.TextColor(p.success))
-		case n == current:
-			ui.Box().Style(s.Width(24), s.Height(24), s.Radius(12), s.Background(p.accent), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-				ui.Text(itoa(n)).Style(s.FontSize(fontSmall), s.TextColor(p.onAccent))
-			})
-			ui.Text(name).Style(s.FontWeight(600))
-		default:
-			ui.Box().Style(s.Width(24), s.Height(24), s.Radius(12), s.BorderWidth(1.5), s.BorderColor(p.muted), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-				ui.Text(itoa(n)).Style(s.FontSize(fontSmall), s.TextColor(p.muted))
-			})
-			muted(name, fontBody)
-		}
+	names := []string{L.SetupStepServer(), L.SetupStepSignIn(), L.SetupStepFolders(), L.SetupStepStart()}
+	step := a.setup.step
+	ui.Row().Key("setup-head").Style(
+		s.Height(func() float32 { h, _, _ := paneHeadMetrics(titleRoom()); return h }), s.NoShrink(true), s.Width(s.Fill),
+		s.Padding(func() s.Edges {
+			_, top, bottom := paneHeadMetrics(titleRoom())
+			return s.Edges{Top: top, Right: 8, Bottom: bottom, Left: 56}
+		}), s.Gap(10), s.Align(s.Center),
+	).DragWindow().Children(func() {
+		ui.Row().Style(s.Gap(5), s.Align(s.Center)).Label(names[max(step, 1)-1]).Children(func() {
+			for i := range names {
+				n := i + 1
+				w, col := float32(6), p.border
+				switch {
+				case n == step:
+					w, col = 20, p.text
+				case n < step:
+					col = p.muted
+				}
+				ui.Box().Style(s.Width(w), s.Height(6), s.Radius(3), s.Background(col))
+			}
+		})
+		ui.Box().Style(s.Grow(1), s.Height(s.Fill)).DragWindow()
+		a.languageSelect("setup-lang")
+		a.windowButtons("setup-win", false)
 	})
 }
 
 // setupTitle is a step's heading and sentence.
 func setupTitle(title, body string) {
-	ui.Text(title).Style(s.FontSize(28), s.FontWeight(600)).Level(1)
-	muted(body, fontBody).Style(s.Wrap(true), s.MaxWidth(520), s.LineHeight(1.5))
+	ui.Text(title).Style(s.FontSize(28), s.FontWeight(s.Bold), s.Wrap(true)).Level(1)
+	muted(body, 15).Style(s.Wrap(true), s.LineHeight(1.45))
 }
 
-// setupFoot is the step's Back and Continue; nextOff is followed.
+// setupFoot is the step's Back and Continue at the pane's foot; nextOff is
+// followed.
 func (a *App) setupFoot(back func(), next string, nextOff func() bool, onNext func()) {
 	ui.Spacer()
-	ui.Row().Style(s.Width(s.Fill), s.Gap(10)).Children(func() {
+	ui.Row().Style(s.Width(s.Fill), s.Gap(10), s.Align(s.Center)).Children(func() {
 		if back != nil {
 			button("setup-back", L.ActionBack(), nil).OnClick(a.act(back))
 		}
@@ -336,28 +321,22 @@ func (a *App) setupSignIn() {
 	p := pal()
 	st := a.setup
 	setupTitle(L.SetupSignInTitle(), L.SetupSignInBody(st.server.Peek()))
-	ui.Row().Style(s.Gap(24), s.Padding(24), s.MaxWidth(500), s.Radius(radiusDlg), s.BorderWidth(1), s.BorderColor(p.border)).Children(func() {
-		ui.Column().Style(s.Width(96), s.Align(s.Center), s.Gap(6)).Children(func() {
-			ui.Icon(icBrowser).Style(s.FontSize(40))
+	cardRow().Style(s.Width(s.Fill), s.Gap(14), s.Padding(18), s.Align(s.Center)).Children(func() {
+		ui.Spinner().Style(s.Width(22), s.Height(22), s.TextColor(p.accent))
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+			ui.Text(L.WaitingBrowser()).Style(s.FontWeight(s.Bold), s.Wrap(true)).Role(ui.RoleStatus)
 			muted(L.Browser(), fontSmall)
 		})
-		ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Gap(8)).Children(func() {
-			ui.Spinner().Style(s.Width(20), s.Height(20))
-			muted(L.WaitingBrowser(), 13).Style(s.TextAlign(s.Center)).Role(ui.RoleStatus)
-		})
-		ui.Column().Style(s.Width(96), s.Align(s.Center), s.Gap(6)).Children(func() {
-			mark(40)
-			muted("Nextcloud MyGo", fontSmall)
-		})
-	})
-	ui.Row().Style(s.Gap(16)).Children(func() {
-		link("setup-again", L.OpenBrowserAgain()).OnClick(func() { a.openBrowser(a.setup.login.LoginURL) })
-		link("setup-copy", L.CopySignInLink()).OnClick(a.act(func() {
+		button("setup-again", L.OpenBrowserAgain(), icExternal).OnClick(func() { a.openBrowser(a.setup.login.LoginURL) })
+		button("setup-copy", "", icCopy).Label(L.CopySignInLink()).Tooltip(L.CopySignInLink()).OnClick(a.act(func() {
 			a.copyText(a.setup.login.LoginURL)
 			a.setToast(L.LinkCopied())
 		}))
 	})
-	muted(L.SignInFoot(), fontSmall).Style(s.Wrap(true), s.MaxWidth(500))
+	ui.Row().Style(s.Gap(8), s.Align(s.Start)).Children(func() {
+		ui.Icon(icKey).Style(s.Width(14), s.Height(14), s.TextColor(p.muted), s.Margin(2, 0, 0, 0))
+		muted(L.SignInFoot(), fontSmall).Style(s.Wrap(true), s.Grow(1), s.MinWidth(0))
+	})
 	a.setupFoot(func() {
 		id := a.setup.login.ID
 		a.do("login-cancel", func() error { return a.client.CancelLogin(id) }, nil)
@@ -408,6 +387,20 @@ func (a *App) loadRemote(accountID string) {
 func (a *App) setupFolders() {
 	p := pal()
 	st := &a.setup
+	a.region(func() any { acc, _ := a.snap.Account(a.setup.accountID); return acc }, func() {
+		acc, ok := a.snap.Account(a.setup.accountID)
+		if !ok {
+			return
+		}
+		ui.Row().Style(s.Width(s.Fill), s.Gap(12), s.Align(s.Center)).Children(func() {
+			accountAvatar(accountRow{initial: initialOf(acc), col: p.success}, 36, true)
+			ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+				ui.Text(L.SignedInAs(acc.DisplayName)).Style(s.FontWeight(s.Bold))
+				muted(accountName(acc), fontSmall)
+			})
+			statusPill(L.SignedIn(), p.success)
+		})
+	})
 	setupTitle(L.SetupFoldersTitle(), L.SetupFoldersBody())
 	show(a, func() bool { return !a.snap.Daemon.Capabilities["fullSync"] }, func(preview bool) {
 		if !preview {
@@ -574,7 +567,7 @@ func (a *App) setupStart() {
 		switchRow("setup-notify", icBell, L.NotifyMe(), L.NotifyMeHint(), st.notify, false)
 	})
 	ui.Row().Style(s.Width(s.Fill), s.Gap(14), s.Padding(14, 16), s.Radius(radiusCard), s.Background(p.subtle)).Children(func() {
-		ui.Icon(icHouse).Style(s.FontSize(22), s.TextColor(p.muted))
+		roundTile(icSwitch, 36, p.tint, p.accentText, s.Color{})
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 			ui.Text(L.OtherAddressTitle()).Style(s.FontWeight(600), s.Wrap(true))
 			muted(L.OtherAddressBody(), 13).Style(s.Wrap(true))

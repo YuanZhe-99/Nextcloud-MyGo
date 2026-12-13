@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Account, folders — Nextcloud MyGo</title>
+<link rel="stylesheet" href="mygo.css">
+</head>
+<body data-page="account:personal" data-note="An account: its sign-in, the address in use, its folders; the folder menu chooses how files stay on this computer.">
+<div class="window">
+  <main class="pane">
+    <header class="pane-header">
+      <span class="avatar sm">A</span>
+      <span class="ph-title">cloud.example.com</span>
+      <span class="ph-sub">Alex · alex@cloud.example.com</span>
+      <span class="pill sync"><span class="dot"></span>Syncing</span>
+      <span class="grow"></span>
+      <button class="btn"><i data-icon="plus"></i>Add a folder</button>
+      <button class="btn icon" title="More"><i data-icon="more"></i></button>
+    </header>
+    <div class="pane-body">
+      <div class="inner">
+        <div class="notice">
+          <span class="round"><i data-icon="shield-alert"></i></span>
+          <div class="col grow">
+            <span class="t">Photos waits for your review</span>
+            <span class="s">142 files were deleted on <span data-mac="this Mac">this PC</span>. Nothing is removed from the server until you decide.</span>
+          </div>
+          <a class="btn primary" href="Activity.html">Review</a>
+        </div>
+
+        <section class="tiles">
+          <a class="stat" href="AccountNetwork.html" style="color:inherit;text-decoration:none">
+            <div class="k">Address in use</div>
+            <div class="v"><span class="dot c-ok"></span>Home network</div>
+            <div class="x">Automatic · 8 ms</div>
+          </a>
+          <div class="stat"><div class="k">Folders</div><div class="v num">3</div><div class="x">2 on demand · 1 full files</div></div>
+          <div class="stat"><div class="k">Last full check</div><div class="v">2 min ago</div><div class="x">Next when something changes</div></div>
+          <div class="stat"><div class="k">Sign-in</div><div class="v"><i data-icon="circle-check" data-size="16" class="t-ok"></i>Signed in</div><div class="x" data-mac="App password in the Keychain">App password in Credential Manager</div></div>
+        </section>
+
+        <div class="row" style="margin-top:4px">
+          <span class="seg"><span class="on">Folders <span class="n">3</span></span><a href="AccountNetwork.html" style="color:inherit;text-decoration:none"><span style="padding:4px 12px;display:inline-flex;gap:6px">Network <span class="n">4</span></span></a></span>
+          <span class="grow"></span>
+          <span class="small muted">Right-click a folder for more</span>
+        </div>
+
+        <div class="list" style="position:relative;overflow:visible">
+          <div class="item">
+            <span class="tile lg ok"><i data-icon="folder"></i></span>
+            <div class="col grow">
+              <div class="row"><span class="t">Documents</span><span class="capsule">On demand</span></div>
+              <div class="s mono ellipsis"><span data-mac="~/Nextcloud/Documents">C:\Users\Alex\Nextcloud\Documents</span> ⇄ /Documents</div>
+              <div class="small row" style="margin-top:6px;gap:8px"><i data-icon="sparkle" data-size="13" class="t-sync"></i><span>Now uses on-demand files. What was already on <span data-mac="this Mac">this PC</span> stays.</span><a href="#">Dismiss</a></div>
+            </div>
+            <span class="chip"><span class="dot c-ok"></span><span class="col"><span class="w">Up to date</span><span class="d">14:21</span></span></span>
+            <button class="icon-btn" title="Open"><i data-icon="folder-open"></i></button>
+            <button class="icon-btn" title="Pause"><i data-icon="pause"></i></button>
+            <button class="icon-btn" title="More"><i data-icon="more"></i></button>
+          </div>
+          <div class="item">
+            <span class="tile lg accent"><i data-icon="folder"></i></span>
+            <div class="col grow">
+              <div class="row"><span class="t">Projects</span><span class="capsule">On demand</span></div>
+              <div class="s mono ellipsis"><span data-mac="~/Projects">D:\Projects</span> ⇄ /Work/Projects</div>
+            </div>
+            <span class="chip"><span class="spinner" style="width:10px;height:10px;border-width:1.5px"></span><span class="col"><span class="w">Uploading</span><span class="d">3 files · 2.4 MB/s</span></span></span>
+            <button class="icon-btn" title="Open"><i data-icon="folder-open"></i></button>
+            <button class="icon-btn" title="Pause"><i data-icon="pause"></i></button>
+            <button class="icon-btn on" title="More"><i data-icon="more"></i></button>
+
+            <div class="menu" style="right:8px;top:52px;width:300px">
+              <div class="mi"><i data-icon="refresh"></i><span>Check now</span></div>
+              <div class="ms"></div>
+              <div class="mh">How files stay on <span data-mac="this Mac">this PC</span></div>
+              <div class="mi hl"><span class="radio on" style="margin-top:1px"></span><span class="col"><span>On demand</span><span class="s">Files download when you open them.</span></span></div>
+              <div class="mi"><span class="radio" style="margin-top:1px"></span><span class="col"><span>Always keep on <span data-mac="this Mac">this PC</span></span><span class="s">Everything downloads and stays, also offline.</span></span></div>
+              <div class="mi"><i data-icon="cloud"></i><span class="col"><span>Free up space…</span><span class="s">Downloaded files go back online-only. Asks first.</span></span></div>
+              <div class="ms"></div>
+              <div class="mi danger"><i data-icon="x"></i><span class="col"><span>Stop syncing…</span><span class="s" style="color:inherit;opacity:.85">Files stay on both sides.</span></span></div>
+            </div>
+          </div>
+          <div class="item">
+            <span class="tile lg warn"><i data-icon="folder"></i></span>
+            <div class="col grow">
+              <div class="row"><span class="t">Photos</span><span class="capsule">Full files</span></div>
+              <div class="s mono ellipsis"><span data-mac="~/Pictures">C:\Users\Alex\Pictures</span> ⇄ /Photos</div>
+            </div>
+            <span class="chip" style="border-color:var(--warn-border)"><span class="dot c-warn"></span><span class="col"><span class="w">Needs review</span><span class="d t-warn">142 deletions</span></span></span>
+            <a class="btn sm primary" href="Activity.html" style="width:88px">Review</a>
+            <button class="icon-btn" title="More"><i data-icon="more"></i></button>
+          </div>
+        </div>
+
+        <p class="small muted" style="margin:0 4px">Stopping a folder or removing an account never deletes files: they stay on <span data-mac="this Mac">this PC</span> and on the server.</p>
+      </div>
+    </div>
+  </main>
+</div>
+<script src="frame.js"></script>
+</body>
+</html>
