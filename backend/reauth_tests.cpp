@@ -179,8 +179,10 @@ void cleanupManifest() {
     require(value.isString() && owned.match(value.toString()).hasMatch(),
             "cleanup reference escaped owned profile");
   }
+#ifdef _WIN32
   if (!document.array().isEmpty())
     cleanupNetworkContent(root, document.array().first().toString());
+#endif
   for (const auto &value : document.array())
     removeCredential(value.toString());
 }
@@ -847,6 +849,7 @@ void refusedReload(bool atStartup) {
 int main(int argc, char **argv) {
   QCoreApplication app(argc, argv);
   try {
+#ifdef _WIN32
     if (app.arguments().contains("--cleanup")) {
       // Remote content on an isolated fixture server needs its acknowledged
       // root here as well.
@@ -902,6 +905,7 @@ int main(int argc, char **argv) {
       networkAcceptance(scenario);
       return 0;
     }
+#endif
     interrupted("waiting");
     interrupted("prepared");
     interrupted("prepared", false);

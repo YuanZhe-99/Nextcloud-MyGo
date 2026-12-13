@@ -2,7 +2,7 @@
 #include "startup.h"
 #include "switch_state.h"
 #ifdef SYNCD_WITH_ENGINE
-#include "platform/windows/ondemand.h"
+#include "platform/ondemand.h"
 #endif
 #include <QCryptographicHash>
 #include <QFileInfo>

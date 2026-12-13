@@ -1,14 +1,16 @@
 # Continuous integration and releases
 
-GitHub Actions in the public repository build and test Nextcloud-MyGo natively on Windows x64 and
-ARM64 for every push and pull request, and publish a `v*` tag as a release with both installers.
-Besides `GITHUB_TOKEN`, only the release uses a secret, `MYGO_UPDATER_PRIVATE_KEY`, which signs the
-in-app updates; nothing is Authenticode-signed.
+GitHub Actions in the public repository build and test Nextcloud-MyGo natively on Windows x64,
+Windows ARM64 and macOS ARM64 for every push and pull request, and publish a `v*` tag as a release
+with both Windows installers and the macOS Apple Silicon disk image. Besides `GITHUB_TOKEN`, releases
+use `MYGO_UPDATER_PRIVATE_KEY` to sign in-app updates and optional `MACOS_CERT_P12` /
+`MACOS_CERT_PASSWORD` for persistent Apple Development code signing on macOS (without Apple
+notarization; Windows installers are not Authenticode-signed).
 
 | Workflow | Runs on | Does |
 |---|---|---|
 | `.github/workflows/ci.yml` | every push to a branch, every pull request, by hand | calls `build.yml` |
-| `.github/workflows/build.yml` | called by the two others | the Go checks, the dependency bootstrap, the upstream engine and SyncD builds and the fast tier on `windows-latest` (x64) and `windows-11-arm` (ARM64); with `package`, the installers and license bundles |
+| `.github/workflows/build.yml` | called by the two others | the Go checks, the dependency bootstrap, the upstream engine and SyncD builds and the fast tier on `windows-latest` (x64), `windows-11-arm` (ARM64) and `macos-latest` (ARM64); with `package`, the installers/DMG and license bundles |
 | `.github/workflows/release.yml` | a pushed `v*` tag | checks the tag, calls `build.yml` with `package`, publishes the GitHub release |
 
 ## Runners
@@ -24,6 +26,16 @@ under the runner's x64 emulation, exactly as in the local builds; nothing they p
 The step "Cloud Files diagnostics" prints the image name and the state of the Cloud Files minifilter
 (`sc query/qc cldflt`, `fltmc`). Where Cloud Files cannot answer, `SyncDOnDemandContracts` reports its
 registration cases as skipped ([on-demand](on-demand.md#verification)).
+
+On macOS, `macos-latest` (Apple Silicon ARM64) installs any missing `cmake`, `ninja`, `pkgconf` or
+`sevenzip` via Homebrew, runs `tools/bootstrap-deps-macos.sh` (Qt 6.12.0 universal SDK, vcpkg
+`arm64-osx-dynamic`, and native dependencies compiled with `MACOSX_DEPLOYMENT_TARGET=14.4`), builds
+the upstream engine (`tools/build-upstream-macos.sh --mode engine`) and SyncD
+(`tools/build-syncd-macos.sh`), runs the macOS fast tier (`tools/test-all-macos.sh`), and with
+`package` imports `AppleWWDRCAG3.cer` and `MACOS_CERT_P12` into a temporary keychain (when configured,
+otherwise ad-hoc `-`), builds and checks `Nextcloud MyGo.app` and `Nextcloud-MyGo-<version>-macos-arm64.dmg`
+(`tools/package-macos.sh`, `tools/pkg check -os darwin -arch ARM64`), and deletes the temporary
+keychain in an `always()` cleanup step.
 
 ## Steps of `build.yml`
 
@@ -134,21 +146,24 @@ part of this run. Not run locally: the workflows themselves, on GitHub's runners
 
 Pushing a tag `vX.Y.Z` (after the commit, AGENTS.md) runs `release.yml`:
 
-1. The tag must equal `Version` in `internal/version/version.go` and `version` in `mygo.json`.
-2. `build.yml` with `package` on both architectures: everything above, then the installer, the
-   architecture check of every PE file in the staged package (the ARM64 Visual C++ runtime is the
-   accepted ARM64X exception, [packaging](packaging.md#architecture-check)), and the license bundle.
-   With the secret `MYGO_UPDATER_PRIVATE_KEY`, passed only to the Package step, each package also gets
-   its signed update, `Nextcloud-MyGo-X.Y.Z-<arch>-update.zip` and `update-windows-<goarch>.json`
-   ([packaging](packaging.md#signed-updates)), uploaded with it.
-3. A GitHub release with `Nextcloud-MyGo-X.Y.Z-arm64-test-setup.exe`,
-   `Nextcloud-MyGo-X.Y.Z-x64-test-setup.exe`, `Nextcloud-MyGo-X.Y.Z-licenses.zip`, the update files of
-   both architectures when there are any (one architecture alone fails the job) and `SHA256SUMS` over
-   all of them. With the updates it is marked **latest**, the release installed copies read their
-   manifests from, and titled as a test build whose installers are not code-signed; without them it is
-   a **pre-release** titled as an unsigned test build, and installed copies cannot update to it. The
-   notes say that the installers are not Authenticode-signed, so SmartScreen warns on the first install,
-   whether in-app updates are available, and that the server tier ran outside CI.
+1. The tag must equal `Version` in `internal/version/version.go`, `version` in `mygo.json` and
+   `project(NextcloudMyGoSyncD VERSION …)` in `backend/CMakeLists.txt`.
+2. `build.yml` with `package` on Windows x64, Windows ARM64 and macOS ARM64: everything above, then
+   the installers / `.dmg`, the architecture check of every PE/Mach-O file in the packaged outputs
+   (the ARM64 Visual C++ runtime is the accepted ARM64X exception, [packaging](packaging.md#architecture-check)),
+   and the license bundles (`tools/licenses.ps1` and `tools/licenses-macos.sh`).
+   With `MYGO_UPDATER_PRIVATE_KEY`, passed only to the Package step, all three targets also get their
+   signed updates (`Nextcloud-MyGo-X.Y.Z-<arch>-update.zip` + `update-windows-<goarch>.json` and
+   `Nextcloud-MyGo-X.Y.Z-macos-arm64-update.zip` + `update-darwin-arm64.json`,
+   [packaging](packaging.md#signed-updates)), uploaded with them.
+3. A GitHub release with `Nextcloud-MyGo-X.Y.Z-arm64-setup.exe`, `Nextcloud-MyGo-X.Y.Z-x64-setup.exe`,
+   `Nextcloud-MyGo-X.Y.Z-macos-arm64.dmg`, `Nextcloud-MyGo-X.Y.Z-licenses.zip` (`ARM64`, `x64`, and
+   `macos-arm64`), all three targets' update files when present (a partial set fails the job) and
+   `SHA256SUMS` over all of them. With the updates it is marked **latest**, the release installed
+   copies read their manifests from; without them it is a **pre-release**. The notes document that
+   Windows installers are not Authenticode-signed, that macOS builds use a persistent Apple Development
+   certificate without Apple notarization and offer full-file sync only in 0.2.0, whether in-app
+   updates are available, and that the server tier runs outside CI.
 
 The installers are never Authenticode-signed: there is no Windows code-signing certificate. The update
 key lives only in the GitHub secret and the maintainer's offline copy; `tools/pkg sign-update` reads it

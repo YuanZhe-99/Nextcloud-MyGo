@@ -2,7 +2,8 @@
 
 ## 所有权与存储
 
-SyncD 将 Login Flow v2 token 保存在内存中，应用密码仅写入 Windows 凭据管理器。
+SyncD 将 Login Flow v2 token 保存在内存中，应用密码仅写入操作系统原生凭据库：Windows 上为 Windows
+凭据管理器，macOS 上为钥匙串服务（`kSecClassGenericPassword`，服务名 `Nextcloud-MyGo`）。
 写入秘密前，持久的 `creating` 账号先保留 UUID 和凭据引用。只有验证用户 UID 和 DAV
 集合根身份后才可转为就绪。重启时清理中断的 creating 账号；凭据清理失败时停止启动，
 而不是遗忘孤儿凭据。界面与 Control DB 均不接收应用密码。

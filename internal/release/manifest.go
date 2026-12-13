@@ -26,6 +26,7 @@ const ManifestName = "manifest.json"
 // -TestVersion) instead of taken from mygo.json; it is never a release.
 type Manifest struct {
 	Product     string `json:"product"`
+	OS          string `json:"os,omitempty"` // "" ("windows") or "darwin"
 	Version     string `json:"version"`
 	Arch        string `json:"arch"` // "ARM64" or "x64"
 	TestBuild   bool   `json:"testBuild"`
@@ -34,7 +35,7 @@ type Manifest struct {
 	AutoUpdate  bool   `json:"autoUpdate"`
 	UI          Half   `json:"ui"`
 	SyncD       Half   `json:"syncd"`
-	Files       []File `json:"files"`
+	Files       []File `json:"files,omitempty"`
 }
 
 // Half names one process of the combination and the contracts it speaks.
@@ -70,6 +71,9 @@ func Parse(data []byte) (Manifest, error) {
 	}
 	if m.Product != "Nextcloud-MyGo" || m.Version == "" || (m.Arch != "ARM64" && m.Arch != "x64") {
 		return m, fmt.Errorf("manifest: not a Nextcloud-MyGo ARM64/x64 package")
+	}
+	if m.OS != "" && m.OS != "windows" && m.OS != "darwin" {
+		return m, fmt.Errorf("manifest: unsupported os %q", m.OS)
 	}
 	if m.UI.Executable == "" || m.SyncD.Executable == "" || m.SyncD.ControlSchema <= 0 {
 		return m, fmt.Errorf("manifest: missing UI or SyncD")
@@ -141,4 +145,40 @@ func (m Manifest) Verify(dir string) error {
 		return fmt.Errorf("%s is missing", p)
 	}
 	return nil
+}
+
+// MacAppBundle returns the enclosing .app bundle path when exe runs from
+// <App>.app/Contents/MacOS/<binary> with Contents/Resources/manifest.json
+// present, or "" otherwise.
+func MacAppBundle(exe string) string {
+	if exe == "" {
+		return ""
+	}
+	macos := filepath.Dir(exe)
+	contents := filepath.Dir(macos)
+	app := filepath.Dir(contents)
+	if filepath.Base(macos) != "MacOS" || filepath.Base(contents) != "Contents" || !strings.HasSuffix(app, ".app") {
+		return ""
+	}
+	if _, err := os.Stat(filepath.Join(contents, "Resources", ManifestName)); err != nil {
+		return ""
+	}
+	return app
+}
+
+// ReadMacManifest reads and validates Contents/Resources/manifest.json from a
+// macOS .app bundle.
+func ReadMacManifest(app string) (Manifest, error) {
+	data, err := os.ReadFile(filepath.Join(app, "Contents", "Resources", ManifestName))
+	if err != nil {
+		return Manifest{}, err
+	}
+	m, err := Parse(data)
+	if err != nil {
+		return Manifest{}, err
+	}
+	if m.OS != "darwin" {
+		return Manifest{}, fmt.Errorf("manifest: expected darwin package, got %q", m.OS)
+	}
+	return m, nil
 }

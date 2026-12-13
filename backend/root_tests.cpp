@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
+#ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
+#include <windows.h>
+#endif
 #include "root.h"
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -12,7 +15,9 @@
 #include <QTemporaryDir>
 #include <cstdio>
 #include <stdexcept>
-#include <windows.h>
+#ifndef _WIN32
+#include <unistd.h>
+#endif
 
 namespace {
 /// require keeps root ownership checks active in release builds.
@@ -189,6 +194,7 @@ int main(int argc, char **argv) {
                   child.exitStatus() == QProcess::NormalExit &&
                   child.exitCode() == 0,
               "S19 cross-process ancestor root admitted");
+#ifdef _WIN32
       require(!QDir().rename(root, fixture.filePath("moved")),
               "leased root could be replaced");
       const auto moved = fixture.path() + "-moved";
@@ -197,11 +203,30 @@ int main(int argc, char **argv) {
         require(QDir().rename(moved, fixture.path()),
                 "owned ancestor fixture could not be restored");
       require(!ancestorMoved, "leased root's ancestor could be replaced");
+#else
+      // POSIX permits renaming an open directory; verify() must detect root or
+      // ancestor relocation before another cycle runs (INV-10).
+      const auto movedRoot = fixture.filePath("moved");
+      require(QDir().rename(root, movedRoot), "fixture root rename failed");
+      const bool detectedRootMove = !lease.verify();
+      require(QDir().rename(movedRoot, root), "fixture root restore failed");
+      require(detectedRootMove && lease.verify(),
+              "leased root relocation was not detected");
+      const auto movedParent = fixture.path() + "-moved";
+      require(QDir().rename(fixture.path(), movedParent),
+              "fixture ancestor rename failed");
+      const bool detectedAncestorMove = !lease.verify();
+      require(QDir().rename(movedParent, fixture.path()),
+              "fixture ancestor restore failed");
+      require(detectedAncestorMove && lease.verify(),
+              "leased ancestor relocation was not detected");
+#endif
     }
     {
       RootLease reopened(root);
       require(reopened.identity() == identity, "stable root identity changed");
     }
+#ifdef _WIN32
     {
       // A malformed kernel namespace entry must not be interpreted as an empty
       // ownership registry. Only the fixture's identity-named object is
@@ -218,8 +243,30 @@ int main(int argc, char **argv) {
       require(refused(root) && refused(root + "/child"),
               "malformed kernel ownership entry did not fail closed");
     }
+#else
+    {
+      // A symlink at the lock file path must fail closed (O_NOFOLLOW).
+      const auto hash = QString::fromLatin1(
+          QCryptographicHash::hash(identity.toUtf8(),
+                                   QCryptographicHash::Sha256)
+              .toHex());
+      const auto lockFile = QDir::homePath() +
+                            "/Library/Caches/Nextcloud-MyGo/locks/root-" +
+                            hash + ".lock";
+      QFile::remove(lockFile);
+      require(::symlink("/dev/null", lockFile.toUtf8().constData()) == 0,
+              "malformed lock symlink fixture unavailable");
+      const auto cleanup = qScopeGuard([&] { QFile::remove(lockFile); });
+      require(refused(root) && refused(root + "/child"),
+              "malformed lock symlink did not fail closed");
+    }
+#endif
     for (int i = 0; i < 12; ++i) {
+#ifdef _WIN32
       race(root, root.toUpper(), false);
+#else
+      race(root, root + "/.", false);
+#endif
       race(root, root + "/child", false);
       race(root + "/child", root, false);
       race(root + "/child", root + "/sibling", true);

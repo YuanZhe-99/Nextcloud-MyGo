@@ -1,12 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-only
+#ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
-
 #include <sddl.h>
+#else
+#include <QDir>
+#include <cerrno>
+#include <cstring>
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <unistd.h>
+#endif
 
 #include "control.h"
-#include "pipe_windows.h"
+#include "pipe_server.h"
 #include "startup.h"
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -28,6 +36,7 @@ void require(bool ok, const char *message) {
   if (!ok)
     throw std::runtime_error(message);
 }
+#ifdef _WIN32
 /// pipeName derives the existing authenticated transport name without logging
 /// SID.
 QString pipeName(const QString &profile) {
@@ -57,20 +66,71 @@ QString pipeName(const QString &profile) {
   return "\\\\.\\pipe\\Nextcloud-MyGo-" + user + '-' +
          QString::number(session) + '-' + QString::fromLatin1(hash) + "-v1";
 }
+using PipeHandle = HANDLE;
+PipeHandle openClient(const QString &profile) {
+  const auto name = pipeName(profile);
+  const auto pipe = CreateFileW(reinterpret_cast<LPCWSTR>(name.utf16()),
+                                GENERIC_READ | GENERIC_WRITE, 0, nullptr,
+                                OPEN_EXISTING, 0, nullptr);
+  require(pipe != INVALID_HANDLE_VALUE,
+          "diagnostic pipe did not accept a client");
+  return pipe;
+}
+void closeClient(PipeHandle pipe) { CloseHandle(pipe); }
 /// transfer completes bounded synchronous client I/O; the parent owns its
 /// deadline.
-void transfer(HANDLE pipe, char *data, DWORD size, bool writing) {
+void transfer(PipeHandle pipe, char *data, size_t size, bool writing) {
   while (size) {
     DWORD done = 0;
-    const bool ok = writing ? WriteFile(pipe, data, size, &done, nullptr)
-                            : ReadFile(pipe, data, size, &done, nullptr);
+    const bool ok = writing
+                        ? WriteFile(pipe, data, static_cast<DWORD>(size), &done,
+                                    nullptr)
+                        : ReadFile(pipe, data, static_cast<DWORD>(size), &done,
+                                   nullptr);
     require(ok && done, "authenticated pipe I/O failed");
     data += done;
     size -= done;
   }
 }
+#else
+using PipeHandle = int;
+PipeHandle openClient(const QString &profile) {
+  const auto hash =
+      QCryptographicHash::hash(profile.toUtf8(), QCryptographicHash::Sha256)
+          .toHex()
+          .left(16);
+  const auto path = (QDir::homePath() + "/Library/Caches/Nextcloud-MyGo/" +
+                     QString::fromLatin1(hash) + "-v1.sock")
+                        .toUtf8();
+  const int fd = ::socket(AF_UNIX, SOCK_STREAM, 0);
+  require(fd >= 0, "diagnostic socket creation failed");
+  struct sockaddr_un addr {};
+  addr.sun_family = AF_UNIX;
+  require(path.size() < static_cast<qsizetype>(sizeof(addr.sun_path)),
+          "diagnostic socket path too long");
+  std::memcpy(addr.sun_path, path.constData(), static_cast<size_t>(path.size()));
+  if (::connect(fd, reinterpret_cast<const sockaddr *>(&addr), sizeof(addr)) !=
+      0) {
+    ::close(fd);
+    require(false, "diagnostic pipe did not accept a client");
+  }
+  return fd;
+}
+void closeClient(PipeHandle pipe) { ::close(pipe); }
+void transfer(PipeHandle pipe, char *data, size_t size, bool writing) {
+  while (size) {
+    const ssize_t done =
+        writing ? ::write(pipe, data, size) : ::read(pipe, data, size);
+    if (done < 0 && errno == EINTR)
+      continue;
+    require(done > 0, "authenticated pipe I/O failed");
+    data += done;
+    size -= static_cast<size_t>(done);
+  }
+}
+#endif
 /// message reads one bounded actual response or availability event frame.
-QJsonObject message(HANDLE pipe) {
+QJsonObject message(PipeHandle pipe) {
   QByteArray header(4, '\0');
   transfer(pipe, header.data(), 4, false);
   const auto size = qFromLittleEndian<quint32>(header.constData());
@@ -80,7 +140,7 @@ QJsonObject message(HANDLE pipe) {
   return QJsonDocument::fromJson(response).object();
 }
 /// call sends real protocol frames and skips already-known subscription events.
-QJsonObject call(HANDLE pipe, int id, const QString &method,
+QJsonObject call(PipeHandle pipe, int id, const QString &method,
                  const QJsonObject &params = {}) {
   const auto body = QJsonDocument(QJsonObject{{"jsonrpc", "2.0"},
                                               {"id", id},
@@ -90,7 +150,7 @@ QJsonObject call(HANDLE pipe, int id, const QString &method,
   QByteArray frame(4, '\0');
   qToLittleEndian<quint32>(static_cast<quint32>(body.size()), frame.data());
   frame += body;
-  transfer(pipe, frame.data(), static_cast<DWORD>(frame.size()), true);
+  transfer(pipe, frame.data(), static_cast<size_t>(frame.size()), true);
   for (int i = 0; i < 32; ++i) {
     const auto object = message(pipe);
     if (object.value("method") == "event")
@@ -103,12 +163,7 @@ QJsonObject call(HANDLE pipe, int id, const QString &method,
 /// client proves diagnostic negotiation/bootstrap/read/shutdown over
 /// authenticated IPC.
 int client(const QString &profile, bool backoff) {
-  const auto name = pipeName(profile);
-  const auto pipe = CreateFileW(reinterpret_cast<LPCWSTR>(name.utf16()),
-                                GENERIC_READ | GENERIC_WRITE, 0, nullptr,
-                                OPEN_EXISTING, 0, nullptr);
-  require(pipe != INVALID_HANDLE_VALUE,
-          "diagnostic pipe did not accept a client");
+  const auto pipe = openClient(profile);
   try {
     const auto hello = call(pipe, 1, "session.hello",
                             {{"protocol", QJsonObject{{"major", 1}}}});
@@ -178,10 +233,10 @@ int client(const QString &profile, bool backoff) {
     require(stopped.value("result").toObject().value("state") == "succeeded",
             "real pipe diagnostic stop failed");
   } catch (...) {
-    CloseHandle(pipe);
+    closeClient(pipe);
     throw;
   }
-  CloseHandle(pipe);
+  closeClient(pipe);
   return 0;
 }
 /// fixture writes only owned disposable original bytes.

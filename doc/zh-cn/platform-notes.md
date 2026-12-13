@@ -4,7 +4,43 @@
 |---|---|
 | Windows 11 ARM64 | SyncD 连通核心及真实 Go/C++ 管道已通过；已安装的包通过了联合发布验收的大部分（B14，见下）。上游 CLI 的真实服务器基本同步已通过（见下）。 |
 | Windows 11 x64 | 已在 ARM64 上交叉构建引擎；PE 检查和 x64 仿真下基本同步通过。尚无原生 x64 运行时验收。 |
-| Linux、macOS | 不支持。 |
+| macOS 14.4+ ARM64 | 原生 Apple Silicon 完整文件 SyncD（24/24 CTest）、真实 Go↔C++ Unix 域套接字测试、macOS 界面截图以及自包含 `.app`/`.dmg` 打包（24 个原生 ARM64 Mach-O 文件、`codesign --verify --deep --strict`）均在本地通过（见下）。macOS File Provider 按需文件与真实服务器同步尚未验证。 |
+| Linux、macOS Intel（x64） | 不支持。 |
+
+## macOS
+
+2026-12-12 在 Apple Silicon（macOS 27.2.1，Xcode 27.2 / Apple Clang 21.0.0，Go 1.27.5，MyGo
+v1.0.0-beta.12，Qt 6.12.0，Nextcloud Desktop v35.0.5 与现有 23 个补丁——未新增上游补丁）上完成
+0.2.0 的 macOS ARM64 适配：
+
+- 依赖引导（`tools/bootstrap-deps-macos.sh --arch arm64`，240.3 秒）：Qt 6.12.0 macOS SDK、vcpkg
+  `arm64-osx-dynamic`（`openssl 3.6.5#2`、`sqlite3[json1] 3.54.1`、`zlib 1.3.2#2`）、ECM 6.31.0、
+  QtKeychain 0.14.0、KDSingleApplication 1.2.1、KArchive 6.31.0、libp11 0.4.21 及暂存许可证文本，
+  均以 `MACOSX_DEPLOYMENT_TARGET=14.4` 编译，并验证全部为 `arm64` 且 `minos <= 14.4`。
+- 打过补丁的上游引擎（`tools/build-upstream-macos.sh --arch arm64 --mode engine`）：在
+  `build/me-FE74F40DC050` 中构建出 `libnextcloudsync.dylib`、`libnextcloud_csync.dylib` 与
+  `nextcloudcmd`，零部署目标链接警告。
+- SyncD macOS 平台层（`backend/{credentials,pipe,root,watcher,network}_darwin.cpp`、
+  `backend/platform/macos/ondemand_macos.cpp`，0.2.0 中 `virtualFiles: false`）：在
+  `build/syncd-macos-arm64` 中构建并通过 **24/24 CTest 契约测试，用时 15.94 秒**
+  （`SyncDOnDemandContracts` 仅限 Windows）。
+- Go 验证与真实 Go↔C++ Unix 域套接字（`internal/syncd/pipe_darwin.go`、`pipe_darwin_test.go`、
+  `internal/gui/real_daemon_test.go`）：`gofmt`、`go vet`、`go test ./...`（默认与经 `purego` 的
+  `CGO_ENABLED=0`）、`go tool mygo vet .`、`go tool mygo i18n check`（`en`、`zh-Hans` 各 517 条消息）
+  和 `go run ./tools/checkdocs` 均通过；Windows Go 交叉编译检查（`windows/arm64` 构建与
+  `windows/amd64` 测试编译）通过。
+- 界面布局检查：渲染全部 43 张 macOS 截图（`SCREENSHOT_DIR=build/macos-shots`，浅色/深色、`en`/`zh-Hans`、
+  含 Mac mini 插图的首次设置、macOS 文案设置页、显示钥匙串的账号页及显示 `macOS ARM64` 的关于页）并逐一检查。
+- 打包（`tools/package-macos.sh --arch arm64`，14 秒，本地临时签名）：生成
+  `Nextcloud-MyGo-0.2.0-macos-arm64.dmg`（27.2 MB，SHA-256
+  `9767ebf6ad9ab66e60cdfa519b4f8733b77a393db4c17b41224c96a6430d5252`），`Contents/Resources/` 内含
+  95 个许可证文件，`codesign --verify --deep --strict` 校验通过，`tools/pkg check -os darwin -arch ARM64`
+  通过全部 24 个瘦身后的原生 ARM64 Mach-O 二进制，并在 `QT_PLUGIN_PATH=/nonexistent` 下针对打包后的 SyncD
+  通过全部真实套接字 Go 测试。
+- macOS 尚未验证项：真实 Nextcloud 服务器同步与切换验收（本机未安装容器运行时）、macOS 上游 `-Mode tests`
+  套件、GitHub `macos-latest` 运行器上的持久 Apple Development 签名、Gatekeeper 首次启动体验、从已发布
+  release 执行实时应用内更新、共享 C++ 头文件/测试调整后的 Windows C++ 重建与 CTest（交由 GitHub Windows CI
+  验证），以及 macOS File Provider 按需文件（需要付费 Apple Developer Program 账号，留作后续工作）。
 
 ## Windows
 

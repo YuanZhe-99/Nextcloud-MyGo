@@ -105,6 +105,11 @@ Nextcloud-MyGo、MyGo、Qt、Microsoft），以及协议与 API 名称（WebDAV�
 | suspend (a process) | 挂起（进程） |
 | soak run | 浸泡运行 |
 | property test, seed, minimal failing sequence | 性质测试、seed、最小失败序列 |
+| application bundle (`.app`) | 应用包（`.app`） |
+| disk image (`.dmg`) | 磁盘映像（`.dmg`） |
+| Keychain (macOS) | 钥匙串 |
+| Apple Development certificate | Apple Development 证书 |
+| ad-hoc signing | 临时签名（ad-hoc） |
 
 ## 6. 审阅清单
 

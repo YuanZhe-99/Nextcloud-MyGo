@@ -17,7 +17,7 @@
 #include "common/vfs.h"
 #include "csync.h"
 #include "creds/abstractcredentials.h"
-#include "platform/windows/ondemand.h"
+#include "platform/ondemand.h"
 #include "root.h"
 #include "vfs/cfapi/cfapiwrapper.h"
 #include <QCoreApplication>

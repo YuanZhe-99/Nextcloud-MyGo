@@ -7,10 +7,10 @@ SyncD 连通基础已实现；完整同步尚未完成。见 [IPC](../ipc.md) �
 
 | 包 / 模块 | 职责 | 先读 |
 |---|---|---|
-| `cmd/nextcloud-mygo` | 单实例、托盘、窗口、配套 SyncD 及显式演示模式 | `main` |
+| `cmd/nextcloud-mygo` | 单实例、托盘、窗口、配套 SyncD、macOS 应用内包更新器（`-apply-update`）及显式演示模式 | `main` |
 | `internal/gui` | 窗口（没有系统标题栏；导航为边栏、窄栏或顶部标签；一个面板，其标题栏即窗口标题栏）、主页、账号面板及其“目录”和“网络”标签、活动、以带插图的导览呈现的首次设置（基础目录、合并到已有文件的目录前的提醒、添加每个所选目录）、设置、托盘、更新（运行安装器前先停止 SyncD）、目录行的转换提示、目录的可用性菜单、重命名地址、“网络”标签的信任状态（等待核验、拒绝登录、安全隔离）；视图由跟随 `App.rev` 的 MyGo 1.0 区域组成（[gui.md](../gui.md)） | `App`、`App.view`、`App.region`、`show`、`App.act`、`App.do`、`quarantined`、`signInRefused`、`Prefs`、`titleBarOptions`、`paneCorner`、`paneHeader`、`accountPane`、`networkTab`、`setupArt`、`overallFor`、`conversionLine`、`addFolders`、`holdingFiles`、`handOver`、`availabilityItems`、`renameDialog` |
-| `internal/syncd` | 经过身份验证的管道客户端、快照投影、命令重试、支持取消的操作等待、显式 Mock、1.11 的目录转换状态、1.12 的可用性与地址重命名、等待 revision 前进后再添加目录、更新未进行时再次启动 SyncD、像 SyncD 一样核验地址的 Mock（等待核验时以 `VERIFICATION_PENDING` 阻止，“核验”解除安全隔离，拒绝登录保持不变）；针对已编译守护进程、使用恶意原始客户端的真实管道测试 | `Client`、`Remote`、`dialPipe`、`Snapshot`、`Mock`、`rawPipe`、`Conversion`、`Availability`、`awaitRevision`、`StartAgain` |
-| `backend/` | 控制线程守护进程、持久账号/设置/回执、原生凭据、登录、Win32 传输及独立切换守卫 | `Control`、`LoginFlow`、`writeCredential`、`PipeServer`、`SwitchCoordinator`、`decodeMessage` |
+| `internal/syncd` | 经过身份验证的管道 / Unix 域套接字客户端（Windows Named Pipe、macOS Unix 域套接字及 `LOCAL_PEERCRED`/`LOCAL_PEERPID` 与 `proc_pidpath`）、快照投影、命令重试、支持取消的操作等待、显式 Mock、1.11 的目录转换状态、1.12 的可用性与地址重命名、等待 revision 前进后再添加目录、更新未进行时再次启动 SyncD、像 SyncD 一样核验地址的 Mock（等待核验时以 `VERIFICATION_PENDING` 阻止，“核验”解除安全隔离，拒绝登录保持不变）；针对已编译守护进程、使用恶意原始客户端的真实管道测试 | `Client`、`Remote`、`dialPipe`、`Snapshot`、`Mock`、`rawPipe`、`Conversion`、`Availability`、`awaitRevision`、`StartAgain` |
+| `backend/` | 控制线程守护进程、持久账号/设置/回执、原生凭据（Windows 凭据管理器、macOS 钥匙串服务）、登录、Win32 Named Pipe 与 macOS Unix 域套接字传输（`pipe_server.h`、`pipe_windows.cpp`、`pipe_darwin.cpp`）及独立切换守卫 | `Control`、`LoginFlow`、`writeCredential`、`PipeServer`、`SwitchCoordinator`、`decodeMessage` |
 | `backend/control_reauth.cpp` | 保留账号的凭据替换、原生凭据库回滚/清理及同 origin 运行时重新加载 | `reauthenticate`、`installReauthentication`、`recoverReauthentication`、`reloadCredentials` |
 | `backend/engine*`, `backend/scheduler.*`, `backend/root*` | 进程内引擎/运行时、排空后的账号重新绑定、按需请求静止、按需文件根目录的固定状态（可用性）、已切换的完整文件目录在控制线程上的转换流程、在周期之间携带的重启标志（重启的周期不算失败；`failure` 和 `excused` 对失败条目分类并决定连续一次的豁免，`settle` 在周期之后保持调度）、重试/安全阻塞、确定性串行队列及根租约（[引擎](../engine.md)） | `EngineAdapter`、`rebindError`、`rebind`、`EngineRuntime`、`quiesceAccount`、`Scheduler`、`RootLease`、`Binding::convertExisting`、`conversionBudgetMs`、`availability`、`setAvailability`、`Result::restarted`、`restartDelayMs`、`failure`、`excused`、`settle` |
 | `backend/engine_tests.cpp` | 重启周期的确定性契约，不需要服务器和 Cloud Files，在 CTest 目标 `SyncDEngineContracts` 中（需要上游构建）：对真实同步条目的失败分类、四个周期上的豁免限制、可控时钟上的 2 秒后续周期、用户暂停与全局冻结跨过后续周期 | `failureFilter`、`excusedCycles`、`restartFollowUp`、`pausedFollowUp` |
@@ -27,30 +27,30 @@ SyncD 连通基础已实现；完整同步尚未完成。见 [IPC](../ipc.md) �
 | `backend/control_diagnostics.cpp` | 不含路径/凭据的运行时计数及原子、有界本地支持包 | `diagnosticsProjection`、`exportDiagnostics` |
 | `backend/startup*` | 配置所有权、单调时钟崩溃/退避准入、诊断 IPC、延迟激活及已验证迁移备份 | `Startup`、`engineAllowed`、`recordStopIntent`、`finishClean`、`backupControlBeforeMigration`、`Control::activate`、`startupDispatch` |
 | `backend/control_activity.cpp` | 有界、按游标过滤的已确认条目汇总（双向的传输、删除与重命名）及切换历史：已提交的切换与被拒绝的用户请求 | `activityProjection`、`recordActivity` |
-| `backend/watcher*` | Windows 递归变化通知、溢出核对及取消排空 | `RootWatcher`、`ready`、`arm` |
+| `backend/watcher*` | 递归变化通知（Windows `ReadDirectoryChangesW`、macOS FSEvents）、溢出核对及取消排空 | `RootWatcher`、`ready`、`arm` |
 | `backend/request_lifetime.*` | 回复完成/销毁计数及粘滞的结果不明写入观察 | `RequestLifetime`、`observe`、`Counts` |
 | `backend/resume_context.*` | 只读 ETag 下载、带校验和单 PUT 及分块 v2 会话准入；保留被阻塞轮询/v1 分块索引及损坏 journal | `resumeContextError` |
 | `backend/switch_state.*` | 事务化切换意图/epoch 存储、已提交绑定解析及重启门槛 | `SwitchState`、`begin`、`commit`、`reconciled`、`interrupt` |
-| `backend/platform/windows/ondemand*` | Cloud Files 注册、归属检查、切换闸门、含稀疏文件的转换、共用的资源管理器导航窗格条目、可重试的本地释放和真实服务器验收程序（[按需文件](../on-demand.md)） | `OnDemandRoot`、`ownershipError`、`close`、`busy`、`releaseTree`、`unregister`、`convertExisting`、`conversionError`、`navigationTarget`、`navigationClsid`、`navigationTitle`、`holds`、`EngineAdapter::quiescent` |
+| `backend/platform/ondemand.h`、`backend/platform/windows/ondemand*`、`backend/platform/macos/ondemand_macos.cpp` | 平台按需文件抽象；Windows Cloud Files 注册、归属检查、切换闸门、含稀疏文件的转换、共用的资源管理器导航窗格条目、可重试的本地释放和真实服务器验收程序（[按需文件](../on-demand.md)）；macOS 失败关闭桩实现（在 File Provider 就绪前 `available() == false`） | `OnDemandRoot`、`ownershipError`、`close`、`busy`、`releaseTree`、`unregister`、`convertExisting`、`conversionError`、`navigationTarget`、`navigationClsid`、`navigationTitle`、`holds`、`EngineAdapter::quiescent` |
 | `protocol/` | 协议 1.11 清单、schema 及共享恶意输入夹具 | `contract.json`、`message.schema.json`、`folders.schema.json`、`endpoints.schema.json`、`switch.schema.json`、`reauthentication.schema.json`、`policy.schema.json`、`startup.examples.json`、`constraints.examples.json`、`fixtures.json` |
-| `tools/build-syncd.ps1` | ARM64/x64 SyncD 构建与核心契约测试 | 脚本参数 |
-| `tools/pkg`、`tools/package.ps1`、`tools/package-smoke.ps1` | 带必需许可证包的 DLL 闭包暂存、安装包清单、原生架构 PE 检查（SyncD、setup 和 uninstall.exe 必须带有图标资源）、安装器的图标、版本信息和清单（.syso）、运行中 SyncD 的启动报告、测试版本安装包、更新签名以及真实安装、升级与应用内更新测试（[打包](../packaging.md)） | `stageCommand`、`requireNotices`、`reportCommand`、`signUpdateCommand`、`resourcesCommand`、`check`、`inspect`、`hasResource`、`native` |
+| `tools/build-syncd.ps1`、`tools/build-syncd-macos.sh` | Windows（ARM64/x64）与 macOS（ARM64）SyncD 构建与核心契约测试 | 脚本参数 |
+| `tools/pkg`、`tools/package.ps1`、`tools/package-smoke.ps1`、`tools/package-macos.sh` | Windows DLL 闭包暂存与 macOS `.app`/`.dmg` 打包（瘦身为纯原生 ARM64 框架与动态库、`AppIcon.icns`、`codesign`）、必需许可证包、安装包清单、原生 PE 与 Mach-O 架构/依赖闭包检查、安装器 `.syso` 资源、运行中 SyncD 的启动报告、测试版本安装包、更新签名及安装升级冒烟测试（[打包](../packaging.md)） | `stageCommand`、`manifestCommand`、`requireNotices`、`reportCommand`、`signUpdateCommand`、`resourcesCommand`、`check`、`checkMacOS`、`inspect`、`inspectMachO`、`hasResource`、`native` |
 | `packaging/windows/setup` | 安装与卸载窗口（`-quiet` 不显示窗口，`-update` 用于应用内更新）、按版本目录的当前用户安装、替换文件前的更新安全点、协调的双进程停止、卸载（先让 SyncD 释放每个按需目录并删除遗留导航窗格条目）及可选的用户数据删除 | `install`、`stopApp`、`prepare`、`prepareUpdate`、`shutdown`、`uninstallApp`、`releaseOnDemand`、`uninstallSequence`、`removeNavigation`、`removeTree`、`admit`、`extract`、`parseArgs`、`runWindow`、`removeLater`、`elevatedByUAC`、`elevatedApp` |
-| `internal/release` | `tools/pkg` 写入、安装器校验的安装包清单；签名更新：其归档与清单、检查、下载与签名校验、交给 setup（[打包](../packaging.md#签名更新)） | `Manifest`、`Parse`、`Verify`、`SignUpdate`、`CheckUpdate`、`Update.Download`、`StartSetup` |
+| `internal/release` | `tools/pkg` 写入、安装器与更新器校验的安装包清单；面向 Windows（`setup.exe`）与 macOS（保留符号链接与权限的 `.app`）的签名更新：归档、清单、检查、下载、签名校验、Windows setup 交接与 macOS 原子替换（[打包](../packaging.md#签名更新)） | `Manifest`、`Parse`、`Verify`、`MacAppBundle`、`ReadMacManifest`、`SignUpdateFor`、`CheckUpdateFor`、`Update.DownloadFor`、`StartSetup`、`ApplyMacUpdate` |
 | `locales` | 界面字符串（en、zh-Hans）及生成的访问函数 | `en.json`、`In` |
 | `internal/testprofile` | 仅供测试：删除真实守护进程测试的一次性 SyncD 配置文件；30 秒后仍被锁定的文件，只有在 SyncD 持有时（通过重启管理器查得）才判测试失败，否则记录持有者并保留该配置文件 | `Remove` |
 | `internal/version` | 产品版本 | `Version`、`Older` |
 | `tools/checkdocs` | 文档镜像检查 | `main` |
-| `tools/bootstrap-deps.ps1` | 按记录的版本与提交精确组装原生依赖前缀（Qt、vcpkg 端口、ECM、QtKeychain、KDSingleApplication、KArchive、libp11、pkgconf、许可证文本）（[CI](../ci.md)） | `Get-Source`、`CMakeProject`、标记文件与 `env-<arch>.json` |
-| `tools/licenses.ps1` | 根据安装包实际构建所用的前缀和 Go 模块生成其许可证与声明包，并指明对应源代码 | `SOURCE.txt`、`Copy-Into` |
-| `.github/workflows/` | 推送与拉取请求的 CI、带缓存的原生 x64 与 ARM64 构建，以及 `v*` 标签的预发布（[CI](../ci.md)） | `build.yml`、`ci.yml`、`release.yml` |
-| `tools/build-upstream.ps1` | 对记录中的干净上游快照执行 M0 引擎与测试构建 | 脚本参数与依赖前缀检查 |
+| `tools/bootstrap-deps.ps1`、`tools/bootstrap-deps-macos.sh` | 按记录的版本与提交为 Windows 与 macOS ARM64 精确组装原生依赖前缀（Qt、vcpkg 端口、ECM、QtKeychain、KDSingleApplication、KArchive、libp11、pkgconf、许可证文本）（[CI](../ci.md)） | `Get-Source`、`CMakeProject`、`bootstrap_qt`、`bootstrap_vcpkg`、标记文件与 `env-*.json` |
+| `tools/licenses.ps1`、`tools/licenses-macos.sh` | 根据安装包实际构建所用的前缀和 Go 模块生成其许可证与声明包，并指明对应源代码 | `SOURCE.txt`、`Copy-Into` |
+| `.github/workflows/` | 推送与拉取请求的 CI、带缓存的原生 Windows x64/ARM64 与 macOS ARM64 构建、macOS 持久 Apple Development 签名，以及 `v*` 标签发布（[CI](../ci.md)） | `build.yml`、`ci.yml`、`release.yml` |
+| `tools/build-upstream.ps1`、`tools/build-upstream-macos.sh` | 在 Windows 与 macOS ARM64 上对记录中的干净上游快照执行引擎与测试构建 | 脚本参数与依赖前缀检查 |
 | `patches/nextcloud/` | 记录上游构建、生命周期、UTC 日期、测试隔离、本地重命名、Cloud Files 重启标志及稀疏文件修正 | `build-lock.json` 中的有序哈希；后端进度中的证据 |
 | `tools/test-upstream.ps1` | 隔离的真实服务器 M0 测试与清理 | `Invoke-TestCycle`、`Invoke-TestDav` |
 | `tools/test-discovery-lifetime.ps1` | 发现工作线程存活超过超时夹具销毁阶段的 M0 回归测试 | 有界子进程重复执行上游超时和缺失数据用例 |
 | `tools/test-login/`, `tools/test-login.ps1` | 真实配对守护进程授权、策略、切换、重新认证、活动内容传输崩溃/取消、journal 身份及自有资源验收，分四个并行通道 | `mapFolders`、`exerciseLocal`、`exerciseEndpoints`、`exercisePolicy`、`awaitRemote`、`exerciseActiveCrash`、`exerciseActiveSwitch`、`exerciseReauthentication`、`Approve` |
 | `tools/test-reauth-lifetime.ps1` | 只读生命周期回归及所有真实网络场景的父进程：每次运行使用全新配置目录，执行 `switch-kill` 的杀进程与重启序列，并在崩溃后清理原生凭据和远程内容 | `replacedDuringVerification`、`cleanupManifest`、`RunOwned`、`RunProfile` |
-| `tools/test-all.ps1` | 唯一的测试入口：按架构运行快速层（无服务器）或服务器层（一次性容器、并行通道），每个场景一行并给出耗时，总时长有硬性预算 | `Step`、`Lanes`、`Acceptance` |
+| `tools/test-all.ps1`、`tools/test-all-macos.sh` | 测试入口：按架构运行快速层（无服务器，Windows 与 macOS ARM64）或服务器层（Windows 一次性容器、并行通道） | `Step`、`Lanes`、`Acceptance` |
 | `tools/test-server.ps1` | 服务器层使用的一次性本地 Nextcloud 服务器：一个带标签的容器、夹具本地 TLS 根证书，按状态文件删除 | `Runtime`、`-Start`、`-Stop` |
 | `backend/soak_acceptance.cpp`、`tools/test-soak/`、`tools/test-soak.ps1` | 加速浸泡运行（R21）：一个守护进程、2 个账户 × 2 个文件夹，计时器加快 24 倍，重复的变更、故障、续期、一次重启和界面管道连接；每个周期的哈希收敛、传输、删除和切换计数；30 秒资源采样和斜率阈值 | `soakAcceptance`、`SoakControls`、`Run::once`、`Run::converge`、`NetworkTestAccess::accelerate`、`NetworkTunnel::totals`、`Half`、`Fit` |
 | `tools/test-job.ps1` | 所有夹具包装脚本的关闭即终止 Job Object，守护进程、探针和测试可执行文件都不会比其脚本存活更久 | `Enter-OwnedJob`、`Invoke-InOwnedJob` |

@@ -2,7 +2,7 @@
 #include "switch.h"
 #include "wire.h"
 #ifdef SYNCD_WITH_ENGINE
-#include "platform/windows/ondemand.h"
+#include "platform/ondemand.h"
 #endif
 #include <QCoreApplication>
 #include <QDir>
@@ -292,10 +292,12 @@ void testFolderMode() {
         .value("reasonCode")
         .toString();
   };
-  // A valid mode reaches the (unknown) inspection token.
+  // A valid mode reaches the (unknown) inspection token when on-demand is
+  // available, or answers UNSUPPORTED_CAPABILITY where it is not.
   require(reason(example.value("params").toObject().value("mode"),
                  QUuid::createUuid().toString(QUuid::WithoutBraces)) ==
-              "REVISION_CONFLICT",
+              (OnDemandRoot::available() ? "REVISION_CONFLICT"
+                                         : "UNSUPPORTED_CAPABILITY"),
           "on-demand add envelope rejected before inspection lookup");
   require(reason(QJsonValue::Undefined,
                  QUuid::createUuid().toString(QUuid::WithoutBraces)) ==

@@ -2,6 +2,7 @@ package gui
 
 import (
 	"fmt"
+	"runtime"
 	"slices"
 	"time"
 
@@ -438,6 +439,15 @@ func folderDetail(f syncd.Folder, s syncd.Snapshot) string {
 	return reasonText(f.ReasonCode)
 }
 
+// platformText chooses the macOS catalog message on darwin and the default
+// message elsewhere.
+func platformText(def, mac func() string) string {
+	if runtime.GOOS == "darwin" {
+		return mac()
+	}
+	return def()
+}
+
 // reasonText puts a stable reason code (PLAN.md §13.8) into words for the
 // person using the app, or "" for a code with nothing more to say than
 // its state; the code itself is never shown.
@@ -446,7 +456,7 @@ func reasonText(code string) string {
 	case "AUTH_REQUIRED":
 		return L.ReasonAuthRequired()
 	case "CREDENTIALS_LOCKED":
-		return L.ReasonCredentialsLocked()
+		return platformText(L.ReasonCredentialsLocked, L.ReasonCredentialsLockedMac)
 	case "NETWORK_UNAVAILABLE":
 		return L.ReasonNetwork()
 	case "TLS_ERROR":

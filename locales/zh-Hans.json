@@ -508,5 +508,13 @@
   "NavSidebar": "边栏",
   "NavTopTabs": "顶部标签",
   "GroupThisPC": "本机",
+  "ThisMac": "本机",
+  "FollowMac": "跟随 macOS",
+  "AppearanceHintMac": "浅色、深色，或与 macOS 一致。",
+  "OpenAtSignInHintMac": "登录 macOS 后立即开始同步。",
+  "StartAtSignInMac": "登录 macOS 时启动",
+  "NotificationsAboutMac": "哪些事件会显示 macOS 通知。",
+  "SignInFootMac": "登录链接 20 分钟内有效。服务器会为 Nextcloud MyGo 生成单独的应用密码，保存在 macOS 钥匙串中；你随时可以在服务器上撤销它。",
+  "ReasonCredentialsLockedMac": "macOS 无法解锁钥匙串中已保存的登录信息。请解锁登录钥匙串后再试。",
   "ArtGrantAccess": "授予访问权限"
 }

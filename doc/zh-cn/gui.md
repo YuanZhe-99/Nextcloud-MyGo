@@ -132,11 +132,12 @@
 
 只有用更新签名密钥构建并已安装的包才能自我更新（`release.UpdateFeed` 与 `UpdateKey`，[打包](packaging.md#签名更新)）；
 其他版本会说明这一点，其更新控件处于禁用状态。用户开启“每天检查”之前不检查（保存为 `updateChecks`，因此没有更新通道
-的构建默认保存的值永远不会将其开启）；“立即检查”在两种情况下都可用。检查读取最新 release 的 `update-windows-<goarch>.json`。
+的构建默认保存的值永远不会将其开启）；“立即检查”在两种情况下都可用。检查读取最新 release 的 `update-<goos>-<goarch>.json`
+（`update-windows-arm64.json`、`update-windows-amd64.json` 或 `update-darwin-arm64.json`）。
 安装时先下载并校验签名归档，再请 SyncD 到达安全点（`PrepareUpdate`）；被拒绝时安装会推迟，并说明原因：有删除在等用户确认
 （`DECISION_PENDING`，提供“查看”），或同步尚未到达安全点（`QUIESCE_STALLED`），两者通过 `syncd.ReasonOf` 区分。到达安全点后，
-界面停止 SyncD（`daemon.shutdown`）并最多等待 30 秒直到连接结束，再交给更新的安装器（`setup -update`），它关闭界面，同时升级界面
-和 SyncD，并启动新版本（`handOver`）。0.1.2 及之前，界面让 SyncD 停在安全点，安装器再次请求；SyncD 在已有请求保持期间会拒绝
+界面停止 SyncD（`daemon.shutdown`）并最多等待 30 秒直到连接结束，再交给更新安装器（Windows 为 `setup -update`，关闭界面，同时升级界面
+和 SyncD，并启动新版本；macOS 为暂存 `.app` 应用包内的 `-apply-update`，等待界面退出，原子替换 `.app` 应用包并重新启动）（`handOver`）。0.1.2 及之前，界面让 SyncD 停在安全点，安装器再次请求；SyncD 在已有请求保持期间会拒绝
 第二次请求，因此安装器等满两分钟后放弃，应用内更新每次都失败。下载或签名校验失败，或安装器在界面仍运行时停止，都会保留
 已安装版本，并说明更新未能安装；如果 SyncD 已为此停止，客户端会再次启动它（`Remote.StartAgain`）。自动安装在电脑空闲 15 分钟后或 03:00 这一小时内进行，取决于所选方式；失败过一次的安装在
 同一次运行中不再重试。

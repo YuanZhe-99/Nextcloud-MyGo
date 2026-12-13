@@ -13,6 +13,12 @@ on:
       MYGO_UPDATER_PRIVATE_KEY:
         description: Signs the update of each package (release.yml only); without it no update is made.
         required: false
+      MACOS_CERT_P12:
+        description: Base64-encoded PKCS#12 Apple Development certificate for persistent macOS code signing (optional; unset uses ad-hoc signing).
+        required: false
+      MACOS_CERT_PASSWORD:
+        description: Password for MACOS_CERT_P12.
+        required: false
 
 permissions:
   contents: read
@@ -204,6 +210,223 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package-${{ matrix.arch }}
+          path: build/release/
+          if-no-files-found: error
+          retention-days: 7
+
+  macos:
+    name: macOS ARM64
+    runs-on: macos-latest
+    timeout-minutes: 120
+    env:
+      DEPS: ${{ github.workspace }}/.dev/deps
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - name: Toolchain
+        id: toolchain
+        run: |
+          set -euo pipefail
+          [ "$(uname -m)" = "arm64" ] || { echo "::error::macOS ARM64 runner is required"; exit 1; }
+          missing=()
+          command -v cmake >/dev/null 2>&1 || missing+=(cmake)
+          command -v ninja >/dev/null 2>&1 || missing+=(ninja)
+          command -v pkg-config >/dev/null 2>&1 || missing+=(pkgconf)
+          if ! command -v 7zz >/dev/null 2>&1 && ! command -v 7z >/dev/null 2>&1; then
+            missing+=(sevenzip)
+          fi
+          if [ "${#missing[@]}" -gt 0 ]; then
+            brew install --quiet "${missing[@]}"
+          fi
+          sw_vers
+          clang++ --version | head -n 1
+          go version
+          echo "cgo: $(go env CGO_ENABLED)"
+          clang_ver="$(clang++ --version | head -n 1 | shasum -a 256 | cut -c1-12)"
+          echo "clang=$clang_ver" >> "$GITHUB_OUTPUT"
+
+      - name: Go checks
+        run: |
+          set -euo pipefail
+          bad="$(gofmt -l cmd internal tools)"
+          if [ -n "$bad" ]; then echo "$bad"; exit 1; fi
+          go vet ./...
+          go test ./...
+          CGO_ENABLED=0 go test ./...
+          go tool mygo vet .
+          go tool mygo i18n check
+          go run ./tools/checkdocs
+
+      - name: Cache keys
+        id: keys
+        run: |
+          set -euo pipefail
+          python3 - "${{ steps.toolchain.outputs.clang }}" "$GITHUB_OUTPUT" <<'PY'
+          import hashlib, json, subprocess, sys
+          clang, out_path = sys.argv[1], sys.argv[2]
+          def h(s): return hashlib.sha256(s.encode("utf-8")).hexdigest()[:16]
+          def hf(p): return hashlib.sha256(open(p, "rb").read()).hexdigest()
+          lock = json.load(open("build-lock.json", encoding="utf-8"))
+          boot = hf("tools/bootstrap-deps-macos.sh")
+          deps = h(f"{boot}|{clang}|{json.dumps(lock['preparedDependencies'], separators=(',', ':'), sort_keys=True)}")
+          submodule = subprocess.check_output(["git", "rev-parse", "HEAD:third_party/nextcloud"], text=True).strip()
+          patches = ":".join(p["sha256"] for p in lock["nextcloudDesktop"]["patches"])
+          upstream = h(f"{deps}|{submodule}|{lock['nextcloudDesktop']['commit']}|{patches}|{hf('tools/build-upstream-macos.sh')}")
+          with open(out_path, "a", encoding="utf-8") as f:
+              f.write(f"qt=qt-macos-{lock['preparedDependencies']['qt']['version']}-arm64-{h(boot)}\n")
+              f.write(f"deps=deps-macos-arm64-{deps}\n")
+              f.write(f"upstream=upstream-macos-arm64-{upstream}\n")
+          PY
+
+      - name: Restore Qt archives
+        id: qt
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .dev/deps/downloads/macos
+          key: ${{ steps.keys.outputs.qt }}
+
+      - name: Restore native dependencies
+        id: deps
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .dev/deps/native/macos-arm64
+            .dev/deps/vcpkg/installed
+            .dev/deps/env-macos-arm64.json
+          key: ${{ steps.keys.outputs.deps }}
+
+      - name: Bootstrap dependencies
+        run: |
+          set -euo pipefail
+          env_file="$(./tools/bootstrap-deps-macos.sh --arch arm64 --prefix "$DEPS" | tail -n 1)"
+          echo "DEPS_ENV=$env_file" >> "$GITHUB_ENV"
+
+      - name: Save Qt archives
+        if: steps.qt.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .dev/deps/downloads/macos
+          key: ${{ steps.keys.outputs.qt }}
+
+      - name: Save native dependencies
+        if: steps.deps.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .dev/deps/native/macos-arm64
+            .dev/deps/vcpkg/installed
+            .dev/deps/env-macos-arm64.json
+          key: ${{ steps.keys.outputs.deps }}
+
+      - name: Restore upstream engine
+        id: upstream
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            build/src-*
+            build/me-*
+          key: ${{ steps.keys.outputs.upstream }}
+
+      - name: Build upstream engine
+        if: steps.upstream.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          ./tools/build-upstream-macos.sh --arch arm64 --mode engine --env "$DEPS_ENV"
+          find build/me-* -type f \( -name '*.o' -o -name '*.d' \) -delete
+
+      - name: Save upstream engine
+        if: steps.upstream.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            build/src-*
+            build/me-*
+          key: ${{ steps.keys.outputs.upstream }}
+
+      - name: Build SyncD
+        run: |
+          set -euo pipefail
+          matches=(build/me-*)
+          [ "${#matches[@]}" -eq 1 ] || { echo "::error::expected one upstream engine build, found ${#matches[@]}"; exit 1; }
+          ./tools/build-syncd-macos.sh --arch arm64 --env "$DEPS_ENV" --upstream "${matches[0]}"
+
+      - name: Fast tier
+        run: ./tools/test-all-macos.sh
+
+      - name: Import macOS signing certificate
+        if: inputs.package
+        env:
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${MACOS_CERT_P12:-}" ] || [ -z "${MACOS_CERT_PASSWORD:-}" ]; then
+            echo "MACOS_CERT_P12 / MACOS_CERT_PASSWORD not set: using ad-hoc signing"
+            exit 0
+          fi
+          KEYCHAIN="$RUNNER_TEMP/build-signing.keychain-db"
+          KEYCHAIN_PASS="$(openssl rand -hex 24)"
+          CERT_FILE="$RUNNER_TEMP/cert.p12"
+          WWDR_FILE="$RUNNER_TEMP/AppleWWDRCAG3.cer"
+
+          security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN"
+          security list-keychains -d user -s "$KEYCHAIN" login.keychain-db
+          security default-keychain -d user -s "$KEYCHAIN"
+
+          # Apple WWDR G3 intermediate is required so codesign validates the certificate chain.
+          curl -fsSL --retry 4 --retry-delay 5 https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer -o "$WWDR_FILE"
+          security import "$WWDR_FILE" -k "$KEYCHAIN" -A
+
+          printf '%s' "$MACOS_CERT_P12" | base64 --decode > "$CERT_FILE"
+          security import "$CERT_FILE" -k "$KEYCHAIN" -P "$MACOS_CERT_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
+          rm -f "$CERT_FILE" "$WWDR_FILE"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASS" "$KEYCHAIN"
+
+          IDENTITY="$(security find-identity -v -p codesigning "$KEYCHAIN" | awk '/1\)/ {print $2; exit}')"
+          [ -n "$IDENTITY" ] || { echo "::error::no valid codesigning identity found in MACOS_CERT_P12"; exit 1; }
+          echo "::add-mask::$IDENTITY"
+          echo "MACOS_SIGNING_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
+          echo "Loaded persistent macOS code-signing identity"
+
+      - name: Package
+        if: inputs.package
+        env:
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          ./tools/package-macos.sh --arch arm64
+          version="$(jq -r .version mygo.json)"
+          go run ./tools/pkg check -os darwin -arch ARM64 "build/package/macos-arm64/Nextcloud MyGo.app"
+          mkdir -p build/release
+          cp -R build/package/macos-arm64/notices build/release/licenses-macos-arm64
+          cp "build/package/Nextcloud-MyGo-$version-macos-arm64.dmg" build/release/
+          if [ -d build/package/update-macos-arm64 ]; then
+            cp -R build/package/update-macos-arm64 build/release/update
+          fi
+
+      - name: Clean up signing keychain
+        if: always() && inputs.package
+        run: |
+          rm -f "$RUNNER_TEMP/cert.p12" "$RUNNER_TEMP/AppleWWDRCAG3.cer"
+          if [ -f "$RUNNER_TEMP/build-signing.keychain-db" ]; then
+            security delete-keychain "$RUNNER_TEMP/build-signing.keychain-db" || true
+          fi
+
+      - name: Upload package
+        if: inputs.package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-macos-arm64
           path: build/release/
           if-no-files-found: error
           retention-days: 7

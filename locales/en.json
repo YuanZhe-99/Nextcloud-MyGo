@@ -519,5 +519,13 @@
   "NavSidebar": "Sidebar",
   "NavTopTabs": "Top tabs",
   "GroupThisPC": "This PC",
+  "ThisMac": "This Mac",
+  "FollowMac": "Follow macOS",
+  "AppearanceHintMac": "Light, dark, or the same as macOS.",
+  "OpenAtSignInHintMac": "Starts syncing as soon as you sign in to macOS.",
+  "StartAtSignInMac": "Start when I sign in to macOS",
+  "NotificationsAboutMac": "Which events show a macOS notification.",
+  "SignInFootMac": "The sign-in link stays valid for 20 minutes. Your server gives Nextcloud MyGo its own app password, kept in your macOS Keychain; you can revoke it on the server at any time.",
+  "ReasonCredentialsLockedMac": "macOS could not unlock the saved sign-in in Keychain. Unlock your login keychain, then try again.",
   "ArtGrantAccess": "Grant access"
 }

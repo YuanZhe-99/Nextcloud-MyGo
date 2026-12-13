@@ -150,6 +150,8 @@ func TestSetupEndToEnd(t *testing.T) {
 	dir := t.TempDir()
 	srv := &serverFolders{Mock: syncd.NewMock(false, nil), list: []syncd.RemoteFolder{{Path: "/Photos"}, {Path: "/Vault", Encrypted: true}}}
 	a := New(srv, dir)
+	// Keep the test inside its temp dir rather than creating ~/Nextcloud on the host.
+	a.setup.base = filepath.Join(dir, "Nextcloud")
 	a.later = func(fn func()) {
 		fn()
 		a.changed()

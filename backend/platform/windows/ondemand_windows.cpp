@@ -11,7 +11,7 @@
 #include "common/syncjournaldb.h"
 #include "common/syncjournalfilerecord.h"
 #include "common/vfs.h"
-#include "ondemand.h"
+#include "platform/ondemand.h"
 #include "syncfileitem.h"
 #include "vfs/cfapi/cfapiwrapper.h"
 #include <QCoreApplication>

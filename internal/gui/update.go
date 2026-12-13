@@ -49,13 +49,18 @@ func waitWords(deletion bool) string {
 	return L.UpdateWaits()
 }
 
-// installRoot returns the install folder the running interface was
-// installed in (%LOCALAPPDATA%\Programs\Nextcloud-MyGo, the parent of
-// versions\<version>), or "" when it does not run from an install.
+// installRoot returns the install location the running interface runs from:
+// on Windows, %LOCALAPPDATA%\Programs\Nextcloud-MyGo (parent of
+// versions\<version> with install.json); on macOS, the enclosing
+// Nextcloud MyGo.app bundle (with Contents/Resources/manifest.json); or ""
+// when it does not run from an install.
 var installRoot = sync.OnceValue(func() string {
 	exe, err := os.Executable()
 	if err != nil {
 		return ""
+	}
+	if runtime.GOOS == "darwin" {
+		return release.MacAppBundle(exe)
 	}
 	versions := filepath.Dir(filepath.Dir(exe))
 	root := filepath.Dir(versions)
@@ -83,9 +88,22 @@ func packageArch() string {
 	return "x64"
 }
 
-// stagingDir is where updates are downloaded: next to the versions, inside
-// the install folder, so that the uninstall removes it with the rest.
-func stagingDir(root string) string { return filepath.Join(root, "update") }
+// stagingDir is where updates are downloaded: next to the versions inside
+// the Windows install folder (so uninstall removes it), or under the user's
+// cache directory on macOS (outside the signed .app bundle).
+func stagingDir(root string) string {
+	if runtime.GOOS == "darwin" {
+		if base, err := os.UserCacheDir(); err == nil && base != "" {
+			name := "Nextcloud-MyGo"
+			if p := os.Getenv("NEXTCLOUD_MYGO_PROFILE"); p != "" {
+				name += "-" + p
+			}
+			return filepath.Join(base, name, "update")
+		}
+		return filepath.Join(os.TempDir(), "Nextcloud-MyGo-update")
+	}
+	return filepath.Join(root, "update")
+}
 
 // updateLoop checks once a day while Check for updates is on, and
 // installs a found update when Install automatically says so. It runs
@@ -122,7 +140,7 @@ func (a *App) checkUpdate() {
 	a.async(func() {
 		ctx, cancel := context.WithTimeout(a.ctx, time.Minute)
 		defer cancel()
-		u, err := release.CheckUpdate(ctx, release.HTTPGet, release.UpdateFeed, packageArch(), version.Version)
+		u, err := release.CheckUpdateFor(ctx, release.HTTPGet, release.UpdateFeed, runtime.GOOS, packageArch(), version.Version)
 		a.later(func() {
 			a.upd.checking = false
 			if err != nil {
@@ -178,13 +196,18 @@ func (a *App) installUpdate() {
 		dir := stagingDir(root)
 		os.RemoveAll(dir)
 		ctx, cancel := context.WithTimeout(a.ctx, 30*time.Minute)
-		setup, err := u.Download(ctx, release.HTTPGet, release.UpdateKey, packageArch(), version.Version, dir)
+		setup, err := u.DownloadFor(ctx, release.HTTPGet, release.UpdateKey, runtime.GOOS, packageArch(), version.Version, dir)
 		cancel()
 		if err == nil {
 			err = handOver(a.client, u.Version, time.Second, func() error {
 				c, err := release.StartSetup(setup, filepath.Join(dir, "setup.log"))
 				if err != nil {
 					return err
+				}
+				if runtime.GOOS == "darwin" {
+					// The detached macOS helper waits for this interface to exit
+					// before atomically swapping the .app bundle and relaunching it.
+					return errSetupDone
 				}
 				// Setup closes this interface on its way; it returns while
 				// the interface still runs only when it refused early.

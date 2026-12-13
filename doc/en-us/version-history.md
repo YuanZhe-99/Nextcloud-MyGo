@@ -1,25 +1,47 @@
 # Version history
 
-## Unreleased
+## 0.2.0
 
-2026-12-12 backend check. Desktop v35.0.5 and its 23 patches checked, unchanged. Server test
-targets move to 35.0.4 and 34.0.7. MyGo v0.11.1 remains the latest stable tag. Go 1.27.5 is
-available for the frontend pass. Automatic verification now publishes recovered addresses.
+macOS Apple Silicon support (full-file sync), MyGo 1.0 interface redesign, and network trust refinements.
 
-2026-12-12 frontend pass. Go 1.27.5. MyGo v1.0.0-beta.12, the newest MyGo tag: no v1.0.0 is
-published, and this pre-release is used at the user's request in place of v0.11.1, the latest
-stable tag. The interface moves to MyGo 1.0's retained views: regions that follow `App.rev`,
-signals for what controls edit, styles as attributes. Network keeps waiting for verification, a
-refused sign-in and a security quarantine apart, shows SyncD's automatic verification as the
-snapshot reports it without asking for it, and never lets a stale failed Verify receipt speak over
-a verified snapshot. The Mock verifies addresses as SyncD does. Desktop v35.0.5 checked, unchanged.
+- **macOS (Apple Silicon, macOS 14.4+) support.** Full native ARM64 port of both the MyGo UI and
+  SyncD without adding any new upstream Nextcloud Desktop patches:
+  - Native macOS SyncD platform layer: Keychain Services credential store (`kSecClassGenericPassword`,
+    service `Nextcloud-MyGo`), exclusive per-user Unix domain socket IPC
+    (`~/Library/Caches/Nextcloud-MyGo/<hash>-v1.sock` with `getpeereid` / `LOCAL_PEERPID`),
+    local fixed APFS/HFS+ root validation (`DiskArbitration`, `ATTR_VOL_UUID`, hierarchical BSD
+    `flock`, rejecting symlinks and APFS `SF_DATALESS` placeholders), recursive FSEvents file watcher,
+    and `SCDynamicStore` + IOKit sleep/wake network monitor.
+  - Native Go macOS client (`CGO_ENABLED=0` via `purego` for `proc_pidpath` peer verification and
+    `CGEventSourceSecondsSinceLastEventType` idle detection), macOS copy and Mac mini first-run art.
+  - Self-contained `Nextcloud MyGo.app` and `Nextcloud-MyGo-0.2.0-macos-arm64.dmg` packaging
+    (`tools/package-macos.sh`, `tools/licenses-macos.sh`, Mach-O architecture and dylib closure checker
+    in `tools/pkg`), thinned to pure ARM64 (`minos <= 14.4`), with GitHub Actions CI (`macos-latest`),
+    persistent Apple Development code signing in releases, and Ed25519 signed macOS in-app updates
+    (`update-darwin-arm64.json`, atomic `.app` bundle swap via `-apply-update`).
+- **Interface redesign & MyGo 1.0 migration.** Moved to MyGo `v1.0.0-beta.12` retained views (regions
+  following `App.rev`, signals for controls, styles as attributes) and adopted the frameless
+  sidebar/rail/top-tabs design language across Windows and macOS (Home replacing Overview, per-account
+  Folders and Network panes, grouped Settings sheet, illustrated first-run setup tour, redesigned tray
+  flyout).
+- **Network trust states & automatic verification.** Automatic verification publishes recovered
+  addresses through snapshots; Network clearly distinguishes waiting for verification, refused sign-in
+  and security quarantine, and never lets a stale failed Verify receipt overwrite a verified snapshot.
 
-2026-12-12 interface redesign. The interface takes Kyokai's and EasyTier MyGo's design language
-ahead of macOS: no system title bar, the navigation on the window's material (a sidebar, its rail,
-or top tabs) and one pane with the desktop's accent color; Home replaces Overview; each account
-has its own pane with Folders and Network tabs; Settings is a grouped sheet; setup is a tour with
-illustrations; the tray flyout follows. Go 1.27.5, MyGo v1.0.0-beta.12 and Desktop v35.0.5
-checked, unchanged.
+Known limitations:
+
+- macOS 0.2.0 supports Apple Silicon (`arm64`) and full-file sync only (`virtualFiles: false`);
+  macOS File Provider on-demand files require a paid Apple Developer Program account and remain future
+  work.
+- macOS releases are signed with a persistent Apple Development certificate (preserving Keychain trust
+  across updates) but are not notarized by Apple; Gatekeeper may require allowing the app in System
+  Settings → Privacy & Security on first launch.
+- Real Nextcloud server sync on macOS, upstream macOS tests, and CI runs on GitHub's runners were not
+  run locally prior to tagging ([platform notes](platform-notes.md#macos)).
+
+Protocol 1.13 and Control schema 13 (unchanged). Versions checked 2026-12-12: Go 1.27.5, MyGo
+v1.0.0-beta.12 (pre-release used ahead of v1.0.0 at the user's request), Nextcloud Desktop v35.0.5
+(unchanged, 23 upstream patches, 0 added), Nextcloud test servers 35.0.4 and 34.0.7.
 
 ## 0.1.4
 

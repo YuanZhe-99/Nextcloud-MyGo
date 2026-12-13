@@ -1,19 +1,40 @@
 # 版本历史
 
-## 未发布
+## 0.2.0
 
-2026-12-12 后端核对。Desktop v35.0.5 与 23 个补丁已核对，无变化。服务器测试目标更新到
-35.0.4 和 34.0.7。MyGo v0.11.1 仍是最新稳定版。Go 1.27.5 交前端升级。自动验证现会发布已恢复地址的状态。
+macOS Apple Silicon 支持（完整文件同步）、MyGo 1.0 界面重设计以及网络信任状态改进。
 
-2026-12-12 前端升级。Go 1.27.5。MyGo v1.0.0-beta.12，即 MyGo 最新的标签：v1.0.0 尚未发布，应用户要求使用这个预发布版，
-而不是最新稳定标签 v0.11.1。界面改用 MyGo 1.0 的保留式视图：跟随 `App.rev` 的区域、控件编辑内容用信号、样式作为属性。
-网络页区分等待核验、拒绝登录和安全隔离，按快照显示 SyncD 的自动核验而不主动请求，过期的“核验”失败回执
-不会覆盖已核验的快照。Mock 像 SyncD 一样核验地址。Desktop v35.0.5 已核对，无变化。
+- **macOS（Apple Silicon，macOS 14.4+）支持。** 原生 ARM64 移植 MyGo 界面与 SyncD，未新增任何上游
+  Nextcloud Desktop 补丁：
+  - 原生 macOS SyncD 平台层：钥匙串服务凭据存储（`kSecClassGenericPassword`，服务名 `Nextcloud-MyGo`）、
+    独占的当前用户 Unix 域套接字 IPC（`~/Library/Caches/Nextcloud-MyGo/<hash>-v1.sock`，经 `getpeereid`
+    / `LOCAL_PEERPID` 鉴权）、本地固定 APFS/HFS+ 根校验（`DiskArbitration`、`ATTR_VOL_UUID`、分层 BSD
+    `flock`，拒绝符号链接与 APFS `SF_DATALESS` 占位文件）、递归 FSEvents 文件监视器，以及 `SCDynamicStore`
+    + IOKit 休眠唤醒网络监视器。
+  - 原生 Go macOS 客户端（通过 `purego` 保持 `CGO_ENABLED=0`，实现 `proc_pidpath` 对端校验与
+    `CGEventSourceSecondsSinceLastEventType` 空闲检测）、macOS 文案与 Mac mini 首次设置插图。
+  - 自包含 `Nextcloud MyGo.app` 与 `Nextcloud-MyGo-0.2.0-macos-arm64.dmg` 打包（`tools/package-macos.sh`、
+    `tools/licenses-macos.sh`、`tools/pkg` 中的 Mach-O 架构与动态库闭包检查器），瘦身为纯 ARM64
+    （`minos <= 14.4`），配套 GitHub Actions CI（`macos-latest`）、发布中的持久 Apple Development 代码签名，
+    以及 Ed25519 签名的 macOS 应用内更新（`update-darwin-arm64.json`，经 `-apply-update` 原子替换 `.app` 应用包）。
+- **界面重设计与 MyGo 1.0 迁移。** 迁至 MyGo `v1.0.0-beta.12` 保留式视图（跟随 `App.rev` 的区域、控件信号、
+  属性样式），在 Windows 与 macOS 上采用无系统标题栏的边栏/窄栏/顶部标签设计语言（“主页”取代“概览”、
+  分账号的“目录”和“网络”面板、分组设置面板、带插图的首次设置导览及配套托盘浮出面板）。
+- **网络信任状态与自动核验。** 自动核验通过快照发布已恢复地址；“网络”页清晰区分等待核验、拒绝登录与安全隔离，
+  且过期的“核验”失败回执不会覆盖已核验快照。
 
-2026-12-12 界面重设计。为支持 macOS 做准备，界面改用 Kyokai 与 EasyTier MyGo 的设计语言：没有系统标题栏，
-导航（边栏、窄栏或顶部标签）位于窗口材质上，旁边是一个使用桌面强调色的面板；“主页”取代“概览”；每个账号有自己的面板，
-内含“目录”和“网络”标签；设置是分组的面板；首次设置是带插图的导览；托盘浮出面板随之调整。Go 1.27.5、
-MyGo v1.0.0-beta.12 和 Desktop v35.0.5 已核对，无变化。
+已知限制：
+
+- macOS 0.2.0 仅支持 Apple Silicon（`arm64`）和完整文件同步（`virtualFiles: false`）；macOS File Provider
+  按需文件需要付费 Apple Developer Program 账号，留作后续工作。
+- macOS 发布版使用持久 Apple Development 证书签名（跨更新保持钥匙串信任），但未经 Apple 公证；首次启动时可能
+  需要在“系统设置 → 隐私与安全性”中允许打开。
+- 打标签前尚未在本地运行 macOS 真实 Nextcloud 服务器同步、macOS 上游测试套件以及 GitHub 运行器上的 CI
+  （[平台说明](platform-notes.md#macos)）。
+
+协议 1.13 与 Control schema 13（未变）。2026-12-12 核对版本：Go 1.27.5、MyGo v1.0.0-beta.12（应用户要求在
+v1.0.0 发布前使用此预发布版）、Nextcloud Desktop v35.0.5（未变，23 个上游补丁，新增 0 个）、测试用 Nextcloud
+服务器 35.0.4 和 34.0.7。
 
 ## 0.1.4
 

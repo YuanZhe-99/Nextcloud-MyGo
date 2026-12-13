@@ -4,7 +4,46 @@
 |---|---|
 | Windows 11 ARM64 | Connected SyncD core and real Go/C++ pipe passed; the installed package passed most of the joint release acceptance (B14, below). Upstream CLI basic real-server sync passed (below). |
 | Windows 11 x64 | Engine cross-built on ARM64; PE checks and basic sync under x64 emulation passed. No native x64 runtime acceptance. |
-| Linux, macOS | Not supported. |
+| macOS 14.4+ ARM64 | Native Apple Silicon full-file SyncD (24/24 CTest), real Go↔C++ Unix-socket tests, macOS UI screenshots, and self-contained `.app`/`.dmg` packaging (24 native ARM64 Mach-O files, `codesign --verify --deep --strict`) passed locally (below). File Provider on-demand files and real-server sync on macOS remain unverified. |
+| Linux, macOS Intel (x64) | Not supported. |
+
+## macOS
+
+2026-12-12 macOS ARM64 adaptation for 0.2.0 on Apple Silicon (macOS 27.2.1, Xcode 27.2 / Apple Clang
+21.0.0, Go 1.27.5, MyGo v1.0.0-beta.12, Qt 6.12.0, Nextcloud Desktop v35.0.5 with the existing 23
+patches — 0 new upstream patches):
+
+- Dependency bootstrap (`tools/bootstrap-deps-macos.sh --arch arm64`, 240.3 s): Qt 6.12.0 macOS SDK,
+  vcpkg `arm64-osx-dynamic` (`openssl 3.6.5#2`, `sqlite3[json1] 3.54.1`, `zlib 1.3.2#2`), ECM 6.31.0,
+  QtKeychain 0.14.0, KDSingleApplication 1.2.1, KArchive 6.31.0, libp11 0.4.21, and staged license
+  texts, all compiled with `MACOSX_DEPLOYMENT_TARGET=14.4` and verified `arm64` / `minos <= 14.4`.
+- Patched upstream engine (`tools/build-upstream-macos.sh --arch arm64 --mode engine`): built
+  `libnextcloudsync.dylib`, `libnextcloud_csync.dylib` and `nextcloudcmd` in `build/me-FE74F40DC050`
+  with zero deployment-target warnings.
+- SyncD macOS platform layer (`backend/{credentials,pipe,root,watcher,network}_darwin.cpp`,
+  `backend/platform/macos/ondemand_macos.cpp` with `virtualFiles: false` for 0.2.0): built in
+  `build/syncd-macos-arm64` and passed **24/24 CTest contracts in 15.94 s** (`SyncDOnDemandContracts`
+  is Windows-only).
+- Go verification & real Go↔C++ Unix socket (`internal/syncd/pipe_darwin.go`, `pipe_darwin_test.go`,
+  `internal/gui/real_daemon_test.go`): `gofmt`, `go vet`, `go test ./...` (both default and
+  `CGO_ENABLED=0` via `purego`), `go tool mygo vet .`, `go tool mygo i18n check` (517 messages in
+  `en`, `zh-Hans`) and `go run ./tools/checkdocs` passed; Windows Go cross-compile checks
+  (`windows/arm64` build + `windows/amd64` test compilation) passed.
+- UI layout check: rendered all 43 macOS screenshots (`SCREENSHOT_DIR=build/macos-shots`, light/dark,
+  `en`/`zh-Hans`, setup tour with Mac mini art, Settings with macOS copy, Account showing Keychain
+  and About showing `macOS ARM64`) and inspected them by eye.
+- Packaging (`tools/package-macos.sh --arch arm64`, 14 s, ad-hoc local signing): produced
+  `Nextcloud-MyGo-0.2.0-macos-arm64.dmg` (27.2 MB, SHA-256
+  `9767ebf6ad9ab66e60cdfa519b4f8733b77a393db4c17b41224c96a6430d5252`), 95 license files in
+  `Contents/Resources/`, `codesign --verify --deep --strict` valid on disk, `tools/pkg check -os
+  darwin -arch ARM64` passed on all 24 thinned native ARM64 Mach-O binaries, and all real-pipe Go
+  tests passed against the bundled SyncD with `QT_PLUGIN_PATH=/nonexistent`.
+- Not yet verified on macOS: real Nextcloud server sync and switching acceptance (no container
+  runtime installed on this Mac), upstream `-Mode tests` suite on macOS, persistent Apple Development
+  signing on GitHub's `macos-latest` runner, Gatekeeper first-launch UX, live in-app update from a
+  published release, Windows C++ rebuild/CTest after shared header/test changes (deferred to GitHub
+  Windows CI), and macOS File Provider on-demand files (requires a paid Apple Developer Program
+  account and remains future work).
 
 ## Windows
 

@@ -18,11 +18,11 @@ program needs nothing beyond the Go toolchain, runs natively on ARM64 and x64, t
 
 | Piece | Path | Role |
 |---|---|---|
-| Package script | `tools/package.ps1` | builds the UI, stages and checks a package, builds the installer |
-| Checker and stager | `tools/pkg` | DLL closure, manifest, PE architecture check, a running SyncD's report |
-| Installer / uninstaller | `packaging/windows/setup` | per-user install, upgrade and uninstall |
-| Manifest | `internal/release` | what a package contains and which contracts it speaks |
-| Install test | `tools/package-smoke.ps1` | real install, reinstall, upgrade and uninstall on this machine |
+| Package script | `tools/package.ps1`, `tools/package-macos.sh` | builds the UI, stages and checks a package, builds the Windows installer or macOS `.app` and `.dmg` |
+| Checker and stager | `tools/pkg` | DLL closure, manifest, PE and Mach-O architecture/closure checks, a running SyncD's report |
+| Installer / uninstaller | `packaging/windows/setup` | Windows per-user install, upgrade and uninstall |
+| Manifest and updater | `internal/release` | what a package contains, contracts, signed updates and macOS `.app` atomic swap |
+| Install test | `tools/package-smoke.ps1` | Windows real install, reinstall, upgrade and uninstall on this machine |
 
 ## Building a package
 
@@ -227,8 +227,8 @@ a new UI beside the old SyncD and its Qt DLLs.
 | Piece | Where | What |
 |---|---|---|
 | Key pair | `mygo keygen`; the public key in `mygo.json` `updates.publicKey`, the private key only in the GitHub secret `MYGO_UPDATER_PRIVATE_KEY` | Ed25519, base64, as MyGo stores them |
-| Archive | `Nextcloud-MyGo-<version>-<arch>-update.zip` | `update.json` (`product`, `version`, `arch`) and `setup.exe`, stored |
-| Manifest | `update-windows-<goarch>.json` (`arm64`, `amd64`) | MyGo's manifest: `version`, `notes`, `date`, the archive's `url` (relative to the manifest), `size`, and `signature`, Ed25519 over the archive's SHA-256 |
+| Archive | `Nextcloud-MyGo-<version>-<arch>-update.zip` (Windows) or `Nextcloud-MyGo-<version>-macos-<arch>-update.zip` (macOS) | `update.json` (`product`, `os`, `version`, `arch`) and `setup.exe` (Windows) or `Nextcloud MyGo.app/` preserving symlinks and permissions (macOS) |
+| Manifest | `update-windows-<goarch>.json` (`arm64`, `amd64`) or `update-darwin-arm64.json` | MyGo's manifest: `version`, `notes`, `date`, the archive's `url` (relative to the manifest), `size`, and `signature`, Ed25519 over the archive's SHA-256 |
 | Feed | `https://github.com/<updates.github>/releases/latest/download/` | the latest release |
 
 `tools/package.ps1` makes them when `MYGO_UPDATER_PRIVATE_KEY` is set: it links `release.UpdateFeed`
@@ -307,7 +307,63 @@ names are Nextcloud-MyGo's own. The Start menu shortcut and the Apps entry show 
 reads or changes nothing of the official client. Startup entries are matched by the executable they
 start, so other applications' entries stay untouched.
 
+## macOS application bundle and DMG
+
+From 0.2.0, `tools/package-macos.sh --arch arm64` builds `build/package/macos-arm64/Nextcloud MyGo.app`
+and `build/package/Nextcloud-MyGo-<version>-macos-arm64.dmg` (with an `Applications` symlink) for
+Apple Silicon Macs running macOS 14.4+:
+
+```text
+Nextcloud MyGo.app/
+  Contents/
+    Info.plist
+    MacOS/
+      Nextcloud-MyGo           UI (CGO_ENABLED=0 arm64)
+      nextcloud-mygo-syncd     SyncD (native arm64)
+    Frameworks/
+      Qt*.framework            thinned to pure arm64, @rpath install names
+      libnextcloudsync.0.dylib, libnextcloud_csync.0.dylib, libqt6keychain.1.dylib,
+      libKF6Archive.6.dylib, libssl.3.dylib, libcrypto.3.dylib, libsqlite3.dylib,
+      libz.1.3.2.dylib, libp11.3.dylib
+    PlugIns/
+      tls/libqopensslbackend.dylib
+      sqldrivers/libqsqlite.dylib
+    Resources/
+      AppIcon.icns, qt.conf, sync-exclude.lst, manifest.json,
+      LICENSE.txt, THIRD_PARTY_NOTICES.md, SOURCE.txt, licenses/
+```
+
+Data files (`qt.conf`, `sync-exclude.lst`, `manifest.json`, notices) live in `Contents/Resources/`
+so `Contents/MacOS/` contains only Mach-O executables and `codesign --verify --deep --strict` seals
+the bundle cleanly. Universal Qt frameworks and plugins are thinned to pure `arm64` (`lipo -thin arm64`)
+and every binary is checked by `go run ./tools/pkg check -os darwin -arch ARM64 "Nextcloud MyGo.app"`,
+which rejects universal/foreign Mach-O slices, unresolved or non-system/Homebrew dylib references,
+non-bundle `LC_RPATH` entries, deployment targets above `LSMinimumSystemVersion`, escaping or broken
+symlinks, non-executable files in `Contents/MacOS/`, and incomplete license bundles.
+
+Code signing uses `MACOS_SIGNING_IDENTITY` when set (in CI releases, a persistent Apple Development
+certificate so macOS Keychain trust persists across updates; not notarized by Apple) and falls back
+to ad-hoc signing (`-`) for local builds and forks. In-app updates stage the verified `.app` under
+`~/Library/Caches/Nextcloud-MyGo/update/`, stop SyncD at the safe point, and launch the staged
+binary with `-apply-update` (`release.ApplyMacUpdate`) to wait for the old UI to exit, atomically
+swap the `.app` bundle (with rollback on failure) and relaunch it.
+
 ## Verified
+
+macOS ARM64 (Apple Silicon, macOS 27.2.1, Xcode 27.2), 2026-12-12 (0.2.0):
+
+- `./tools/package-macos.sh --arch arm64` built `Nextcloud-MyGo-0.2.0-macos-arm64.dmg` (27.2 MB) in
+  14 s with ad-hoc signing: `codesign --verify --deep --strict` valid on disk; `tools/pkg check -os
+  darwin -arch ARM64` passed on all 24 Mach-O files (pure native ARM64, `minos <= 14.4`, every dylib
+  and rpath resolved inside the bundle or macOS); bundled `nextcloud-mygo-syncd --version` matched
+  `Contents/Resources/manifest.json` (0.2.0, protocol 1.13, Control schema 13); real Unix-socket Go
+  tests (`internal/syncd` and `internal/gui`) passed against the bundled SyncD with
+  `QT_PLUGIN_PATH=/nonexistent`.
+- Unit tests (`internal/release`, `tools/pkg`) verified macOS symlink-preserving signed update
+  roundtrips, escaping-symlink refusal, OS mismatch refusal, atomic `.app` swap and downgrade/schema
+  refusal, and synthetic Mach-O universal/Homebrew/rpath rejection. Not verified locally: persistent
+  Apple Development signing in GitHub Actions, Gatekeeper first-launch prompt, live in-app update
+  from a published GitHub release, and real-server sync on macOS.
 
 ARM64 (Windows 11 on ARM64 hardware), 2026-11-12:
 

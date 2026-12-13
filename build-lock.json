@@ -1,7 +1,30 @@
 {
   "schemaVersion": 1,
   "status": "m0-audit-in-progress-not-a-verified-build",
-  "checkedAt": "2026-11-11",
+  "checkedAt": "2026-12-12",
+  "release020MacOS": {
+    "date": "2026-12-12",
+    "product": "0.2.0",
+    "platform": "darwin",
+    "architecture": "arm64",
+    "deploymentTarget": "14.4",
+    "host": "macOS-27.2.1-arm64-Xcode-27.2-AppleClang-21.0.0",
+    "go": "1.27.5",
+    "mygo": "v1.0.0-beta.12",
+    "protocol": "1.13",
+    "controlSchema": 13,
+    "upstreamTag": "v35.0.5",
+    "upstreamPatches": 23,
+    "upstreamPatchesAdded": 0,
+    "engineTree": "build/me-FE74F40DC050",
+    "syncdTree": "build/syncd-macos-arm64",
+    "syncdContracts": "passed-24-of-24-ctest-15.94s-on-demand-windows-only-excluded",
+    "realPipe": "passed-all-internal-syncd-and-internal-gui-real-socket-tests-default-and-CGO_ENABLED=0-plus-packaged-bundle-with-QT_PLUGIN_PATH-unset",
+    "package": "build/package/Nextcloud-MyGo-0.2.0-macos-arm64.dmg-27.2MB-24-Mach-O-native-ARM64-codesign-ad-hoc-local",
+    "virtualFiles": false,
+    "realServerVerified": false,
+    "see": "doc/en-us/platform-notes.md"
+  },
   "earlyHandoff": {
     "date": "2026-11-09",
     "product": "0.1.0",
@@ -306,8 +329,8 @@
       }
     ]
   },
-  "go": "1.27.4",
-  "mygo": "v0.11.1",
+  "go": "1.27.5",
+  "mygo": "v1.0.0-beta.12",
   "observedToolchain": {
     "hostArchitecture": "arm64",
     "visualStudio": "18.11.12306.390",

@@ -44,7 +44,7 @@ const syncdExe = "nextcloud-mygo-syncd.exe"
 // main dispatches the stage, check and report commands; a failed command exits 1.
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: pkg stage|check|sign-update|resources -arch ARM64|x64 ... | pkg report -profile <profile> -syncd <exe>")
+		fmt.Fprintln(os.Stderr, "usage: pkg stage|check|sign-update|resources|manifest -arch ARM64|x64 ... | pkg report -profile <profile> -syncd <exe>")
 		os.Exit(2)
 	}
 	var err error
@@ -59,6 +59,8 @@ func main() {
 		err = signUpdateCommand(os.Args[2:])
 	case "resources":
 		err = resourcesCommand(os.Args[2:])
+	case "manifest":
+		err = manifestCommand(os.Args[2:])
 	default:
 		err = fmt.Errorf("unknown command %q", os.Args[1])
 	}
@@ -77,13 +79,17 @@ func main() {
 // printed, written or passed on.
 func signUpdateCommand(args []string) error {
 	fs := flag.NewFlagSet("sign-update", flag.ContinueOnError)
+	targetOS := fs.String("os", "windows", "windows or darwin")
 	arch := fs.String("arch", "", "ARM64 or x64")
 	ver := fs.String("version", "", "the package version")
-	setup := fs.String("setup", "", "the installer tools/package.ps1 built")
+	setup := fs.String("setup", "", "the Windows installer or macOS .app bundle")
 	pub := fs.String("key", "", "the public key the interface trusts")
 	out := fs.String("out", "", "the directory for the archive and manifest")
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+	if *targetOS != "windows" && *targetOS != "darwin" {
+		return fmt.Errorf("-os must be windows or darwin, not %q", *targetOS)
 	}
 	if err := archFlag(*arch); err != nil {
 		return err
@@ -99,11 +105,66 @@ func signUpdateCommand(args []string) error {
 	if base64.StdEncoding.EncodeToString(key.Public().(ed25519.PublicKey)) != strings.TrimSpace(*pub) {
 		return errors.New("MYGO_UPDATER_PRIVATE_KEY does not match the public key the interface trusts")
 	}
-	if err := release.SignUpdate(key, *setup, *ver, *arch, *out); err != nil {
+	if err := release.SignUpdateFor(key, *targetOS, *setup, *ver, *arch, *out); err != nil {
 		return err
 	}
-	fmt.Printf("signed update %s and %s in %s\n", release.UpdateArchiveName(*ver, *arch), release.UpdateManifestName(*arch), *out)
+	fmt.Printf("signed update %s and %s in %s\n", release.UpdateArchiveNameFor(*targetOS, *ver, *arch), release.UpdateManifestNameFor(*targetOS, *arch), *out)
 	return nil
+}
+
+// manifestCommand writes a package manifest (manifest.json) for macOS .app
+// bundles from protocol/contract.json and backend/control.cpp so both
+// platforms share one contract reader.
+func manifestCommand(args []string) error {
+	fl := flag.NewFlagSet("manifest", flag.ContinueOnError)
+	targetOS := fl.String("os", "darwin", "darwin")
+	arch := fl.String("arch", "", "ARM64 or x64")
+	out := fl.String("out", "", "path of manifest.json to write")
+	contract := fl.String("contract", "protocol/contract.json", "protocol manifest")
+	control := fl.String("control", "backend/control.cpp", "source that sets the Control schema (PRAGMA user_version)")
+	testVersion := fl.String("test-version", "", "stamp this version instead of mygo.json's and mark testVersion")
+	signed := fl.Bool("signed", false, "whether the bundle is signed with a persistent code-signing certificate")
+	if err := fl.Parse(args); err != nil {
+		return err
+	}
+	if *targetOS != "darwin" {
+		return fmt.Errorf("manifest supports -os darwin, not %q", *targetOS)
+	}
+	if err := archFlag(*arch); err != nil {
+		return err
+	}
+	if *out == "" {
+		return errors.New("manifest needs -out")
+	}
+	m := release.Manifest{
+		Product:   "Nextcloud-MyGo",
+		OS:        "darwin",
+		Version:   version.Version,
+		Arch:      *arch,
+		TestBuild: true,
+		Signed:    *signed,
+		UI:        release.Half{Executable: "Contents/MacOS/Nextcloud-MyGo"},
+		SyncD:     release.Half{Executable: "Contents/MacOS/nextcloud-mygo-syncd"},
+	}
+	if *testVersion != "" {
+		m.Version, m.TestVersion = *testVersion, true
+	}
+	var err error
+	if m.UI.Protocol, err = protocol(*contract); err != nil {
+		return err
+	}
+	m.SyncD.Protocol = m.UI.Protocol
+	if m.SyncD.ControlSchema, err = controlSchema(*control); err != nil {
+		return err
+	}
+	data, err := json.MarshalIndent(m, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(*out), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(*out, append(data, '\n'), 0o644)
 }
 
 // reportCommand prints, as one JSON line, what a running SyncD of a profile
@@ -182,6 +243,7 @@ func archFlag(arch string) error {
 // checkCommand checks packages or single files and prints each problem.
 func checkCommand(args []string) error {
 	fl := flag.NewFlagSet("check", flag.ExitOnError)
+	targetOS := fl.String("os", "", "windows or darwin (auto-detects .app bundles as darwin)")
 	arch := fl.String("arch", "", "ARM64 or x64")
 	fl.Parse(args)
 	if err := archFlag(*arch); err != nil {
@@ -190,10 +252,30 @@ func checkCommand(args []string) error {
 	if fl.NArg() == 0 {
 		return errors.New("check needs a package directory or file")
 	}
+	mode := *targetOS
+	if mode == "" {
+		if strings.HasSuffix(fl.Arg(0), ".app") {
+			mode = "darwin"
+		} else {
+			mode = "windows"
+		}
+	}
+	if mode != "windows" && mode != "darwin" {
+		return fmt.Errorf("-os must be windows or darwin, not %q", mode)
+	}
 	var problems []string
 	files := 0
 	for _, p := range fl.Args() {
-		n, ps, err := check(p, *arch)
+		var (
+			n   int
+			ps  []string
+			err error
+		)
+		if mode == "darwin" {
+			n, ps, err = checkMacOS(p, *arch)
+		} else {
+			n, ps, err = check(p, *arch)
+		}
 		if err != nil {
 			return err
 		}
@@ -202,6 +284,13 @@ func checkCommand(args []string) error {
 	}
 	for _, p := range problems {
 		fmt.Println("FAIL", p)
+	}
+	if mode == "darwin" {
+		if len(problems) > 0 {
+			return fmt.Errorf("%d problem(s) in %d Mach-O file(s)", len(problems), files)
+		}
+		fmt.Printf("ok: %d Mach-O file(s), all native %s (no universal or foreign code), every dylib resolved\n", files, *arch)
+		return nil
 	}
 	if len(problems) > 0 {
 		return fmt.Errorf("%d problem(s) in %d PE file(s)", len(problems), files)

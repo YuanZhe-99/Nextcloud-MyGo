@@ -5,14 +5,17 @@ package main
 
 import (
 	"context"
+	"flag"
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 	"time"
 
 	"github.com/egoist/mygo"
 
 	"github.com/YuanZhe-99/Nextcloud-MyGo/internal/gui"
+	"github.com/YuanZhe-99/Nextcloud-MyGo/internal/release"
 	"github.com/YuanZhe-99/Nextcloud-MyGo/internal/syncd"
 	"github.com/YuanZhe-99/Nextcloud-MyGo/internal/version"
 	_ "github.com/YuanZhe-99/Nextcloud-MyGo/locales" // the catalogs make their languages the app's
@@ -20,6 +23,17 @@ import (
 
 // main starts the native UI and its client transport without coupling window closure to sync.
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "-apply-update" {
+		fs := flag.NewFlagSet("apply-update", flag.ExitOnError)
+		target := fs.String("target", "", "installed .app bundle path")
+		staged := fs.String("staged", "", "verified replacement .app bundle path")
+		pid := fs.Int("pid", 0, "previous UI process id")
+		_ = fs.Parse(os.Args[2:])
+		if err := release.ApplyMacUpdate(*target, *staged, *pid, true); err != nil {
+			log.Fatalf("apply-update: %v", err)
+		}
+		return
+	}
 	profile := os.Getenv("NEXTCLOUD_MYGO_PROFILE")
 	name := "Nextcloud-MyGo"
 	if profile != "" {
@@ -49,7 +63,11 @@ func main() {
 		if err != nil {
 			log.Fatal(err)
 		}
-		remote := syncd.NewRemote(ctx, profile, filepath.Join(filepath.Dir(executable), "nextcloud-mygo-syncd.exe"))
+		syncdName := "nextcloud-mygo-syncd"
+		if runtime.GOOS == "windows" {
+			syncdName += ".exe"
+		}
+		remote := syncd.NewRemote(ctx, profile, filepath.Join(filepath.Dir(executable), syncdName))
 		defer remote.Close()
 		client = remote
 	}

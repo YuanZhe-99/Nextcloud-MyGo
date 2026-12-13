@@ -1,6 +1,7 @@
 package release
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"syscall"
@@ -31,4 +32,9 @@ func StartSetup(setup, log string) (*exec.Cmd, error) {
 		return nil, err
 	}
 	return c, nil
+}
+
+// ApplyMacUpdate is only implemented on macOS.
+func ApplyMacUpdate(targetApp, stagedApp string, waitPID int, launch bool) error {
+	return errors.New("macOS bundle updates run on macOS only")
 }

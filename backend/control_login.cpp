@@ -1,6 +1,6 @@
 #include "control.h"
 #include "namespace.h"
-#include "platform/windows/ondemand.h"
+#include "platform/ondemand.h"
 #include "switch_state.h"
 #include <QJsonDocument>
 #include <QNetworkReply>

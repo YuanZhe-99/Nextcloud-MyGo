@@ -1,8 +1,9 @@
-# Publishes a v* tag as a GitHub release: both installers built and tested natively, SHA256SUMS and the
-# license bundle. With the MYGO_UPDATER_PRIVATE_KEY secret each package also gets its signed update
-# (archive and update-windows-<goarch>.json), and the release becomes the latest one, which installed apps
-# read; without it there are no update files and the release stays a pre-release. Nothing is
-# Authenticode-signed: there is no Windows code-signing certificate. See doc/en-us/ci.md.
+# Publishes a v* tag as a GitHub release: Windows (x64, ARM64) installers, macOS (ARM64) disk image,
+# SHA256SUMS and the license bundle. With the MYGO_UPDATER_PRIVATE_KEY secret each package also gets
+# its signed update (archive and update-<os>-<goarch>.json), and the release becomes the latest one,
+# which installed apps read; without it there are no update files and the release stays a pre-release.
+# Windows installers are not Authenticode-signed; macOS builds use a persistent Apple Development
+# certificate when MACOS_CERT_P12 is configured (not notarized). See doc/en-us/ci.md.
 name: Release
 
 on:
@@ -30,9 +31,10 @@ jobs:
           tag="${GITHUB_REF_NAME#v}"
           go=$(sed -n 's/^var Version = "\(.*\)"$/\1/p' internal/version/version.go)
           json=$(jq -r .version mygo.json)
-          echo "tag $tag, internal/version $go, mygo.json $json"
+          cmake=$(sed -n 's/^project(NextcloudMyGoSyncD VERSION \([^ ]*\).*/\1/p' backend/CMakeLists.txt)
+          echo "tag $tag, internal/version $go, mygo.json $json, backend/CMakeLists.txt $cmake"
           [[ "$tag" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::tag $GITHUB_REF_NAME is not vX.Y.Z"; exit 1; }
-          [[ "$tag" == "$go" && "$tag" == "$json" ]] || { echo "::error::tag, internal/version and mygo.json disagree"; exit 1; }
+          [[ "$tag" == "$go" && "$tag" == "$json" && "$tag" == "$cmake" ]] || { echo "::error::tag, internal/version, mygo.json and backend/CMakeLists.txt disagree"; exit 1; }
 
   build:
     needs: version
@@ -41,6 +43,8 @@ jobs:
       package: true
     secrets:
       MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+      MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+      MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
 
   publish:
     name: Publish pre-release
@@ -66,22 +70,27 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           mkdir -p release licenses
           cp artifacts/package-*/Nextcloud-MyGo-*-setup.exe release/
+          cp artifacts/package-macos-arm64/Nextcloud-MyGo-*-macos-arm64.dmg release/
           for arch in ARM64 x64; do cp -r "artifacts/package-$arch/licenses-$arch" "licenses/$arch"; done
+          cp -r artifacts/package-macos-arm64/licenses-macos-arm64 licenses/macos-arm64
           (cd licenses && zip -qr "../release/Nextcloud-MyGo-$version-licenses.zip" .)
-          # The signed updates: both architectures or neither.
+          # The signed updates: all three targets or none.
           updates=$(find artifacts -mindepth 2 -maxdepth 2 -type d -name update | wc -l)
           case "$updates" in
             0) echo "No MYGO_UPDATER_PRIVATE_KEY: no updates published." ;;
-            2) cp artifacts/package-*/update/* release/
-               for f in update-windows-arm64.json update-windows-amd64.json \
-                        "Nextcloud-MyGo-$version-arm64-update.zip" "Nextcloud-MyGo-$version-x64-update.zip"; do
+            3) cp artifacts/package-*/update/* release/
+               for f in update-windows-arm64.json update-windows-amd64.json update-darwin-arm64.json \
+                        "Nextcloud-MyGo-$version-arm64-update.zip" \
+                        "Nextcloud-MyGo-$version-x64-update.zip" \
+                        "Nextcloud-MyGo-$version-macos-arm64-update.zip"; do
                  [ -f "release/$f" ] || { echo "::error::missing $f"; exit 1; }
                done ;;
-            *) echo "::error::only one architecture has a signed update"; exit 1 ;;
+            *) echo "::error::expected 0 or 3 signed update directories, found $updates"; exit 1 ;;
           esac
           echo "UPDATES=$updates" >> "$GITHUB_ENV"
           (cd release && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)
-          [ "$(ls release/*-setup.exe | wc -l)" -eq 2 ] || { echo "::error::expected two installers"; exit 1; }
+          [ "$(ls release/*-setup.exe | wc -l)" -eq 2 ] || { echo "::error::expected two Windows installers"; exit 1; }
+          [ "$(ls release/*-macos-arm64.dmg | wc -l)" -eq 1 ] || { echo "::error::expected one macOS ARM64 disk image"; exit 1; }
 
       - name: Create GitHub release
         env:
@@ -91,28 +100,29 @@ jobs:
         run: |
           set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
-          if [ "$UPDATES" = 2 ]; then
+          if [ "$UPDATES" = 3 ]; then
             updates="Installed copies update in the app (Settings, About & updates; off until you turn it on):
-          it reads \`update-windows-<arch>.json\` of the latest release and installs only an update archive
-          signed with the project's update key, through the same per-user installer."
+          it reads \`update-<os>-<arch>.json\` of the latest release and installs only an update archive
+          signed with the project's update key."
             flags=(--latest)
-            title="Nextcloud MyGo $version (test build, installers not code-signed)"
+            title="Nextcloud MyGo $version (test build, not notarized / not Authenticode-signed)"
           else
             updates="This release carries no signed updates, so installed copies cannot update in the app."
             flags=(--prerelease)
             title="Nextcloud MyGo $version (unsigned test build)"
           fi
           cat > notes.md <<EOF
-          **Test build.** Nextcloud MyGo $version for Windows 11, one per-user installer per
-          architecture: \`arm64\` for Windows on Arm (native ARM64 only), \`x64\` for x64 PCs. The
-          installers are not Authenticode-signed (there is no Windows code-signing certificate), so
-          Windows SmartScreen warns on the first install. Check each download against \`SHA256SUMS\`.
+          **Test build.** Nextcloud MyGo $version:
+          - **Windows 11**: one per-user installer per architecture: \`arm64\` for Windows on Arm (native ARM64 only), \`x64\` for x64 PCs. Installers are not Authenticode-signed, so Windows SmartScreen warns on the first install.
+          - **macOS (Apple Silicon, macOS 14.4+)**: \`Nextcloud-MyGo-$version-macos-arm64.dmg\` (native ARM64 only, full-file sync; File Provider on-demand files require a paid Apple Developer account and remain future work). Signed with a persistent Apple Development certificate so macOS Keychain trust persists across updates, but not notarized by Apple; if Gatekeeper blocks the first launch, allow it in System Settings → Privacy & Security.
+
+          Check each download against \`SHA256SUMS\`.
 
           $updates
 
-          Both packages were built and passed the fast test tier natively on GitHub's Windows x64 and
-          ARM64 runners, and every PE file in them passed the architecture check. The real-server test
-          tier runs outside GitHub Actions.
+          All three packages were built and passed the fast test tier natively on GitHub's Windows x64,
+          Windows ARM64 and macOS ARM64 runners, and every PE/Mach-O binary passed the architecture and
+          dependency closure check. The real-server test tier runs outside GitHub Actions.
 
           Licenses: Nextcloud MyGo is GPL-3.0. \`Nextcloud-MyGo-$version-licenses.zip\` holds the
           license texts of Nextcloud Desktop, Qt, OpenSSL, SQLite, zlib, QtKeychain, KArchive, libp11

@@ -6130,6 +6130,102 @@ func (msgs Messages) GroupThisPC() string {
 	return Catalog.Format(msgs.locale, "GroupThisPC", nil)
 }
 
+// ThisMac says "This Mac"
+// in the language the app shows.
+func ThisMac() string {
+	return i18n.Say(func(l string) string { return In(l).ThisMac() })
+}
+
+// ThisMac says "This Mac"
+// in the language of msgs.
+func (msgs Messages) ThisMac() string {
+	return Catalog.Format(msgs.locale, "ThisMac", nil)
+}
+
+// FollowMac says "Follow macOS"
+// in the language the app shows.
+func FollowMac() string {
+	return i18n.Say(func(l string) string { return In(l).FollowMac() })
+}
+
+// FollowMac says "Follow macOS"
+// in the language of msgs.
+func (msgs Messages) FollowMac() string {
+	return Catalog.Format(msgs.locale, "FollowMac", nil)
+}
+
+// AppearanceHintMac says "Light, dark, or the same as macOS."
+// in the language the app shows.
+func AppearanceHintMac() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceHintMac() })
+}
+
+// AppearanceHintMac says "Light, dark, or the same as macOS."
+// in the language of msgs.
+func (msgs Messages) AppearanceHintMac() string {
+	return Catalog.Format(msgs.locale, "AppearanceHintMac", nil)
+}
+
+// OpenAtSignInHintMac says "Starts syncing as soon as you sign in to macOS."
+// in the language the app shows.
+func OpenAtSignInHintMac() string {
+	return i18n.Say(func(l string) string { return In(l).OpenAtSignInHintMac() })
+}
+
+// OpenAtSignInHintMac says "Starts syncing as soon as you sign in to macOS."
+// in the language of msgs.
+func (msgs Messages) OpenAtSignInHintMac() string {
+	return Catalog.Format(msgs.locale, "OpenAtSignInHintMac", nil)
+}
+
+// StartAtSignInMac says "Start when I sign in to macOS"
+// in the language the app shows.
+func StartAtSignInMac() string {
+	return i18n.Say(func(l string) string { return In(l).StartAtSignInMac() })
+}
+
+// StartAtSignInMac says "Start when I sign in to macOS"
+// in the language of msgs.
+func (msgs Messages) StartAtSignInMac() string {
+	return Catalog.Format(msgs.locale, "StartAtSignInMac", nil)
+}
+
+// NotificationsAboutMac says "Which events show a macOS notification."
+// in the language the app shows.
+func NotificationsAboutMac() string {
+	return i18n.Say(func(l string) string { return In(l).NotificationsAboutMac() })
+}
+
+// NotificationsAboutMac says "Which events show a macOS notification."
+// in the language of msgs.
+func (msgs Messages) NotificationsAboutMac() string {
+	return Catalog.Format(msgs.locale, "NotificationsAboutMac", nil)
+}
+
+// SignInFootMac says "The sign-in link stays valid for 20 minutes. Your server gives Nextcloud MyGo its own app password, kept in your macO…"
+// in the language the app shows.
+func SignInFootMac() string {
+	return i18n.Say(func(l string) string { return In(l).SignInFootMac() })
+}
+
+// SignInFootMac says "The sign-in link stays valid for 20 minutes. Your server gives Nextcloud MyGo its own app password, kept in your macO…"
+// in the language of msgs.
+func (msgs Messages) SignInFootMac() string {
+	return Catalog.Format(msgs.locale, "SignInFootMac", nil)
+}
+
+// ReasonCredentialsLockedMac says "macOS could not unlock the saved sign-in in Keychain. Unlock your login keychain, then try again."
+// in the language the app shows.
+func ReasonCredentialsLockedMac() string {
+	return i18n.Say(func(l string) string { return In(l).ReasonCredentialsLockedMac() })
+}
+
+// ReasonCredentialsLockedMac says "macOS could not unlock the saved sign-in in Keychain. Unlock your login keychain, then try again."
+// in the language of msgs.
+func (msgs Messages) ReasonCredentialsLockedMac() string {
+	return Catalog.Format(msgs.locale, "ReasonCredentialsLockedMac", nil)
+}
+
 // ArtGrantAccess says "Grant access"
 // in the language the app shows.
 func ArtGrantAccess() string {

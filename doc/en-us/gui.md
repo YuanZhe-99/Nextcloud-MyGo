@@ -201,13 +201,15 @@ Only an installed package built with the update signing key updates itself (`rel
 and `UpdateKey`, [packaging](packaging.md#signed-updates)); others say so and their update controls
 are disabled. Checking is off until the user turns on Check daily (saved as `updateChecks`, so the
 value builds without an update channel saved by default never turns it on); Check now works either
-way. A check reads the latest release's `update-windows-<goarch>.json`. Installing downloads the
+way. A check reads the latest release's `update-<goos>-<goarch>.json` (`update-windows-arm64.json`,
+`update-windows-amd64.json` or `update-darwin-arm64.json`). Installing downloads the
 signed archive and verifies it, then asks SyncD for a safe point (`PrepareUpdate`); a refusal
 postpones it and says which: a deletion waiting for the user (`DECISION_PENDING`, with Review), or
 sync not yet at a safe point (`QUIESCE_STALLED`), told apart by `syncd.ReasonOf`. At the safe point it
 stops SyncD (`daemon.shutdown`) and waits up to 30 seconds for the connection to end, then hands over
-to the update's installer (`setup -update`), which closes the interface, upgrades UI and SyncD together
-and starts the new version (`handOver`). Until 0.1.2 the interface left SyncD held at the safe point
+to the update's installer (`setup -update` on Windows, which closes the interface, upgrades UI and SyncD together
+and starts the new version; or `-apply-update` inside the staged macOS `.app` bundle, which waits for the
+interface to exit, atomically swaps the `.app` bundle and relaunches it) (`handOver`). Until 0.1.2 the interface left SyncD held at the safe point
 and the installer asked it again; SyncD refuses a second request while one holds, so the installer
 waited out its two minutes and every in-app update failed. A failed download or signature check, or
 an installer that stops while the interface still runs, keeps the installed version and says the

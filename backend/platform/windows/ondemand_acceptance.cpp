@@ -20,7 +20,7 @@
 #include "engine_runtime.h"
 #include "login.h"
 #include "namespace.h"
-#include "platform/windows/ondemand.h"
+#include "platform/ondemand.h"
 #include "vfs/cfapi/cfapiwrapper.h"
 #include <algorithm>
 #include <QCoreApplication>

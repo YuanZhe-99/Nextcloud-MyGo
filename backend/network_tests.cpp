@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
+#ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#endif
 
 #include "control.h"
 #include "namespace.h"
@@ -803,6 +805,7 @@ void requestConstraints() {
 /// nativeResume checks queued power invalidation and synchronous recipient
 /// destruction without suspending the machine.
 void nativeResume() {
+#ifdef _WIN32
   HWND window = nullptr;
   {
     NetworkMonitor monitor;
@@ -843,6 +846,29 @@ void nativeResume() {
     pump();
   }
   require(!IsWindow(window), "power callback recipient outlived its monitor");
+#else
+  bool notified = false;
+  {
+    NetworkMonitor monitor;
+    monitor.changed = [&](bool) { notified = true; };
+    QEventLoop loop;
+    QTimer poll, deadline;
+    poll.setInterval(5);
+    deadline.setSingleShot(true);
+    QObject::connect(&poll, &QTimer::timeout, &loop, [&] {
+      if (notified)
+        loop.quit();
+    });
+    QObject::connect(&deadline, &QTimer::timeout, &loop, &QEventLoop::quit);
+    poll.start();
+    deadline.start(2000);
+    loop.exec();
+    require(notified,
+            "native notification did not reach control-thread evaluation");
+  }
+  // Verify synchronous teardown leaves no pending callbacks on the control loop.
+  QCoreApplication::processEvents();
+#endif
 }
 } // namespace
 

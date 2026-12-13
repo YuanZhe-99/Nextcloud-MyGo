@@ -14,11 +14,11 @@ ARM64 与 x64 上原生运行，通过 `internal/syncd` 与 SyncD 通信，并�
 
 | 组成 | 路径 | 作用 |
 |---|---|---|
-| 打包脚本 | `tools/package.ps1` | 构建界面，暂存并检查安装包，构建安装器 |
-| 检查与暂存工具 | `tools/pkg` | DLL 闭包、清单、PE 架构检查、运行中 SyncD 的报告 |
-| 安装/卸载程序 | `packaging/windows/setup` | 当前用户安装、升级与卸载 |
-| 清单 | `internal/release` | 包内文件及其两半所用的契约 |
-| 安装测试 | `tools/package-smoke.ps1` | 在本机真实安装、重装、升级和卸载 |
+| 打包脚本 | `tools/package.ps1`、`tools/package-macos.sh` | 构建界面，暂存并检查安装包，构建 Windows 安装器或 macOS `.app` 与 `.dmg` |
+| 检查与暂存工具 | `tools/pkg` | DLL 闭包、清单、PE 与 Mach-O 架构/依赖闭包检查、运行中 SyncD 的报告 |
+| 安装/卸载程序 | `packaging/windows/setup` | Windows 当前用户安装、升级与卸载 |
+| 清单与更新器 | `internal/release` | 包内内容、契约、签名更新及 macOS `.app` 原子替换 |
+| 安装测试 | `tools/package-smoke.ps1` | 在本机进行 Windows 真实安装、重装、升级和卸载 |
 
 ## 构建安装包
 
@@ -194,8 +194,8 @@ PE 文件，因此 CI 可在任何平台运行。
 | 组成 | 位置 | 内容 |
 |---|---|---|
 | 密钥对 | `mygo keygen`；公钥在 `mygo.json` 的 `updates.publicKey`，私钥只在 GitHub secret `MYGO_UPDATER_PRIVATE_KEY` 中 | Ed25519，base64，与 MyGo 的存储方式相同 |
-| 归档 | `Nextcloud-MyGo-<version>-<arch>-update.zip` | `update.json`（`product`、`version`、`arch`）与 `setup.exe`，不压缩存储 |
-| 清单 | `update-windows-<goarch>.json`（`arm64`、`amd64`） | MyGo 的清单：`version`、`notes`、`date`、归档的 `url`（相对于清单）、`size`，以及 `signature`，即对归档 SHA-256 的 Ed25519 签名 |
+| 归档 | `Nextcloud-MyGo-<version>-<arch>-update.zip`（Windows）或 `Nextcloud-MyGo-<version>-macos-<arch>-update.zip`（macOS） | `update.json`（`product`、`os`、`version`、`arch`）与 `setup.exe`（Windows）或保留符号链接与权限的 `Nextcloud MyGo.app/`（macOS） |
+| 清单 | `update-windows-<goarch>.json`（`arm64`、`amd64`）或 `update-darwin-arm64.json` | MyGo 的清单：`version`、`notes`、`date`、归档的 `url`（相对于清单）、`size`，以及 `signature`，即对归档 SHA-256 的 Ed25519 签名 |
 | 更新源 | `https://github.com/<updates.github>/releases/latest/download/` | 最新的 release |
 
 设置了 `MYGO_UPDATER_PRIVATE_KEY` 时由 `tools/package.ps1` 生成：它把 `release.UpdateFeed` 和
@@ -252,7 +252,56 @@ SyncD 无法删除的账号会使用户数据保持原样，并在程序删除�
 安装器不注册 URL 协议（`nc://`）或文件关联，不读取也不修改官方客户端的任何内容。开机启动项按其启动的
 可执行文件匹配，其他应用的启动项保持不变。
 
+## macOS 应用包与 DMG
+
+从 0.2.0 起，`tools/package-macos.sh --arch arm64` 为运行 macOS 14.4+ 的 Apple Silicon Mac 构建
+`build/package/macos-arm64/Nextcloud MyGo.app` 与 `build/package/Nextcloud-MyGo-<version>-macos-arm64.dmg`
+（附带指向 `/Applications` 的符号链接）：
+
+```text
+Nextcloud MyGo.app/
+  Contents/
+    Info.plist
+    MacOS/
+      Nextcloud-MyGo           UI (CGO_ENABLED=0 arm64)
+      nextcloud-mygo-syncd     SyncD (native arm64)
+    Frameworks/
+      Qt*.framework            thinned to pure arm64, @rpath install names
+      libnextcloudsync.0.dylib, libnextcloud_csync.0.dylib, libqt6keychain.1.dylib,
+      libKF6Archive.6.dylib, libssl.3.dylib, libcrypto.3.dylib, libsqlite3.dylib,
+      libz.1.3.2.dylib, libp11.3.dylib
+    PlugIns/
+      tls/libqopensslbackend.dylib
+      sqldrivers/libqsqlite.dylib
+    Resources/
+      AppIcon.icns, qt.conf, sync-exclude.lst, manifest.json,
+      LICENSE.txt, THIRD_PARTY_NOTICES.md, SOURCE.txt, licenses/
+```
+
+数据文件（`qt.conf`、`sync-exclude.lst`、`manifest.json`、许可证声明）存放在 `Contents/Resources/`，
+保证 `Contents/MacOS/` 仅含 Mach-O 可执行文件，使 `codesign --verify --deep --strict` 完整封装整个应用包。
+通用 Qt 框架与插件会瘦身为纯 `arm64`（`lipo -thin arm64`），并由 `go run ./tools/pkg check -os darwin -arch ARM64 "Nextcloud MyGo.app"`
+逐一检查，拒绝通用/异构 Mach-O、未解析或非系统/Homebrew 动态库依赖、指向包外的 `LC_RPATH`、高于
+`LSMinimumSystemVersion` 的部署目标、越界或损坏的符号链接、`Contents/MacOS/` 中的非可执行文件以及不完整的许可证包。
+
+代码签名在设置 `MACOS_SIGNING_IDENTITY` 时使用该身份（CI 发布中为持久 Apple Development 证书，
+使 macOS 钥匙串信任跨更新保持，但不经 Apple 公证），本地构建与派生仓库则回退为临时签名（`-`）。
+应用内更新将校验后的 `.app` 暂存在 `~/Library/Caches/Nextcloud-MyGo/update/`，在安全点停止 SyncD，
+再启动暂存二进制的 `-apply-update`（`release.ApplyMacUpdate`），等待旧界面退出后原子替换 `.app` 应用包
+（失败时回滚）并重新启动。
+
 ## 已验证
+
+macOS ARM64（Apple Silicon，macOS 27.2.1，Xcode 27.2），2026-12-12（0.2.0）：
+
+- `./tools/package-macos.sh --arch arm64` 以临时签名在 14 秒内构建出 `Nextcloud-MyGo-0.2.0-macos-arm64.dmg`（27.2 MB）：
+  `codesign --verify --deep --strict` 校验通过；`tools/pkg check -os darwin -arch ARM64` 通过全部 24 个 Mach-O 文件
+  （纯原生 ARM64、`minos <= 14.4`、全部动态库与 rpath 均解析到包内或 macOS 系统）；打包后的 `nextcloud-mygo-syncd --version`
+  与 `Contents/Resources/manifest.json` 一致（0.2.0、协议 1.13、Control schema 13）；在 `QT_PLUGIN_PATH=/nonexistent`
+  下针对打包后的 SyncD 运行真实 Unix 域套接字 Go 测试（`internal/syncd` 与 `internal/gui`）全部通过。
+- 单元测试（`internal/release`、`tools/pkg`）验证了 macOS 保留符号链接的签名更新往返、越界符号链接拒绝、跨系统拒绝、
+  `.app` 原子替换与降级/schema 降级拒绝，以及合成 Mach-O 通用/Homebrew/rpath 拒绝。本地尚未验证：GitHub Actions 中的持久
+  Apple Development 签名、Gatekeeper 首次打开提示、从已发布 GitHub release 执行实时应用内更新，以及 macOS 真实服务器同步。
 
 ARM64（ARM64 硬件上的 Windows 11），2026-11-12：
 

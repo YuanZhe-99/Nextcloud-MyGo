@@ -1,13 +1,14 @@
 # 持续集成与发布
 
-公共仓库中的 GitHub Actions 对每次推送和拉取请求在 Windows x64 与 ARM64 上原生构建并测试
-Nextcloud-MyGo，并把 `v*` 标签连同两个安装包发布为 release。除 `GITHUB_TOKEN` 外，只有发布使用一个 secret，
-即为应用内更新签名的 `MYGO_UPDATER_PRIVATE_KEY`；没有任何内容带 Authenticode 签名。
+公共仓库中的 GitHub Actions 对每次推送和拉取请求在 Windows x64、Windows ARM64 与 macOS ARM64 上原生构建并测试
+Nextcloud-MyGo，并把 `v*` 标签连同两个 Windows 安装包和 macOS Apple Silicon 磁盘映像发布为 release。除 `GITHUB_TOKEN`
+外，发布使用 `MYGO_UPDATER_PRIVATE_KEY` 为应用内更新签名，并可选使用 `MACOS_CERT_P12` / `MACOS_CERT_PASSWORD`
+为 macOS 提供持久 Apple Development 代码签名（不经 Apple 公证；Windows 安装包不带 Authenticode 签名）。
 
 | 工作流 | 触发 | 内容 |
 |---|---|---|
 | `.github/workflows/ci.yml` | 每次推送到分支、每个拉取请求、手动触发 | 调用 `build.yml` |
-| `.github/workflows/build.yml` | 由另外两个工作流调用 | 在 `windows-latest`（x64）和 `windows-11-arm`（ARM64）上运行 Go 检查、依赖引导、上游引擎与 SyncD 构建以及快速层；带 `package` 时还生成安装包和许可证包 |
+| `.github/workflows/build.yml` | 由另外两个工作流调用 | 在 `windows-latest`（x64）、`windows-11-arm`（ARM64）和 `macos-latest`（ARM64）上运行 Go 检查、依赖引导、上游引擎与 SyncD 构建以及快速层；带 `package` 时还生成安装包/DMG 和许可证包 |
 | `.github/workflows/release.yml` | 推送 `v*` 标签 | 检查标签，带 `package` 调用 `build.yml`，发布 GitHub release |
 
 ## 运行器
@@ -19,6 +20,13 @@ Nextcloud-MyGo，并把 `v*` 标签连同两个安装包发布为 release。除 
 在 ARM64 上，x64 宿主 Qt 的工具（moc、rcc、lrelease）在运行器的 x64 仿真下运行，与本地构建完全相同；它们的产物不会进入安装包。
 “Cloud Files diagnostics”步骤打印镜像名称和 Cloud Files 微筛选器的状态（`sc query/qc cldflt`、`fltmc`）。Cloud Files
 无法作答时，`SyncDOnDemandContracts` 把其注册用例报告为已跳过（[按需文件](on-demand.md)）。
+
+在 macOS 上，`macos-latest`（Apple Silicon ARM64）通过 Homebrew 补装缺失的 `cmake`、`ninja`、`pkgconf` 或 `sevenzip`，
+运行 `tools/bootstrap-deps-macos.sh`（Qt 6.12.0 通用 SDK、vcpkg `arm64-osx-dynamic` 及以 `MACOSX_DEPLOYMENT_TARGET=14.4`
+编译的原生依赖），构建上游引擎（`tools/build-upstream-macos.sh --mode engine`）与 SyncD（`tools/build-syncd-macos.sh`），
+运行 macOS 快速层（`tools/test-all-macos.sh`）；带 `package` 时将 `AppleWWDRCAG3.cer` 和 `MACOS_CERT_P12` 导入临时钥匙串
+（配置了 secret 时使用，否则回退为临时签名 `-`），构建并检查 `Nextcloud MyGo.app` 与 `Nextcloud-MyGo-<version>-macos-arm64.dmg`
+（`tools/package-macos.sh`、`tools/pkg check -os darwin -arch ARM64`），并在 `always()` 清理步骤中删除临时钥匙串。
 
 ## `build.yml` 的步骤
 
@@ -112,18 +120,20 @@ vcpkg 全部六次端口构建的 ABI 输入相同，ARM64 端口 DLL 逐字节�
 
 推送标签 `vX.Y.Z`（在提交之后，AGENTS.md）会运行 `release.yml`：
 
-1. 标签必须等于 `internal/version/version.go` 中的 `Version` 和 `mygo.json` 中的 `version`。
-2. 在两个架构上带 `package` 运行 `build.yml`：上述全部步骤，然后是安装包、暂存安装包中每个 PE 文件的架构检查
-   （ARM64 Visual C++ 运行时是已接受的 ARM64X 例外，[打包](packaging.md)），以及许可证包。
-   有 secret `MYGO_UPDATER_PRIVATE_KEY`（只传给 Package 步骤）时，每个包还会得到其签名更新
-   `Nextcloud-MyGo-X.Y.Z-<arch>-update.zip` 与 `update-windows-<goarch>.json`（[打包](packaging.md#签名更新)），
-   一并上传。
-3. 一个 GitHub release，附带 `Nextcloud-MyGo-X.Y.Z-arm64-test-setup.exe`、
-   `Nextcloud-MyGo-X.Y.Z-x64-test-setup.exe`、`Nextcloud-MyGo-X.Y.Z-licenses.zip`、存在时两个架构的更新文件
-   （只有一个架构则作业失败），以及覆盖所有这些文件的 `SHA256SUMS`。有更新时它标记为**最新**（已安装的副本从这个
-   release 读取清单），标题注明安装包未做代码签名的测试构建；没有更新时它是**预发布**，标题注明未签名测试构建，
-   已安装的副本无法更新到它。说明中写明安装包没有 Authenticode 签名，因此首次安装时 SmartScreen 会警告，写明是否
-   提供应用内更新，以及服务器层在 CI 之外运行。
+1. 标签必须等于 `internal/version/version.go` 中的 `Version`、`mygo.json` 中的 `version` 以及
+   `backend/CMakeLists.txt` 中的 `project(NextcloudMyGoSyncD VERSION …)`。
+2. 在 Windows x64、Windows ARM64 与 macOS ARM64 上带 `package` 运行 `build.yml`：上述全部步骤，然后是安装包 / `.dmg`、
+   打包产物中每个 PE/Mach-O 文件的架构检查（ARM64 Visual C++ 运行时是已接受的 ARM64X 例外，[打包](packaging.md)），
+   以及许可证包（`tools/licenses.ps1` 与 `tools/licenses-macos.sh`）。
+   有 secret `MYGO_UPDATER_PRIVATE_KEY`（只传给 Package 步骤）时，全部三个目标还会得到其签名更新
+   （`Nextcloud-MyGo-X.Y.Z-<arch>-update.zip` + `update-windows-<goarch>.json` 以及
+   `Nextcloud-MyGo-X.Y.Z-macos-arm64-update.zip` + `update-darwin-arm64.json`，[打包](packaging.md#签名更新)），一并上传。
+3. 一个 GitHub release，附带 `Nextcloud-MyGo-X.Y.Z-arm64-setup.exe`、`Nextcloud-MyGo-X.Y.Z-x64-setup.exe`、
+   `Nextcloud-MyGo-X.Y.Z-macos-arm64.dmg`、`Nextcloud-MyGo-X.Y.Z-licenses.zip`（含 `ARM64`、`x64` 与 `macos-arm64`）、
+   存在时全部三个目标的更新文件（缺少任一目标则作业失败），以及覆盖所有这些文件的 `SHA256SUMS`。有更新时它标记为**最新**
+   （已安装的副本从这个 release 读取清单）；没有更新时它是**预发布**。说明中写明 Windows 安装包没有 Authenticode 签名，
+   macOS 构建使用持久 Apple Development 证书但未经 Apple 公证且 0.2.0 仅提供完整文件同步，写明是否提供应用内更新，以及
+   服务器层在 CI 之外运行。
 
 安装包从不带 Authenticode 签名：没有 Windows 代码签名证书。更新密钥只保存在 GitHub secret 和维护者的离线副本中；
 `tools/pkg sign-update` 从环境变量读取它且从不输出，`mygo build` 从不获得它。

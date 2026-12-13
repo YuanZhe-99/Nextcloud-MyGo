@@ -170,10 +170,10 @@ func (a *App) reviewView(r review) {
 			})
 		}
 		if d.RemoteDeletes > 0 {
-			direction("rv-remote", icMonitor, icCloud, L.ThisPC(), r.host, L.ReviewWouldDeleteServer(d.RemoteDeletes))
+			direction("rv-remote", icMonitor, icCloud, platformText(L.ThisPC, L.ThisMac), r.host, L.ReviewWouldDeleteServer(d.RemoteDeletes))
 		}
 		if d.LocalDeletes > 0 {
-			direction("rv-local", icCloud, icMonitor, r.host, L.ThisPC(), L.ReviewWouldDeletePC(d.LocalDeletes))
+			direction("rv-local", icCloud, icMonitor, r.host, platformText(L.ThisPC, L.ThisMac), L.ReviewWouldDeletePC(d.LocalDeletes))
 		}
 		if len(d.Groups) > 0 {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "control.h"
 #include "namespace.h"
-#include "platform/windows/ondemand.h"
+#include "platform/ondemand.h"
 #include "root.h"
 #include "switch_state.h"
 #include <QCoreApplication>
@@ -257,6 +257,16 @@ void Control::attachFolder(const QString &id) {
   if (runtime_->contains(id))
     throw std::logic_error("Folder already has a runtime");
   const auto account = q.value(0).toString();
+  auto excludePath =
+      QCoreApplication::applicationDirPath() + "/sync-exclude.lst";
+#ifdef __APPLE__
+  if (!QFileInfo::exists(excludePath)) {
+    const auto bundled = QCoreApplication::applicationDirPath() +
+                         "/../Resources/sync-exclude.lst";
+    if (QFileInfo::exists(bundled))
+      excludePath = bundled;
+  }
+#endif
   EngineAdapter::Binding binding{canonicalServer(q.value(1).toString()),
                                  q.value(2).toString(),
                                  q.value(3).toString(),
@@ -264,8 +274,7 @@ void Control::attachFolder(const QString &id) {
                                  q.value(5).toString(),
                                  q.value(6).toString(),
                                  q.value(7).toString(),
-                                 QCoreApplication::applicationDirPath() +
-                                     "/sync-exclude.lst",
+                                 excludePath,
                                  q.value(8).toString(),
                                  q.value(9).toString()};
   const bool paused = q.value(10).toBool();

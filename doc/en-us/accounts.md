@@ -2,8 +2,9 @@
 
 ## Ownership and storage
 
-SyncD owns Login Flow v2 tokens in memory and stores application passwords only in Windows
-Credential Manager. A durable `creating` account reserves its UUID and credential reference before
+SyncD owns Login Flow v2 tokens in memory and stores application passwords only in the OS native
+credential store: Windows Credential Manager on Windows and Keychain Services (`kSecClassGenericPassword`,
+service `Nextcloud-MyGo`) on macOS. A durable `creating` account reserves its UUID and credential reference before
 the secret is written. Only a verified user UID and DAV collection root identity can make it ready.
 Interrupted creating accounts are cleaned on restart; credential cleanup failure stops startup rather
 than forgetting an orphan. Neither the UI nor the Control DB receives an application password.

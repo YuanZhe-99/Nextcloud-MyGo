@@ -2,7 +2,8 @@
 
 ## Contract
 
-Protocol 1.13 uses JSON-RPC 2.0 over a local Named Pipe: a four-byte little-endian length followed
+Protocol 1.13 uses JSON-RPC 2.0 over a local Named Pipe on Windows or a per-user Unix domain socket on
+macOS: a four-byte little-endian length followed
 by UTF-8 JSON, at most 1 MiB and 64 nested containers. Duplicate object keys are invalid.
 `protocol/contract.json` records methods and capability gates. `protocol/fixtures.json` is shared
 by Go and C++ contract tests. The wire projection uses lower-camel-case field names.
@@ -298,12 +299,17 @@ after a new daemon boot. The standalone switch guard is not yet connected to lib
 
 Overlapped Win32 pipes reject remote clients, restrict access to the logon SID, omit client
 instance-creation rights and reserve the first instance. Both peers check user and session identity;
-the Go client additionally checks the server executable path. One UI connection is served at a time;
-the sole pipe instance remains reserved across reconnects, with bounded output queues and stalled-I/O
+the Go client additionally checks the server executable path. On macOS, SyncD listens on an exclusive
+Unix domain socket at `~/Library/Caches/Nextcloud-MyGo/<sha256(profile)[:16]>-v1.sock` (`0700`
+directory, `0600` socket, exclusive `.lock` file plus live-listener probe), authenticates peers with
+`getpeereid` and `LOCAL_PEERPID`, and the Go client verifies directory/socket ownership, peer euid
+(`LOCAL_PEERCRED`), and canonical server executable path (`LOCAL_PEERPID` + `proc_pidpath`). One UI
+connection is served at a time;
+the sole listener instance remains reserved across reconnects, with bounded output queues and stalled-I/O
 deadlines. A connection that ends, however and whenever, frees the instance within one poll (10 ms):
 a read or write that fails at the call counts as no I/O in flight, so the disconnect never waits for
 it, and a dropped client's unread requests are never dispatched. The frontend starts its sibling
-`nextcloud-mygo-syncd.exe` once when absent. `NEXTCLOUD_MYGO_MOCK=1` explicitly selects demo mode.
+`nextcloud-mygo-syncd` (`nextcloud-mygo-syncd.exe` on Windows) once when absent. `NEXTCLOUD_MYGO_MOCK=1` explicitly selects demo mode.
 
 ## Verification
 

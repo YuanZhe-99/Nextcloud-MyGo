@@ -335,7 +335,7 @@ func (a *App) setupSignIn() {
 	})
 	ui.Row().Style(s.Gap(8), s.Align(s.Start)).Children(func() {
 		ui.Icon(icKey).Style(s.Width(14), s.Height(14), s.TextColor(p.muted), s.Margin(2, 0, 0, 0))
-		muted(L.SignInFoot(), fontSmall).Style(s.Wrap(true), s.Grow(1), s.MinWidth(0))
+		muted(platformText(L.SignInFoot, L.SignInFootMac), fontSmall).Style(s.Wrap(true), s.Grow(1), s.MinWidth(0))
 	})
 	a.setupFoot(func() {
 		id := a.setup.login.ID
@@ -563,7 +563,7 @@ func (a *App) setupStart() {
 	}
 	setupTitle(L.SetupStartTitle(), L.SetupStartBody(n, accountName(acc)))
 	card().Style(s.Width(s.Fill), s.Overflow(s.Clip)).Children(func() {
-		switchRow("setup-login", icPower, L.StartAtSignIn(), L.StartAtSignInHint(), st.atLogin, true)
+		switchRow("setup-login", icPower, platformText(L.StartAtSignIn, L.StartAtSignInMac), L.StartAtSignInHint(), st.atLogin, true)
 		switchRow("setup-notify", icBell, L.NotifyMe(), L.NotifyMeHint(), st.notify, false)
 	})
 	ui.Row().Style(s.Width(s.Fill), s.Gap(14), s.Padding(14, 16), s.Radius(radiusCard), s.Background(p.subtle)).Children(func() {
@@ -684,7 +684,7 @@ var languageTags = []string{"", "en", "zh-Hans"}
 
 // languageSelect chooses the interface's language; empty follows Windows.
 func (a *App) languageSelect(key string) {
-	names := []string{L.FollowWindows(), "English", "简体中文"}
+	names := []string{platformText(L.FollowWindows, L.FollowMac), "English", "简体中文"}
 	cur := names[0]
 	for i, t := range languageTags {
 		if t == a.prefs.Language {

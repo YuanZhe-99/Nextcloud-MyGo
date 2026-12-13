@@ -1,3 +1,4 @@
+#ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -5,9 +6,17 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#else
+#include <csignal>
+#include <cstdlib>
+#include <limits.h>
+#include <mach-o/dyld.h>
+#include <string>
+#include <sys/stat.h>
+#endif
 
 #include "control.h"
-#include "pipe_windows.h"
+#include "pipe_server.h"
 #include "startup.h"
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -25,6 +34,7 @@ namespace {
 /// Notes: an installed layout is recognized by the qt.conf the stager writes
 /// beside the executable; a development build has none and keeps the
 /// developer's PATH and QT_PLUGIN_PATH. Runs before any library is loaded.
+#ifdef _WIN32
 void restrictLoading() {
   wchar_t path[MAX_PATH * 4]{};
   const auto length = GetModuleFileNameW(nullptr, path, MAX_PATH * 4);
@@ -43,6 +53,30 @@ void restrictLoading() {
   SetEnvironmentVariableW(L"QT_PLUGIN_PATH", nullptr);
   _wputenv_s(L"QT_PLUGIN_PATH", L"");
 }
+#else
+void restrictLoading() {
+  uint32_t size = 0;
+  _NSGetExecutablePath(nullptr, &size);
+  if (size == 0)
+    return;
+  std::string path(size, '\0');
+  if (_NSGetExecutablePath(path.data(), &size) != 0)
+    return;
+  path.resize(std::strlen(path.c_str()));
+  const auto slash = path.find_last_of('/');
+  if (slash == std::string::npos)
+    return;
+  const auto dir = path.substr(0, slash + 1);
+  struct stat st {};
+  if (::stat((dir + "qt.conf").c_str(), &st) != 0 &&
+      ::stat((dir + "../Resources/qt.conf").c_str(), &st) != 0)
+    return;
+  // An installed app bundle ships Contents/Resources/qt.conf and its own Qt
+  // plugins; ignore inherited plugin paths from the environment.
+  ::unsetenv("QT_PLUGIN_PATH");
+  ::unsetenv("QT_QPA_PLATFORM_PLUGIN_PATH");
+}
+#endif
 } // namespace
 
 /// main owns a per-user SyncD profile and establishes authenticated IPC before
@@ -50,11 +84,15 @@ void restrictLoading() {
 /// Notes: `--version` prints this build's version, protocol and Control
 /// schema as one JSON line and starts nothing (packaging.md).
 int main(int argc, char **argv) {
+#ifdef _WIN32
   // A plugin or DLL that cannot load later fails the call, never with a modal
   // system error box in a background process (its own imports are resolved
   // before main; the parent's inherited error mode covers those).
   SetErrorMode(GetErrorMode() | SEM_FAILCRITICALERRORS |
                SEM_NOOPENFILEERRORBOX);
+#else
+  std::signal(SIGPIPE, SIG_IGN);
+#endif
   restrictLoading();
   if (argc == 2 && std::strcmp(argv[1], "--version") == 0) {
     std::printf("{\"version\":\"%s\",\"protocol\":{\"major\":1,\"minor\":%d},"

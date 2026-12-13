@@ -179,7 +179,7 @@ func (d artPainter) computer(x, y float32) {
 	m := computerModel(artPlatform)
 	m.draw(d.p, x, y)
 	d.p.FillPath((&ui.Path{}).Circle(x+m.led[0], y+m.led[1], 2.4), artLED)
-	d.text(x, 450, L.ThisPC(), 13, 600, d.col.text)
+	d.text(x, 450, platformText(L.ThisPC, L.ThisMac), 13, 600, d.col.text)
 }
 
 // scene draws the step: the three ways to the same server at first; the

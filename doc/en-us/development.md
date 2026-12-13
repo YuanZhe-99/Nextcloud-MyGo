@@ -7,6 +7,10 @@
 - Windows: Visual Studio 2026 (or its Build Tools) with the C++ tools for ARM64 and x64 and the
   Windows SDK; CMake and Ninja. M0 chooses their versions, together with Qt and the other native
   dependencies, and `build-lock.json` records what each build used.
+- macOS (Apple Silicon, macOS 14.4+): Xcode Command Line Tools (Apple Clang), Homebrew `cmake`,
+  `ninja`, `pkgconf`, and `sevenzip` (`7zz`). `tools/bootstrap-deps-macos.sh` assembles Qt 6.12.0,
+  vcpkg (`arm64-osx-dynamic`) and native dependencies into `.dev/deps` at the exact versions in
+  `build-lock.json`.
 
 ## Commands
 
@@ -46,6 +50,17 @@ profile and removes everything again; it refuses to run over an existing install
 between two versions, build a second package with `tools/package.ps1 -Arch ARM64 -TestVersion 0.1.1`
 (its own SyncD tree; committed version files stay unchanged) and pass it as `-UpgradeTo`. See
 [packaging](packaging.md).
+
+On macOS ARM64, the matching entry points are:
+
+```bash
+./tools/bootstrap-deps-macos.sh --arch arm64
+./tools/build-upstream-macos.sh --arch arm64 --mode engine
+./tools/build-syncd-macos.sh --arch arm64
+./tools/test-all-macos.sh
+./tools/package-macos.sh --arch arm64
+go run ./tools/pkg check -os darwin -arch ARM64 "build/package/macos-arm64/Nextcloud MyGo.app"
+```
 
 M0's upstream-only build entry point is `tools/build-upstream.ps1`. From PowerShell, pass
 `-Architecture ARM64` (or `x64`), `-Mode engine` (or `tests`), `-QtPrefix`, `-QtHostPrefix` and

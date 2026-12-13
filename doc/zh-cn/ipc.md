@@ -2,7 +2,7 @@
 
 ## 契约
 
-协议 1.13 在本地 Named Pipe 上传输 JSON-RPC 2.0：四字节小端长度后跟 UTF-8 JSON，
+协议 1.13 在 Windows 本地 Named Pipe 或 macOS 当前用户 Unix 域套接字上传输 JSON-RPC 2.0：四字节小端长度后跟 UTF-8 JSON，
 最多 1 MiB、64 层嵌套容器。重复对象键无效。`protocol/contract.json` 记录方法及能力门槛。
 `protocol/fixtures.json` 由 Go 和 C++ 契约测试共享。线上状态投影使用小驼峰字段名。
 夹具的 `valid` 表示 JSON 边界接受与否；RPC 消息外形与方法校验单独测试。
@@ -233,11 +233,15 @@ Control 数据库每分钟增长约 2 MB（`syncd_contract_tests` 中的 `testOu
 
 重叠 Win32 管道拒绝远程客户端，将访问限制到登录 SID，去除客户端创建实例权限，
 并保留首实例。双方均检查用户和会话身份；Go 客户端另检查服务端可执行文件路径。
-每次服务一个界面连接；唯一管道实例在重连期间保持保留，输出队列有界，停滞 I/O 有截止时间。
+在 macOS 上，SyncD 在 `~/Library/Caches/Nextcloud-MyGo/<sha256(profile)[:16]>-v1.sock` 监听独占的
+Unix 域套接字（`0700` 目录、`0600` 套接字、独占 `.lock` 文件加存活监听探测），通过 `getpeereid` 和
+`LOCAL_PEERPID` 验证对端；Go 客户端另检查目录和套接字归属、对端 euid（`LOCAL_PEERCRED`）及服务端
+规范可执行文件路径（`LOCAL_PEERPID` + `proc_pidpath`）。
+每次服务一个界面连接；唯一监听实例在重连期间保持保留，输出队列有界，停滞 I/O 有截止时间。
 无论连接以何种方式、在何时结束，实例都会在一次轮询（10 ms）内释放：调用时即失败的读或写
 视为没有进行中的 I/O，断开连接从不等待它；被断开客户端尚未处理的请求也绝不会被分派。
 前端在守护进程不存在时尝试启动一次
-同目录的 `nextcloud-mygo-syncd.exe`。`NEXTCLOUD_MYGO_MOCK=1` 显式选择演示模式。
+同目录的 `nextcloud-mygo-syncd`（Windows 为 `nextcloud-mygo-syncd.exe`）。`NEXTCLOUD_MYGO_MOCK=1` 显式选择演示模式。
 
 ## 验证
 

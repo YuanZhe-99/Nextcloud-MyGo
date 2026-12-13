@@ -3,7 +3,7 @@
 
 #include "control.h"
 #include "network_tunnel.h"
-#include "pipe_windows.h"
+#include "pipe_server.h"
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>

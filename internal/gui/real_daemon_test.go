@@ -1,3 +1,5 @@
+//go:build windows || darwin
+
 package gui
 
 import (
@@ -8,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -49,7 +52,16 @@ func startReal(t *testing.T, ctx context.Context) *realApp {
 	_, _ = rand.Read(b)
 	profile := fmt.Sprintf("gui-test-%x", b)
 	hash := sha256.Sum256([]byte(profile))
-	dir := filepath.Join(os.Getenv("LOCALAPPDATA"), "Nextcloud-MyGo", "syncd", fmt.Sprintf("%x", hash[:12]))
+	var base string
+	if runtime.GOOS == "windows" {
+		base = os.Getenv("LOCALAPPDATA")
+	} else {
+		base, err = os.UserConfigDir()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	dir := filepath.Join(base, "Nextcloud-MyGo", "syncd", fmt.Sprintf("%x", hash[:12]))
 	t.Cleanup(func() { testprofile.Remove(t, dir, exe) })
 
 	cmd := exec.CommandContext(ctx, exe, "--profile", profile)

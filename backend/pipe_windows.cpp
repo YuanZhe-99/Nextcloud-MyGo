@@ -2,7 +2,7 @@
 #define NOMINMAX
 #include <windows.h>
 #include <sddl.h>
-#include "pipe_windows.h"
+#include "pipe_server.h"
 #include "wire.h"
 #include <QCoreApplication>
 #include <QCryptographicHash>

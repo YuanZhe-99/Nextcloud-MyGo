@@ -6,6 +6,9 @@
   使用其最新标签。
 - Windows：Visual Studio 2026（或其 Build Tools），含 ARM64 与 x64 的 C++ 工具及 Windows SDK；CMake 与
   Ninja。M0 选定它们以及 Qt 和其他原生依赖的版本，`build-lock.json` 记录每次构建实际使用的版本。
+- macOS（Apple Silicon，macOS 14.4+）：Xcode 命令行工具（Apple Clang）、Homebrew 的 `cmake`、`ninja`、
+  `pkgconf` 与 `sevenzip`（`7zz`）。`tools/bootstrap-deps-macos.sh` 按 `build-lock.json` 记录的精确版本
+  将 Qt 6.12.0、vcpkg（`arm64-osx-dynamic`）和原生依赖组装到 `.dev/deps`。
 
 ## 命令
 
@@ -42,6 +45,17 @@ ARM64 <package dir>` 重新运行架构检查。`tools/package-smoke.ps1 -Setup 
 为当前用户真实安装、重装和卸载该包，并再次删除所有内容；已有安装时拒绝运行。要测试两个版本之间的升级，
 用 `tools/package.ps1 -Arch ARM64 -TestVersion 0.1.1` 构建第二个安装包（使用自己的 SyncD 构建树；已提交的
 版本文件保持不变），并将其作为 `-UpgradeTo` 传入。见[打包](packaging.md)。
+
+在 macOS ARM64 上，对应的入口命令为：
+
+```bash
+./tools/bootstrap-deps-macos.sh --arch arm64
+./tools/build-upstream-macos.sh --arch arm64 --mode engine
+./tools/build-syncd-macos.sh --arch arm64
+./tools/test-all-macos.sh
+./tools/package-macos.sh --arch arm64
+go run ./tools/pkg check -os darwin -arch ARM64 "build/package/macos-arm64/Nextcloud MyGo.app"
+```
 
 M0 的仅上游构建入口为 `tools/build-upstream.ps1`。在 PowerShell 中传入
 `-Architecture ARM64`（或 `x64`）、`-Mode engine`（或 `tests`）、`-QtPrefix`、`-QtHostPrefix`

@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
+#ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#else
+#include <sys/stat.h>
+#endif
 
 #include "control.h"
 #include "startup.h"
@@ -580,12 +584,19 @@ void receiptImport() {
     require(query.exec("DELETE FROM operations"),
             "receipt conflict fixture cleanup failed");
     query.finish();
+#ifdef _WIN32
     const auto held = CreateFileW(
         reinterpret_cast<LPCWSTR>(path.utf16()), GENERIC_READ,
         FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
     require(held != INVALID_HANDLE_VALUE,
             "receipt delete-failure fixture open failed");
     try {
+#else
+    const auto pathUtf8 = path.toUtf8();
+    require(::chflags(pathUtf8.constData(), UF_IMMUTABLE) == 0,
+            "receipt delete-failure fixture lock failed");
+    try {
+#endif
       {
         Control diagnostic(root.filePath("control.sqlite"),
                            Control::StartupMode::DatabaseUnavailable, &startup);
@@ -608,11 +619,20 @@ void receiptImport() {
                   query.next() && query.value(0).toInt() == 2,
               "delete-failure retry duplicated or lost imported receipts");
       query.finish();
+#ifdef _WIN32
     } catch (...) {
       CloseHandle(held);
       throw;
     }
     CloseHandle(held);
+#else
+    } catch (...) {
+      ::chflags(pathUtf8.constData(), 0);
+      throw;
+    }
+    require(::chflags(pathUtf8.constData(), 0) == 0,
+            "receipt delete-failure fixture unlock failed");
+#endif
     startup.importDiagnosticStop(db);
     require(!QFile::exists(path),
             "retry after delete denial did not retire the fully imported file");

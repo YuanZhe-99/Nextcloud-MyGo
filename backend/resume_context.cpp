@@ -5,7 +5,13 @@
 #include <QSqlQuery>
 #include <QUuid>
 #include <QVariant>
+#ifdef _WIN32
 #include <windows.h>
+#else
+#include <QFileInfo>
+#include <cerrno>
+#include <sys/stat.h>
+#endif
 
 namespace {
 /// relativeFile rejects origin-bearing and escaping paths before upstream can
@@ -67,12 +73,29 @@ QString portable(QSqlDatabase db) {
 } // namespace
 
 QString resumeContextError(const QString &journalPath, bool endpointChanged) {
+#ifdef _WIN32
   const auto attributes =
       GetFileAttributesW(reinterpret_cast<LPCWSTR>(journalPath.utf16()));
   if (attributes == INVALID_FILE_ATTRIBUTES)
     return GetLastError() == ERROR_FILE_NOT_FOUND ? QString{} : "JOURNAL_ERROR";
   if (attributes & FILE_ATTRIBUTE_DIRECTORY)
     return "JOURNAL_ERROR";
+#else
+  struct stat st {};
+  const auto utf8 = journalPath.toUtf8();
+  if (::lstat(utf8.constData(), &st) != 0) {
+    if (errno != ENOENT)
+      return "JOURNAL_ERROR";
+    const auto parent = QFileInfo(journalPath).path().toUtf8();
+    struct stat parentSt {};
+    if (parent.isEmpty() || ::stat(parent.constData(), &parentSt) != 0 ||
+        !S_ISDIR(parentSt.st_mode))
+      return "JOURNAL_ERROR";
+    return {};
+  }
+  if (S_ISDIR(st.st_mode))
+    return "JOURNAL_ERROR";
+#endif
   const auto name = QUuid::createUuid().toString(QUuid::WithoutBraces);
   auto db = QSqlDatabase::addDatabase("QSQLITE", name);
   db.setDatabaseName(journalPath);

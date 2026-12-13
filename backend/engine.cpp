@@ -10,7 +10,7 @@
 #include "deletion.h"
 #include "login.h"
 #include "namespace.h"
-#include "platform/windows/ondemand.h"
+#include "platform/ondemand.h"
 #include "request_lifetime.h"
 #include "resume_context.h"
 #include "root.h"

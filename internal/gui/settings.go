@@ -48,7 +48,7 @@ type settingDef struct {
 var settingsIndex = []settingDef{
 	{spGeneral, func() string { return L.Language() + " " + L.LanguageHint() }},
 	{spGeneral, func() string { return L.Appearance() + " " + L.ThemeDark() + " " + L.ThemeLight() }},
-	{spGeneral, func() string { return L.OpenAtSignIn() + " " + L.OpenAtSignInHint() }},
+	{spGeneral, func() string { return L.OpenAtSignIn() + " " + platformText(L.OpenAtSignInHint, L.OpenAtSignInHintMac) }},
 	{spGeneral, func() string { return L.StartInTray() + " " + L.StartInTrayHint() }},
 	{spGeneral, func() string { return L.CloseButton() + " " + L.CloseButtonHint() }},
 	{spGeneral, func() string { return L.AddAnotherAccount() }},
@@ -187,7 +187,7 @@ func (a *App) settingsNav() {
 			group(L.GroupPreferences())
 			item(spGeneral, icGear, false)
 			item(spNotifications, icBell, false)
-			group(L.GroupThisPC())
+			group(platformText(L.GroupThisPC, L.ThisMac))
 			item(spSync, icDrive, false)
 			item(spNetwork, icGlobe, false)
 			item(spDiagnostics, icLog, false)
@@ -208,7 +208,7 @@ func (a *App) settingsPageView() {
 	}
 	switch a.settings.page {
 	case spNotifications:
-		head(L.NotificationsAbout())
+		head(platformText(L.NotificationsAbout, L.NotificationsAboutMac))
 		a.notificationsPage()
 	case spSync:
 		head(L.SyncAbout())
@@ -278,7 +278,7 @@ func section(title string, build func(r *rows)) {
 func (a *App) generalPage() {
 	section(L.SectionLanguageLook(), func(r *rows) {
 		r.row("set-lang", icLanguage, L.Language(), L.LanguageHint(), func() { a.languageSelect("set-lang-sel") })
-		r.row("set-theme", icContrast, L.Appearance(), L.AppearanceHint(), func() {
+		r.row("set-theme", icContrast, L.Appearance(), platformText(L.AppearanceHint, L.AppearanceHintMac), func() {
 			themes := []string{"system", "light", "dark"}
 			cur := 0
 			for i, t := range themes {
@@ -308,7 +308,7 @@ func (a *App) generalPage() {
 		})
 	})
 	section(L.SectionStartClose(), func(r *rows) {
-		r.row("set-login", icPower, L.OpenAtSignIn(), L.OpenAtSignInHint(), func() {
+		r.row("set-login", icPower, L.OpenAtSignIn(), platformText(L.OpenAtSignInHint, L.OpenAtSignInHintMac), func() {
 			// The switch starts from Windows' Run entry, and goes back to it
 			// when it could not be changed, saying so.
 			on := ui.NewSignal(a.openAtLogin())

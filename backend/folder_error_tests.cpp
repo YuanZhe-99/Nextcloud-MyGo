@@ -16,8 +16,9 @@
 #include <cstdio>
 #include <stdexcept>
 #ifdef SYNCD_WITH_ENGINE
-#include "platform/windows/ondemand.h"
+#include "platform/ondemand.h"
 #include <QScopeGuard>
+#ifdef _WIN32
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
@@ -25,6 +26,7 @@
 #include <winternl.h>
 
 #include <cfapi.h>
+#endif
 #endif
 
 #ifdef SYNCD_WITH_ENGINE
@@ -485,6 +487,11 @@ void availabilityChanges() {
 /// Side effects: one fixture secret per case in the current user's vault and
 /// sync roots of its own, all removed again, also on failure.
 void conversionStates(const QString &name) {
+#ifndef _WIN32
+  std::printf("SKIP conversion %s: on-demand files unavailable on this platform\n",
+              qPrintable(name));
+  return;
+#else
   if (!OnDemandRoot::available()) {
     std::printf("SKIP conversion %s: Cloud Files unavailable here\n",
                 qPrintable(name));
@@ -637,6 +644,7 @@ void conversionStates(const QString &name) {
     foreign = false;
     expect(start(), "onDemand", "converted", "");
   }
+#endif
 }
 #endif
 } // namespace
