@@ -2,9 +2,11 @@ package testprofile
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -41,12 +43,12 @@ func Remove(t testing.TB, dir, exe string) {
 		return
 	}
 	for _, h := range held {
-		if strings.EqualFold(filepath.Clean(h), filepath.Clean(exe)) {
-			t.Errorf("%v: still held by a running daemon %s", err, h)
+		if strings.EqualFold(filepath.Clean(h.path), filepath.Clean(exe)) {
+			t.Errorf("%v: still held by a running daemon %s (%s)", err, h.path, h.status)
 			return
 		}
 	}
-	t.Logf("profile left behind: %v (held by %q)", err, held)
+	t.Logf("profile left behind: %v (held by %+v)", err, held)
 }
 
 // removeTree deletes a directory tree bottom-up by path, without following
@@ -98,12 +100,21 @@ type rmProcessInfo struct {
 	Restartable      int32
 }
 
+// holder identifies one process that the Restart Manager reports holding a locked file.
+type holder struct {
+	pid    uint32
+	path   string
+	status string
+}
+
 // holders lists the processes that have file open, by image path where it can be read, through the
 // Restart Manager.
-func holders(file string) ([]string, error) {
+func holders(file string) ([]holder, error) {
 	var session uint32
 	key := make([]uint16, 33) // CCH_RM_SESSION_KEY + 1
-	if r, _, _ := rmStartSession.Call(uintptr(unsafe.Pointer(&session)), 0, uintptr(unsafe.Pointer(&key[0]))); r != 0 {
+	r, _, _ := rmStartSession.Call(uintptr(unsafe.Pointer(&session)), 0, uintptr(unsafe.Pointer(&key[0])))
+	runtime.KeepAlive(key)
+	if r != 0 {
 		return nil, windows.Errno(r)
 	}
 	defer rmEndSession.Call(uintptr(session))
@@ -111,7 +122,9 @@ func holders(file string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	if r, _, _ := rmRegisterResources.Call(uintptr(session), 1, uintptr(unsafe.Pointer(&name)), 0, 0, 0, 0); r != 0 {
+	r, _, _ = rmRegisterResources.Call(uintptr(session), 1, uintptr(unsafe.Pointer(&name)), 0, 0, 0, 0)
+	runtime.KeepAlive(name)
+	if r != 0 {
 		return nil, windows.Errno(r)
 	}
 	infos := make([]rmProcessInfo, 16)
@@ -120,6 +133,7 @@ func holders(file string) ([]string, error) {
 		n := uint32(len(infos))
 		r, _, _ := rmGetList.Call(uintptr(session), uintptr(unsafe.Pointer(&needed)), uintptr(unsafe.Pointer(&n)),
 			uintptr(unsafe.Pointer(&infos[0])), uintptr(unsafe.Pointer(&reasons)))
+		runtime.KeepAlive(infos)
 		if windows.Errno(r) == windows.ERROR_MORE_DATA {
 			infos = make([]rmProcessInfo, needed+4)
 			continue
@@ -127,23 +141,39 @@ func holders(file string) ([]string, error) {
 		if r != 0 {
 			return nil, windows.Errno(r)
 		}
-		var out []string
+		var out []holder
 		for _, p := range infos[:n] {
-			out = append(out, imagePath(p))
+			out = append(out, describeHolder(p))
 		}
 		return out, nil
 	}
 }
 
-// imagePath is the process's executable path, or the name the Restart Manager gave it.
-func imagePath(p rmProcessInfo) string {
-	if h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, p.PID); err == nil {
-		defer windows.CloseHandle(h)
-		buf := make([]uint16, windows.MAX_LONG_PATH)
-		size := uint32(len(buf))
-		if windows.QueryFullProcessImageName(h, 0, &buf[0], &size) == nil {
-			return windows.UTF16ToString(buf[:size])
+// describeHolder returns the process's executable path and live/exited status for diagnostics.
+func describeHolder(p rmProcessInfo) holder {
+	const stillActive = 259
+	h := holder{
+		pid:    p.PID,
+		path:   windows.UTF16ToString(p.AppName[:]),
+		status: fmt.Sprintf("pid %d", p.PID),
+	}
+	proc, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, p.PID)
+	if err != nil {
+		return h
+	}
+	defer windows.CloseHandle(proc)
+	buf := make([]uint16, windows.MAX_LONG_PATH)
+	size := uint32(len(buf))
+	if windows.QueryFullProcessImageName(proc, 0, &buf[0], &size) == nil {
+		h.path = windows.UTF16ToString(buf[:size])
+	}
+	var code uint32
+	if windows.GetExitCodeProcess(proc, &code) == nil {
+		if code == stillActive {
+			h.status = fmt.Sprintf("pid %d, active", p.PID)
+		} else {
+			h.status = fmt.Sprintf("pid %d, exited %#x", p.PID, code)
 		}
 	}
-	return windows.UTF16ToString(p.AppName[:])
+	return h
 }

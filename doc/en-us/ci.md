@@ -29,7 +29,9 @@ registration cases as skipped ([on-demand](on-demand.md#verification)).
 
 On macOS, `macos-latest` (Apple Silicon ARM64) installs any missing `cmake`, `ninja`, `pkgconf` or
 `sevenzip` via Homebrew, runs `tools/bootstrap-deps-macos.sh` (Qt 6.12.0 universal SDK, vcpkg
-`arm64-osx-dynamic`, and native dependencies compiled with `MACOSX_DEPLOYMENT_TARGET=14.4`), builds
+`arm64-osx-dynamic`, and native dependencies compiled with `MACOSX_DEPLOYMENT_TARGET=14.4` while
+ignoring `/opt/homebrew` and `/usr/local` prefixes and disabling KArchive's optional host codecs so
+no unrecorded Homebrew dylib can link into the bundle), builds
 the upstream engine (`tools/build-upstream-macos.sh --mode engine`) and SyncD
 (`tools/build-syncd-macos.sh`), runs the macOS fast tier (`tools/test-all-macos.sh`), and with
 `package` imports `AppleWWDRCAG3.cer` and `MACOS_CERT_P12` into a temporary keychain (when configured,

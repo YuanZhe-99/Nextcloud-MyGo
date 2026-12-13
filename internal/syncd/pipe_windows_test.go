@@ -20,7 +20,8 @@ import (
 	"github.com/YuanZhe-99/Nextcloud-MyGo/internal/testprofile"
 )
 
-// realDaemon starts the compiled daemon on a fresh profile; cleanup kills it and removes the profile.
+// realDaemon starts the compiled daemon on a fresh profile; cleanup stops any daemon the test
+// did not shut down cleanly and removes the profile.
 // Side effects: one uniquely named local profile; no account, credential or server request.
 func realDaemon(t *testing.T, ctx context.Context, name string) (profile, exe string, start func() *exec.Cmd) {
 	t.Helper()
@@ -41,7 +42,18 @@ func realDaemon(t *testing.T, ctx context.Context, name string) (profile, exe st
 		if err := cmd.Start(); err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(func() { _ = cmd.Process.Kill(); _ = cmd.Wait() })
+		t.Cleanup(func() {
+			if cmd.ProcessState != nil {
+				return
+			}
+			_ = cmd.Process.Kill()
+			if err := cmd.Wait(); err != nil {
+				var exitErr *exec.ExitError
+				if !errors.As(err, &exitErr) && !errors.Is(err, context.Canceled) {
+					t.Logf("daemon cleanup wait: %v", err)
+				}
+			}
+		})
 		return cmd
 	}
 	return profile, exe, start
@@ -241,6 +253,25 @@ func (p *rawPipe) negotiate(t *testing.T) pipeState {
 	}
 }
 
+// shutdown stops daemon cleanly over this negotiated raw pipe and waits for it to exit so
+// daemon.lock and control.sqlite are released before profile removal.
+func (p *rawPipe) shutdown(t *testing.T, daemon *exec.Cmd) {
+	t.Helper()
+	p.send(t, request("stop", "daemon.shutdown", map[string]any{"operationKey": operationKey(), "reason": "user"}))
+	var stop operation
+	if m := p.reply(t, "stop", nil); m.Error != nil || json.Unmarshal(m.Result, &stop) != nil {
+		t.Fatalf("shutdown refused: %+v", m)
+	}
+	// Reading the stop's receipt lets it end the process; the daemon may already be closing the pipe.
+	_ = writeBy(p.conn, request("stop-status", "operations.get", map[string]any{"operationId": stop.ID}), time.Now().Add(15*time.Second))
+	if !p.closed(15 * time.Second) {
+		t.Fatal("explicit stop did not end the connection")
+	}
+	if err := daemon.Wait(); err != nil {
+		t.Fatalf("explicit stop: %v", err)
+	}
+}
+
 // pause builds a settings.update request with an explicit key and expected revision.
 func pause(id, key, revision string, paused bool) []byte {
 	return request(id, "settings.update", map[string]any{"operationKey": key, "expectedRevision": revision, "allPaused": paused})
@@ -333,10 +364,12 @@ func TestRealPipeFramingR08R12(t *testing.T) {
 		t.Fatal("a never-completed frame held the pipe past its stall deadline")
 	}
 	t.Logf("half frame dropped after %.1f s", time.Since(started).Seconds())
-	dialRaw(t, ctx, profile, exe, true).negotiate(t)
+	last := dialRaw(t, ctx, profile, exe, true)
+	last.negotiate(t)
 	if daemon.ProcessState != nil {
 		t.Fatal("daemon exited during malformed input")
 	}
+	last.shutdown(t, daemon)
 }
 
 // TestRealPipeReplayR10R11R14 checks protocol negotiation and operation keys on the compiled daemon:
@@ -409,20 +442,8 @@ func TestRealPipeReplayR10R11R14(t *testing.T) {
 	}
 
 	// The receipt survives an explicit stop and a new boot.
-	p.send(t, request("stop", "daemon.shutdown", map[string]any{"operationKey": operationKey(), "reason": "user"}))
-	var stop operation
-	if m := p.reply(t, "stop", nil); m.Error != nil || json.Unmarshal(m.Result, &stop) != nil {
-		t.Fatalf("shutdown refused: %+v", m)
-	}
-	// Reading the stop's receipt lets it end the process; the daemon may already be closing the pipe.
-	_ = writeBy(p.conn, request("stop-status", "operations.get", map[string]any{"operationId": stop.ID}), time.Now().Add(15*time.Second))
-	if !p.closed(15 * time.Second) {
-		t.Fatal("explicit stop did not end the connection")
-	}
-	if err := daemon.Wait(); err != nil {
-		t.Fatalf("explicit stop: %v", err)
-	}
-	start()
+	p.shutdown(t, daemon)
+	restarted := start()
 	p = dialRaw(t, ctx, profile, exe, true)
 	if s := p.negotiate(t); s.Snapshot.Daemon.AllPaused {
 		t.Fatal("restart lost the resume")
@@ -433,6 +454,7 @@ func TestRealPipeReplayR10R11R14(t *testing.T) {
 	if s := p.negotiate(t); s.Snapshot.Daemon.AllPaused {
 		t.Fatal("a replayed key executed its pause after restart")
 	}
+	p.shutdown(t, restarted)
 }
 
 // TestRealNewerControlSchemaR17 gives the compiled daemon a Control database that a newer SyncD has
@@ -534,6 +556,7 @@ func TestRealPipeSlowClientR13(t *testing.T) {
 	if daemon.ProcessState != nil {
 		t.Fatal("daemon exited under a slow client")
 	}
+	p.shutdown(t, daemon)
 }
 
 // TestRealPipeVanishingClientR13 checks that a client ending at any point frees the only pipe instance at
@@ -572,10 +595,12 @@ func TestRealPipeVanishingClientR13(t *testing.T) {
 		conn.Close()
 	}
 	t.Logf("slowest accept after a vanished client: %v", slowest)
-	dialRaw(t, ctx, profile, exe, true).negotiate(t)
+	last := dialRaw(t, ctx, profile, exe, true)
+	last.negotiate(t)
 	if daemon.ProcessState != nil {
 		t.Fatal("daemon exited after vanishing clients")
 	}
+	last.shutdown(t, daemon)
 }
 
 // TestRealPipeImpostorR09 checks the pipe's security boundary on one machine and session (R09): a process
@@ -617,7 +642,7 @@ func TestRealPipeImpostorR09(t *testing.T) {
 	}
 	windows.CloseHandle(squatter)
 
-	start()
+	restarted := start()
 	local := dialRaw(t, ctx, profile, exe, true)
 	local.negotiate(t)
 	local.conn.Close()
@@ -639,5 +664,7 @@ func TestRealPipeImpostorR09(t *testing.T) {
 		}
 	}
 	// The refused remote attempt left the instance to local clients.
-	dialRaw(t, ctx, profile, exe, true).negotiate(t)
+	last := dialRaw(t, ctx, profile, exe, true)
+	last.negotiate(t)
+	last.shutdown(t, restarted)
 }

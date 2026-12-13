@@ -23,7 +23,7 @@ Nextcloud-MyGo，并把 `v*` 标签连同两个 Windows 安装包和 macOS Apple
 
 在 macOS 上，`macos-latest`（Apple Silicon ARM64）通过 Homebrew 补装缺失的 `cmake`、`ninja`、`pkgconf` 或 `sevenzip`，
 运行 `tools/bootstrap-deps-macos.sh`（Qt 6.12.0 通用 SDK、vcpkg `arm64-osx-dynamic` 及以 `MACOSX_DEPLOYMENT_TARGET=14.4`
-编译的原生依赖），构建上游引擎（`tools/build-upstream-macos.sh --mode engine`）与 SyncD（`tools/build-syncd-macos.sh`），
+编译的原生依赖，并忽略 `/opt/homebrew` 与 `/usr/local` 前缀且禁用 KArchive 的可选宿主编解码器，避免未记录的 Homebrew 动态库链入应用包），构建上游引擎（`tools/build-upstream-macos.sh --mode engine`）与 SyncD（`tools/build-syncd-macos.sh`），
 运行 macOS 快速层（`tools/test-all-macos.sh`）；带 `package` 时将 `AppleWWDRCAG3.cer` 和 `MACOS_CERT_P12` 导入临时钥匙串
 （配置了 secret 时使用，否则回退为临时签名 `-`），构建并检查 `Nextcloud MyGo.app` 与 `Nextcloud-MyGo-<version>-macos-arm64.dmg`
 （`tools/package-macos.sh`、`tools/pkg check -os darwin -arch ARM64`），并在 `always()` 清理步骤中删除临时钥匙串。

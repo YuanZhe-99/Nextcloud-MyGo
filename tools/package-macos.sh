@@ -359,6 +359,8 @@ def stage_dylib(base, src_hint=None):
     if base in staged_dylibs:
         return f"@rpath/{base}"
     src = os.path.realpath(src_hint) if (src_hint and os.path.exists(src_hint)) else find_dylib(base)
+    if src.startswith("/opt/homebrew/") or src.startswith("/usr/local/"):
+        raise SystemExit(f"refusing to bundle host library outside recorded prefixes: {src}")
     dst = os.path.join(frameworks_dir, base)
     shutil.copy2(src, dst)
     thin_arm64(dst)

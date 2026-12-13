@@ -25,9 +25,9 @@ func TestHoldersNamesTheProcess(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, h := range held {
-		if strings.EqualFold(filepath.Clean(h), filepath.Clean(self)) {
+		if strings.EqualFold(filepath.Clean(h.path), filepath.Clean(self)) {
 			return
 		}
 	}
-	t.Fatalf("holders of an open file %q do not include this process %s", held, self)
+	t.Fatalf("holders of an open file %+v do not include this process %s", held, self)
 }

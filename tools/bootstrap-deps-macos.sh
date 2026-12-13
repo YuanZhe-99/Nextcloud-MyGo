@@ -134,6 +134,8 @@ cmake_project() {
   shift 3
   local build="$PREFIX/b/${name}-macos-${ARCH}"
   rm -rf "$build"
+  PKG_CONFIG_LIBDIR="$VCPKG_INSTALLED/lib/pkgconfig" \
+  PKG_CONFIG_PATH="" \
   cmake -S "$src" -B "$build" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_OSX_ARCHITECTURES="$ARCH" \
@@ -141,6 +143,7 @@ cmake_project() {
     -DCMAKE_MACOSX_RPATH=ON \
     -DCMAKE_INSTALL_RPATH="@loader_path" \
     -DCMAKE_PREFIX_PATH="$prefixes" \
+    -DCMAKE_IGNORE_PREFIX_PATH="/opt/homebrew;/usr/local" \
     -DQT_HOST_PATH="$QT_DIR" \
     -DCMAKE_INSTALL_PREFIX="$NATIVE" \
     "$@"
@@ -309,9 +312,14 @@ bootstrap_kdsa() {
 bootstrap_karchive() {
   local src
   src="$(get_source karchive https://invent.kde.org/frameworks/karchive.git "v$KARCHIVE_VERSION" "$KARCHIVE_COMMIT")"
+  # KArchive's WITH_*=OFF flags only downgrade those codecs from REQUIRED to optional;
+  # CMAKE_DISABLE_FIND_PACKAGE_*=ON prevents picking up unrecorded Homebrew libraries on CI runners.
   cmake_project "$src" karchive "$QT_DIR;$NATIVE;$VCPKG_INSTALLED" \
     -DBUILD_WITH_QT6=ON -DBUILD_SHARED_LIBS=TRUE \
-    -DBUILD_TESTING=OFF -DWITH_BZIP2=OFF -DWITH_LIBLZMA=OFF -DWITH_LIBZSTD=OFF -DWITH_OPENSSL=ON
+    -DBUILD_TESTING=OFF -DWITH_BZIP2=OFF -DWITH_LIBLZMA=OFF -DWITH_LIBZSTD=OFF -DWITH_OPENSSL=ON \
+    -DCMAKE_DISABLE_FIND_PACKAGE_BZip2=ON \
+    -DCMAKE_DISABLE_FIND_PACKAGE_LibLZMA=ON \
+    -DCMAKE_DISABLE_FIND_PACKAGE_PkgConfig=ON
 }
 
 bootstrap_libp11() {
@@ -332,7 +340,8 @@ bootstrap_libp11() {
     cd "$build"
     MACOSX_DEPLOYMENT_TARGET="$MIN_OS" \
     PKG_CONFIG="$PKG_CONFIG_BIN" \
-    PKG_CONFIG_PATH="$VCPKG_INSTALLED/lib/pkgconfig" \
+    PKG_CONFIG_LIBDIR="$VCPKG_INSTALLED/lib/pkgconfig" \
+    PKG_CONFIG_PATH="" \
     CFLAGS="-arch $ARCH -mmacosx-version-min=$MIN_OS -O2 -I$VCPKG_INSTALLED/include" \
     LDFLAGS="-arch $ARCH -mmacosx-version-min=$MIN_OS -L$VCPKG_INSTALLED/lib -Wl,-rpath,@loader_path" \
     ./configure --prefix="$NATIVE" --disable-static --enable-shared --with-enginesdir="$NATIVE/lib/engines-3" --with-modulesdir="$NATIVE/lib/ossl-modules"
@@ -413,6 +422,11 @@ if m:
     want = tuple(int(x) for x in sys.argv[2].split("."))
     if got > want:
         raise SystemExit(f"{sys.argv[1]} has minos {m.group(1)} > {sys.argv[2]}")
+deps = subprocess.check_output(["otool", "-L", sys.argv[1]], text=True).splitlines()[1:]
+for line in deps:
+    dep = line.strip().split(" (", 1)[0]
+    if dep.startswith("/opt/homebrew/") or dep.startswith("/usr/local/"):
+        raise SystemExit(f"{sys.argv[1]} links host library {dep}")
 PY
   done < <(find "$NATIVE/lib" "$VCPKG_INSTALLED/lib" -type f -name '*.dylib' -print0)
 

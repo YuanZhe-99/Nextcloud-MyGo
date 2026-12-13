@@ -26,7 +26,7 @@ func TestRealPipeConcurrentSourceR12(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = crashed.Wait()
-	start()
+	daemon := start()
 	p := dialRaw(t, ctx, profile, exe, true)
 	p.send(t, request("hello", "session.hello", map[string]any{"protocol": map[string]int{"major": 1, "minor": protocolMinor}}))
 	if m := p.reply(t, "hello", nil); m.Error != nil {
@@ -113,4 +113,5 @@ func TestRealPipeConcurrentSourceR12(t *testing.T) {
 	if seqOf(*event) <= seqOf(before) {
 		t.Fatalf("pause event seq %s is not after bootstrap seq %s", event.Seq, before.Seq)
 	}
+	p.shutdown(t, daemon)
 }

@@ -119,7 +119,8 @@ for dep in "${DEP_PREFIXES[@]}"; do
   fi
 done
 export PKG_CONFIG="$PKG_CONFIG_BIN"
-export PKG_CONFIG_PATH="$PKG_CONFIG_PATHS"
+export PKG_CONFIG_LIBDIR="$PKG_CONFIG_PATHS"
+unset PKG_CONFIG_PATH
 
 # Detect Qt's minimum macOS deployment target from QtCore so C++ compilation matches the SDK.
 MIN_OS="$(python3 - "$QT_PREFIX/lib/QtCore.framework/Versions/A/QtCore" <<'PY'
@@ -135,6 +136,7 @@ cmake -S "$PATCHED" -B "$BUILD_DIR" -G Ninja \
   -DCMAKE_OSX_ARCHITECTURES="$ARCH" \
   -DCMAKE_OSX_DEPLOYMENT_TARGET="$MIN_OS" \
   -DCMAKE_PREFIX_PATH="$CMAKE_PREFIXES" \
+  -DCMAKE_IGNORE_PREFIX_PATH="/opt/homebrew;/usr/local" \
   -DQT_HOST_PATH="$QT_HOST_PREFIX" \
   -DCMAKE_INSTALL_PREFIX="$BUILD_DIR/staging" \
   -DBUILD_OWNCLOUD_OSX_BUNDLE=OFF \
