@@ -78,10 +78,18 @@ func main() {
 		mygo.App.SetLocale(lang)
 	}
 	mygo.App.OnSecondInstance(func([]string, string) { a.Focus() })
+	mygo.App.OnActivate(func(hasVisibleWindows bool) {
+		if !hasVisibleWindows {
+			a.Focus()
+		}
+	})
 	mygo.App.WhenReady(func() {
 		// Opened at sign-in it starts in the tray, without a window, unless
 		// General says otherwise.
 		hidden := mygo.App.WasOpenedAtLogin() && a.Prefs().StartInTray
+		if hidden && a.HidesDock() {
+			mygo.App.Dock.Hide()
+		}
 		a.NewTray()
 		if !hidden {
 			a.Focus()

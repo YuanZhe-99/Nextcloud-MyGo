@@ -24,6 +24,8 @@ Nextcloud 名称与图标是 Nextcloud GmbH 的商标。产品名称与图标复
 渲染的结果；`mygo build` 将其制成可执行文件图标，快捷方式与应用列表条目显示该图标。
 `backend/platform/windows/syncd.ico`（`nextcloud-mygo-syncd.exe` 的图标，资源管理器用它显示其 Cloud Files 同步根与导航窗格条目）由
 `resources/icon.png` 生成，尺寸为 16、20、24、32、40、48、64、128 和 256 px，条目为 PNG 压缩格式。
+菜单栏 / 托盘图标渲染器（`internal/gui/trayicon.go`）沿用 `third_party/nextcloud/theme/white/nextcloud/state-ok.svg` 中的
+Nextcloud 三环比例，以及同目录 `state-sync.svg`、`state-warning.svg`、`state-pause.svg` 和 `state-offline.svg` 的状态徽章约定。
 
 首次设置的插图在这台电脑上画出其系统的标志：macOS 上为 Apple 标志（Simple Icons），Windows 上为画成四块窗格的 Windows
 标志。它们分别是 Apple Inc. 和 Microsoft Corporation 的商标，仅用于标明这台电脑的系统。

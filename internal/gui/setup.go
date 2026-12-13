@@ -697,8 +697,8 @@ func (a *App) languageSelect(key string) {
 			if n == sel.Peek() {
 				pr := a.prefs
 				pr.Language = languageTags[i]
-				a.setPrefs(pr)
 				mygo.App.SetLocale(languageTags[i])
+				a.setPrefs(pr)
 			}
 		}
 	}))

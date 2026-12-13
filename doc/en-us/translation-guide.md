@@ -113,6 +113,9 @@ and Latin words only where it helps readability.
 | Keychain (macOS) | 钥匙串 |
 | Apple Development certificate | Apple Development 证书 |
 | ad-hoc signing | 临时签名（ad-hoc） |
+| Dock icon (macOS) | 程序坞图标 |
+| menu bar icon (macOS) | 菜单栏图标 |
+| status indicator (tray badge) | 状态标识 |
 
 ## 6. Review checklist
 

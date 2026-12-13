@@ -516,5 +516,19 @@
   "NotificationsAboutMac": "哪些事件会显示 macOS 通知。",
   "SignInFootMac": "登录链接 20 分钟内有效。服务器会为 Nextcloud MyGo 生成单独的应用密码，保存在 macOS 钥匙串中；你随时可以在服务器上撤销它。",
   "ReasonCredentialsLockedMac": "macOS 无法解锁钥匙串中已保存的登录信息。请解锁登录钥匙串后再试。",
-  "ArtGrantAccess": "授予访问权限"
+  "ArtGrantAccess": "授予访问权限",
+  "TrayIconRow": "托盘图标",
+  "MenuBarIconRow": "菜单栏图标",
+  "TrayIconHint": "任务栏中 Nextcloud 图标的颜色。",
+  "MenuBarIconHint": "菜单栏中 Nextcloud 图标的颜色。",
+  "TrayIconAuto": "跟随任务栏",
+  "TrayIconAutoMac": "跟随壁纸",
+  "TrayIconWhite": "纯白",
+  "TrayIconColor": "有色",
+  "TrayBadgeRow": "状态标识颜色",
+  "TrayBadgeHint": "打勾、同步中转圈和警告状态标识的颜色。",
+  "TrayBadgeColor": "有色",
+  "TrayBadgeFollow": "跟随主图标",
+  "HideDock": "关闭窗口后隐藏程序坞图标",
+  "HideDockHint": "最小化时图标仍保留在程序坞中。"
 }

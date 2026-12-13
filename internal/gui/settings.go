@@ -40,27 +40,37 @@ type settingsState struct {
 
 // settingDef is one setting as search finds it.
 type settingDef struct {
-	page  settingsPage
-	words func() string
+	page    settingsPage
+	words   func() string
+	macOnly bool
 }
 
 // settingsIndex is every setting's words, for search.
 var settingsIndex = []settingDef{
-	{spGeneral, func() string { return L.Language() + " " + L.LanguageHint() }},
-	{spGeneral, func() string { return L.Appearance() + " " + L.ThemeDark() + " " + L.ThemeLight() }},
-	{spGeneral, func() string { return L.OpenAtSignIn() + " " + platformText(L.OpenAtSignInHint, L.OpenAtSignInHintMac) }},
-	{spGeneral, func() string { return L.StartInTray() + " " + L.StartInTrayHint() }},
-	{spGeneral, func() string { return L.CloseButton() + " " + L.CloseButtonHint() }},
-	{spGeneral, func() string { return L.AddAnotherAccount() }},
-	{spNotifications, func() string {
+	{page: spGeneral, words: func() string { return L.Language() + " " + L.LanguageHint() }},
+	{page: spGeneral, words: func() string { return L.Appearance() + " " + L.ThemeDark() + " " + L.ThemeLight() }},
+	{page: spGeneral, words: func() string { return L.NavigationRow() + " " + L.NavigationHint() }},
+	{page: spGeneral, words: func() string {
+		return platformText(L.TrayIconRow, L.MenuBarIconRow) + " " + platformText(L.TrayIconHint, L.MenuBarIconHint) + " " +
+			platformText(L.TrayIconAuto, L.TrayIconAutoMac) + " " + L.TrayIconWhite() + " " + L.TrayIconColor()
+	}},
+	{page: spGeneral, words: func() string {
+		return L.TrayBadgeRow() + " " + L.TrayBadgeHint() + " " + L.TrayBadgeColor() + " " + L.TrayBadgeFollow()
+	}},
+	{page: spGeneral, words: func() string { return L.OpenAtSignIn() + " " + platformText(L.OpenAtSignInHint, L.OpenAtSignInHintMac) }},
+	{page: spGeneral, words: func() string { return L.StartInTray() + " " + L.StartInTrayHint() }},
+	{page: spGeneral, words: func() string { return L.CloseButton() + " " + L.CloseButtonHint() }},
+	{page: spGeneral, words: func() string { return L.HideDock() + " " + L.HideDockHint() }, macOnly: true},
+	{page: spGeneral, words: func() string { return L.AddAnotherAccount() }},
+	{page: spNotifications, words: func() string {
 		return L.NotifyDecisions() + " " + L.NotifySignIn() + " " + L.NotifyConflicts() + " " + L.NotifyUpdates()
 	}},
-	{spSync, func() string { return L.PauseEverything() + " " + L.DeletionProtection() }},
-	{spNetwork, func() string { return L.NetworkSettingsRow() + " " + L.NetworkSettingsHint() }},
-	{spAbout, func() string {
+	{page: spSync, words: func() string { return L.PauseEverything() + " " + L.DeletionProtection() }},
+	{page: spNetwork, words: func() string { return L.NetworkSettingsRow() + " " + L.NetworkSettingsHint() }},
+	{page: spAbout, words: func() string {
 		return L.SectionUpdates() + " " + L.CheckDaily() + " " + L.AutoInstall() + " " + L.LicenseRow() + " " + L.ActionSourceCode()
 	}},
-	{spDiagnostics, func() string { return L.SyncServiceRow() + " " + L.SupportBundle() }},
+	{page: spDiagnostics, words: func() string { return L.SyncServiceRow() + " " + L.SupportBundle() }},
 }
 
 // pageName is a Settings page's title.
@@ -85,6 +95,9 @@ func matches(query string) map[settingsPage]bool {
 	words := strings.Fields(strings.ToLower(query))
 	out := map[settingsPage]bool{}
 	for _, d := range settingsIndex {
+		if d.macOnly && runtime.GOOS != "darwin" {
+			continue
+		}
 		text := strings.ToLower(d.page.name() + " " + d.words())
 		all := true
 		for _, w := range words {
@@ -306,6 +319,36 @@ func (a *App) generalPage() {
 				a.setPrefs(pr)
 			}))
 		})
+		r.row("set-tray-icon", icTray, platformText(L.TrayIconRow, L.MenuBarIconRow), platformText(L.TrayIconHint, L.MenuBarIconHint), func() {
+			modes := []string{TrayIconAuto, TrayIconWhite, TrayIconColor}
+			cur := 0
+			for i, m := range modes {
+				if m == normalizeTrayIcon(a.prefs.TrayIcon) {
+					cur = i
+				}
+			}
+			sel := ui.NewSignal(cur)
+			ui.Segmented(sel, platformText(L.TrayIconAuto, L.TrayIconAutoMac), L.TrayIconWhite(), L.TrayIconColor()).
+				Key("set-tray-icon-seg").Label(platformText(L.TrayIconRow, L.MenuBarIconRow)).OnChange(a.act(func() {
+				pr := a.prefs
+				pr.TrayIcon = modes[sel.Peek()]
+				a.setPrefs(pr)
+			}))
+		})
+		r.row("set-tray-badge", icCheckRound, L.TrayBadgeRow(), L.TrayBadgeHint(), func() {
+			modes := []string{TrayBadgeColor, TrayBadgeFollow}
+			cur := 0
+			if normalizeTrayBadge(a.prefs.TrayBadge) == TrayBadgeFollow {
+				cur = 1
+			}
+			sel := ui.NewSignal(cur)
+			ui.Segmented(sel, L.TrayBadgeColor(), L.TrayBadgeFollow()).
+				Key("set-tray-badge-seg").Label(L.TrayBadgeRow()).OnChange(a.act(func() {
+				pr := a.prefs
+				pr.TrayBadge = modes[sel.Peek()]
+				a.setPrefs(pr)
+			}))
+		})
 	})
 	section(L.SectionStartClose(), func(r *rows) {
 		r.row("set-login", icPower, L.OpenAtSignIn(), platformText(L.OpenAtSignInHint, L.OpenAtSignInHintMac), func() {
@@ -338,6 +381,18 @@ func (a *App) generalPage() {
 				a.setPrefs(pr)
 			}))
 		})
+		if runtime.GOOS == "darwin" {
+			show(a, func() bool { return !a.prefs.CloseQuits }, func(shown bool) {
+				if !shown {
+					return
+				}
+				// Always separated by a hairline below the Close button row.
+				hr := rows{n: 1}
+				hr.row("set-dock", icDock, L.HideDock(), L.HideDockHint(), func() {
+					a.prefSwitch("set-dock-sw", L.HideDock(), func(p *Prefs) *bool { return &p.HideDock })
+				})
+			})
+		}
 	})
 	show(a, a.canAddAccount, func(can bool) {
 		section(L.SectionSetup(), func(r *rows) {

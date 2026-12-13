@@ -1,13 +1,11 @@
 package gui
 
 import (
-	"bytes"
+	"context"
 	"fmt"
-	"image"
-	"image/color"
-	"image/png"
-	"math"
+	"runtime"
 	"strconv"
+	"time"
 
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
@@ -17,44 +15,83 @@ import (
 	L "github.com/YuanZhe-99/Nextcloud-MyGo/locales"
 )
 
+// traySpinInterval steps the syncing status indicator through traySyncFrames
+// frames (one clockwise revolution per second).
+const traySpinInterval = 125 * time.Millisecond
+
 // Tray is the status icon: a click opens the flyout (design/Tray.html),
 // a right click the menu. Both act through the same calls as the window.
 type Tray struct {
-	app    *App
-	tray   *mygo.Tray
-	flyout *mygo.Window
-	light  bool
-	last   string
+	app        *App
+	tray       *mygo.Tray
+	flyout     *mygo.Window
+	icons      trayIconSet
+	state      overall
+	frame      int
+	hasIcon    bool
+	last       string
+	spinCancel context.CancelFunc
+}
+
+// traySpec returns the tray icon specification for the app's current
+// preferences and the bar appearance dark.
+func (a *App) traySpec(dark bool) trayIconSpec {
+	return trayIconSpec{
+		style: normalizeTrayIcon(a.prefs.TrayIcon),
+		badge: normalizeTrayBadge(a.prefs.TrayBadge),
+		dark:  dark,
+		wide:  runtime.GOOS == "darwin",
+	}
 }
 
 // NewTray makes the status icon (main thread); nil when the desktop has
 // no tray, and closing the window then quits.
 func (a *App) NewTray() *Tray {
-	light := lightTaskbar()
-	t, err := mygo.NewTray(mygo.TrayOptions{Icon: trayGlyph(light), IconIsTemplate: true, ToolTip: "Nextcloud MyGo"})
+	o := overallOf(a.snap)
+	initSet := buildTrayIconSet(a.traySpec(false))
+	t, err := mygo.NewTray(mygo.TrayOptions{
+		Icon:           initSet.image(o, 0),
+		IconIsTemplate: initSet.template,
+		ToolTip:        "Nextcloud MyGo",
+	})
 	if err != nil {
 		return nil
 	}
-	tr := &Tray{app: a, tray: t, light: light}
+	tr := &Tray{app: a, tray: t, icons: initSet}
 	t.OnClick(tr.toggleFlyout)
+	t.OnAppearanceChange(func() { tr.refresh() })
 	a.tray = tr
 	tr.refresh()
 	return tr
 }
 
-// refresh swaps the glyph for the taskbar's appearance and rebuilds the
-// menu when the state or the language changed (main thread). The flyout
-// follows App.rev by itself.
+// refresh updates the icon for the bar's appearance, tray preferences and sync
+// state, starts or stops the syncing spinner animation, and rebuilds the menu
+// when the state or the language changed (main thread). The flyout follows
+// App.rev by itself.
 func (t *Tray) refresh() {
-	if t == nil {
+	if t == nil || t.tray == nil {
 		return
 	}
-	if light := lightTaskbar(); light != t.light {
-		t.light = light
-		_ = t.tray.SetIcon(trayGlyph(light), true)
-	}
 	a := t.app
+	spec := a.traySpec(t.tray.Dark())
+	rebuilt := false
+	if !t.hasIcon || spec != t.icons.spec {
+		t.icons = buildTrayIconSet(spec)
+		rebuilt = true
+	}
 	o := overallOf(a.snap)
+	if o == overallSyncing {
+		t.startSpin()
+	} else {
+		t.stopSpin()
+		t.frame = 0
+	}
+	if !t.hasIcon || rebuilt || o != t.state {
+		t.state = o
+		t.hasIcon = true
+		_ = t.tray.SetIcon(t.icons.image(o, t.frame), t.icons.template)
+	}
 	pauseLabel := L.ActionPauseSync()
 	if a.snap.Daemon.AllPaused {
 		pauseLabel = L.ActionResumeSync()
@@ -76,6 +113,53 @@ func (t *Tray) refresh() {
 		{Label: L.TrayCloseWindow(), Click: func(*mygo.MenuItem, *mygo.Window) { a.QuitWindow() }},
 		{Label: L.TrayQuitStop(), Click: func(*mygo.MenuItem, *mygo.Window) { a.QuitAndStop() }},
 	}))
+}
+
+// startSpin begins advancing the syncing badge frame while syncing is active.
+func (t *Tray) startSpin() {
+	if t == nil || t.spinCancel != nil {
+		return
+	}
+	ctx, cancel := context.WithCancel(t.app.ctx)
+	t.spinCancel = cancel
+	go func() {
+		ticker := time.NewTicker(traySpinInterval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				mygo.RunOnMain(func() { t.tickSpin(ctx) })
+			}
+		}
+	}()
+}
+
+// tickSpin advances the tray spinner by one frame on the main thread without
+// waking window views.
+func (t *Tray) tickSpin(ctx context.Context) {
+	if t == nil || t.tray == nil || ctx.Err() != nil || t.state != overallSyncing {
+		return
+	}
+	t.frame = (t.frame + 1) % traySyncFrames
+	_ = t.tray.SetIcon(t.icons.image(t.state, t.frame), t.icons.template)
+}
+
+// stopSpin stops any active syncing spinner timer.
+func (t *Tray) stopSpin() {
+	if t == nil || t.spinCancel == nil {
+		return
+	}
+	t.spinCancel()
+	t.spinCancel = nil
+}
+
+// stop ends tray background timers during shutdown.
+func (t *Tray) stop() {
+	if t != nil {
+		t.stopSpin()
+	}
 }
 
 // toggleFlyout opens the flyout by the icon, or closes it.
@@ -277,34 +361,4 @@ func flatButton(key string, icon *ui.SVG, label string, fg s.Color) ui.Element {
 			ui.Text(label).Style(s.FontSize(13), s.TextColor(fg))
 		})
 	})
-}
-
-// trayGlyph is the tray icon: the mark's three rings, white for a dark
-// taskbar or black for a light one, 32 pixels square. A placeholder until
-// the Nextcloud icon comes from the upstream release.
-func trayGlyph(light bool) []byte {
-	const n = 32
-	img := image.NewNRGBA(image.Rect(0, 0, n, n))
-	ink := color.NRGBA{255, 255, 255, 255}
-	if light {
-		ink = color.NRGBA{0, 0, 0, 255}
-	}
-	rings := []struct{ x, r float64 }{{5.5, 3.6}, {16, 6}, {26.5, 3.6}}
-	for y := range n {
-		for x := range n {
-			cov := 0.0
-			for _, rg := range rings {
-				d := math.Hypot(float64(x)+0.5-rg.x, float64(y)+0.5-16) - rg.r
-				cov = math.Max(cov, math.Max(0, 1-math.Abs(d)/1.6))
-			}
-			if cov > 0 {
-				c := ink
-				c.A = uint8(cov * 255)
-				img.SetNRGBA(x, y, c)
-			}
-		}
-	}
-	var buf bytes.Buffer
-	_ = png.Encode(&buf, img)
-	return buf.Bytes()
 }

@@ -16,6 +16,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -45,6 +46,16 @@ const (
 	navTabs    = "tabs"
 )
 
+// Tray icon styles (Prefs.TrayIcon) and status badge color modes (Prefs.TrayBadge).
+const (
+	TrayIconAuto  = "auto"
+	TrayIconWhite = "white"
+	TrayIconColor = "color"
+
+	TrayBadgeColor  = "color"
+	TrayBadgeFollow = "follow"
+)
+
 // App is the interface's state.
 type App struct {
 	client syncd.Client
@@ -59,6 +70,8 @@ type App struct {
 	openURL func(string)
 	// copyText writes text to the system clipboard; tests record it.
 	copyText func(string)
+	// setDock shows or hides the macOS Dock icon; tests record it.
+	setDock func(bool)
 
 	// rev counts the changes of App's state; regions and bindings follow it.
 	rev    *ui.Signal[uint64]
@@ -100,6 +113,15 @@ type Prefs struct {
 	// CloseQuits: the close button closes the window instead of keeping
 	// it in the tray; sync goes on either way.
 	CloseQuits bool `json:"closeQuits"`
+	// HideDock hides the macOS Dock icon while no main window is open
+	// (closing into the tray or starting hidden at login; minimizing keeps it).
+	HideDock bool `json:"hideDockOnClose"`
+	// TrayIcon chooses the Nextcloud logo color in the status bar / tray:
+	// "auto" (follow wallpaper/bar, default), "white" or "color".
+	TrayIcon string `json:"trayIcon"`
+	// TrayBadge chooses the status indicator color in the status bar / tray:
+	// "color" (semantic colors, default) or "follow" (match the main icon).
+	TrayBadge string `json:"trayBadge"`
 	// ToldTray: the first close into the tray said so.
 	ToldTray bool `json:"toldTray"`
 	// NavLayout is the navigation: the sidebar ("") or top tabs ("tabs").
@@ -126,8 +148,41 @@ type Prefs struct {
 }
 
 func defaultPrefs() Prefs {
-	return Prefs{Theme: "system", StartInTray: true, NotifyDecisions: true, NotifySignIn: true, NotifyConflicts: true, NotifyUpdates: true, AutoInstall: "never"}
+	return Prefs{
+		Theme: "system", StartInTray: true, HideDock: true,
+		TrayIcon: TrayIconAuto, TrayBadge: TrayBadgeColor,
+		NotifyDecisions: true, NotifySignIn: true, NotifyConflicts: true, NotifyUpdates: true,
+		AutoInstall: "never",
+	}
 }
+
+// normalizeTrayIcon maps stored or empty values to a supported tray logo style.
+func normalizeTrayIcon(v string) string {
+	switch v {
+	case TrayIconWhite, TrayIconColor:
+		return v
+	default:
+		return TrayIconAuto
+	}
+}
+
+// normalizeTrayBadge maps stored or empty values to a supported status badge color mode.
+func normalizeTrayBadge(v string) string {
+	if v == TrayBadgeFollow {
+		return TrayBadgeFollow
+	}
+	return TrayBadgeColor
+}
+
+// hidesDockFor reports whether the Dock icon hides when no main window is open
+// on goos with preferences p.
+func hidesDockFor(goos string, p Prefs) bool {
+	return goos == "darwin" && p.HideDock
+}
+
+// HidesDock reports whether the macOS Dock icon hides when the main window is
+// closed or not shown at login.
+func (a *App) HidesDock() bool { return hidesDockFor(runtime.GOOS, a.prefs) }
 
 // New makes the interface for a SyncD client; dir holds gui.json.
 func New(client syncd.Client, dir string) *App {
@@ -142,6 +197,16 @@ func New(client syncd.Client, dir string) *App {
 	a.async = func(fn func()) { go fn() }
 	a.openURL = func(url string) { _ = mygo.Shell.OpenExternal(url) }
 	a.copyText = func(text string) { mygo.Clipboard.WriteText(text) }
+	a.setDock = func(visible bool) {
+		if runtime.GOOS != "darwin" {
+			return
+		}
+		if visible {
+			mygo.App.Dock.Show()
+		} else {
+			mygo.App.Dock.Hide()
+		}
+	}
 	a.snap = client.Snapshot()
 	return a
 }
@@ -153,21 +218,26 @@ func loadPrefs(dir string) Prefs {
 	if b, err := os.ReadFile(filepath.Join(dir, "gui.json")); err == nil {
 		_ = json.Unmarshal(b, &p)
 	}
+	p.TrayIcon = normalizeTrayIcon(p.TrayIcon)
+	p.TrayBadge = normalizeTrayBadge(p.TrayBadge)
 	return p
 }
 
 // setPrefs keeps p and writes gui.json (atomically: a crash leaves the old
-// file).
+// file), then updates the live tray icon when its appearance or language
+// preferences changed.
 func (a *App) setPrefs(p Prefs) {
+	p.TrayIcon = normalizeTrayIcon(p.TrayIcon)
+	p.TrayBadge = normalizeTrayBadge(p.TrayBadge)
 	a.prefs = p
-	if a.dir == "" {
-		return
+	if a.dir != "" {
+		b, _ := json.MarshalIndent(p, "", "  ")
+		tmp := filepath.Join(a.dir, "gui.json.tmp")
+		if os.MkdirAll(a.dir, 0o700) == nil && os.WriteFile(tmp, b, 0o600) == nil {
+			_ = os.Rename(tmp, filepath.Join(a.dir, "gui.json"))
+		}
 	}
-	b, _ := json.MarshalIndent(p, "", "  ")
-	tmp := filepath.Join(a.dir, "gui.json.tmp")
-	if os.MkdirAll(a.dir, 0o700) == nil && os.WriteFile(tmp, b, 0o600) == nil {
-		_ = os.Rename(tmp, filepath.Join(a.dir, "gui.json"))
-	}
+	a.tray.refresh()
 }
 
 // Prefs returns the interface's settings (main thread).
@@ -283,8 +353,11 @@ func (a *App) clockLoop() {
 	}
 }
 
-// Stop ends the background work.
-func (a *App) Stop() { a.cancel() }
+// Stop ends the background work and any tray animation timer.
+func (a *App) Stop() {
+	a.tray.stop()
+	a.cancel()
+}
 
 // setSnapshot shows a new snapshot, notifying what newly needs the user.
 func (a *App) setSnapshot(s syncd.Snapshot) {
@@ -413,17 +486,31 @@ func (a *App) mainWindow() *mygo.Window {
 		Content: ui.View(a.view),
 	}))
 	w.OnClose(a.handleClose)
+	w.OnClosed(func() { a.handleClosed(w) })
 	a.window = w
 	return w
 }
 
-// Focus shows and raises the main window. Safe from any goroutine.
+// Focus shows and raises the main window, restoring the macOS Dock icon first.
+// Safe from any goroutine.
 func (a *App) Focus() {
 	mygo.RunOnMain(func() {
+		a.setDock(true)
 		w := a.mainWindow()
 		w.Show()
 		w.Focus()
 	})
+}
+
+// handleClosed runs after w finishes closing: on macOS it hides the Dock icon
+// when no main window remains open and HideDock is enabled.
+func (a *App) handleClosed(w *mygo.Window) {
+	if a.window == w {
+		a.window = nil
+	}
+	if !a.quitting && a.window == nil && a.HidesDock() {
+		a.setDock(false)
+	}
 }
 
 // handleClose keeps sync going whatever the close button does: into the

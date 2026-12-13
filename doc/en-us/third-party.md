@@ -26,6 +26,9 @@ at 1024×1024; `mygo build` makes it the executable's icon, which the shortcut a
 `backend/platform/windows/syncd.ico` (the icon of `nextcloud-mygo-syncd.exe`, shown by Explorer for its Cloud
 Files sync roots and navigation entries) is generated from `resources/icon.png` at 16, 20, 24, 32, 40, 48, 64,
 128 and 256 px, as PNG-compressed entries.
+The menu bar / tray icon renderer (`internal/gui/trayicon.go`) follows the Nextcloud three-ring proportions from
+`third_party/nextcloud/theme/white/nextcloud/state-ok.svg` and the status-badge conventions of its sibling
+`state-sync.svg`, `state-warning.svg`, `state-pause.svg` and `state-offline.svg` glyphs.
 
 The first-run illustration draws this computer with its system's mark: the Apple logo (Simple
 Icons) on macOS and the Windows logo, drawn as four panes, on Windows. They are trademarks of

@@ -177,7 +177,7 @@ sections of rows, each an icon tile, a title over one sentence, and its control.
 
 | Page | Settings |
 |---|---|
-| General | language (Follow Windows, English, 简体中文), appearance, navigation (Sidebar or Top tabs), open at sign-in, start in the tray, the close button, add another account |
+| General | language (Follow Windows / Follow macOS, English, 简体中文), appearance, navigation (Sidebar or Top tabs), tray / menu bar icon color (Follow taskbar / Follow wallpaper, White, Color), status indicator color (Color or Follow icon), open at sign-in, start in the tray, the close button, hide the Dock icon when the window is closed (macOS, default on), add another account |
 | Notifications | deletions to review, signing in again, conflicts, updates |
 | Sync and storage | pause every folder; deletion protection, always on |
 | Network | opens the chosen account's Network tab |
@@ -186,6 +186,17 @@ sections of rows, each an icon tile, a title over one sentence, and its control.
 
 ## Tray and closing
 
+- The menu bar / tray icon draws the high-DPI Nextcloud three-ring mark (solid full-alpha strokes,
+  `80×64` on macOS for a crisp `22.5×18 pt` menu bar slot and `64×64` square on Windows) with a
+  status indicator in its bottom-right corner: a checkmark when up to date, a rotating spinner
+  while syncing (animated only while active, zero timer overhead when idle), a warning triangle
+  when attention is needed, pause bars when paused, and a disconnected cross with a dimmed mark
+  when offline or unknown (never green or checked, `INV-15`; a build without `fullSync` shows no
+  badge). Logo color (Follow wallpaper / Follow taskbar, White, or Nextcloud Color) and status
+  indicator color (Color or Follow icon) are configured independently in Settings › General; the
+  icon tracks menu bar and taskbar appearance changes live (`OnAppearanceChange`). Only the
+  `Follow wallpaper + Follow icon` pair uses native template mode so colored status indicators
+  retain their color on macOS while the logo still adapts to dark and light wallpapers.
 - A click on the tray icon opens the flyout, a small pane in the same style (state, what needs
   the user, the folders, Open, Pause, Check now, Settings, Close window only, Quit and stop
   syncing); a right click opens the same actions as a menu. Both call what the window calls.
@@ -193,7 +204,10 @@ sections of rows, each an icon tile, a title over one sentence, and its control.
   window; either way SyncD keeps syncing. Only Quit and stop syncing stops it (`daemon.shutdown`);
   if SyncD does not stop, the interface stays and says so.
 - The main window exists only while shown. Opened at sign-in with Start in the tray on, the app
-  shows only the tray icon. A second start only raises the running window.
+  shows only the tray icon. On macOS, with Hide the Dock icon when the window is closed enabled
+  (default on), the Dock icon hides when the main window closes into the tray or starts hidden at
+  sign-in (minimizing keeps it) and returns whenever the main window opens; clicking the Dock icon
+  when kept reopens the window (`OnActivate`). A second start only raises the running window.
 
 ## Updates
 
@@ -241,7 +255,10 @@ the address in use, several reviews and a conflict closed, the update's postpone
 start report only in Diagnostics. `protocol113_test.go` checks the Network handoff: an address SyncD
 verifies by itself turns verified through an event and after a reconnect without the interface
 asking (`endpoints.verify` never called), a stale failed receipt never shows over a verified
-snapshot, and the three trust states read apart. `TestFlyout` renders the tray's flyout and pauses from it.
+snapshot, and the three trust states read apart. `TestFlyout` renders the tray's flyout and pauses from it. `tray_test.go` verifies all six logo
+and status-indicator color combinations across dark/light bars, macOS/Windows canvases, sync
+spinner frames, solid stroke opacity, `INV-15`, Dock hide/show lifecycle preferences and General
+settings controls/search.
 The Mock's sample shows each of these states. With
 `SYNCD_TEST_EXE` set, `TestRealDaemonInterface` drives the interface against the compiled SyncD
 over the real pipe (setup on a fresh profile, pause, Diagnostics and its bundle, SyncD running

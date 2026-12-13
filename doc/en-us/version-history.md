@@ -1,5 +1,18 @@
 # Version history
 
+## 0.2.1
+
+macOS Dock hiding when closed, high-DPI menu bar / tray icon with sync status indicators, and independent logo and badge color settings.
+
+- **macOS Dock icon hides when closed.** Closing the main window into the menu bar—or starting hidden at login—now hides the Dock icon by default (minimizing keeps it), and opening the window restores it, matching EasyTier MyGo. Clicking the Dock icon when kept reopens the window (`OnActivate`). Configurable in **Settings › General › Start and close** (`Hide the Dock icon when the window is closed`).
+- **Crisper high-DPI menu bar / tray icon.** Replaced the faint 32×32 placeholder with solid full-alpha strokes following upstream Nextcloud's three-ring proportions (`80×64` on macOS for a crisp `22.5×18 pt` menu bar slot; `64×64` on Windows) and live menu bar / taskbar appearance tracking (`OnAppearanceChange`).
+- **Sync status indicators.** Added bottom-right status badges with transparent cutout halos: a checkmark when up to date, an 8-frame clockwise spinning indicator while syncing (running a lightweight timer only during active sync), an amber warning triangle when attention is needed, pause bars when paused, and a dimmed disconnected cross when offline or unknown (never shown green or checked, `INV-15`; builds without `fullSync` show no badge).
+- **Separate logo and status color settings.** **Settings › General › Language and look** now separates **Menu bar icon / Tray icon** color (Follow wallpaper / Follow taskbar, White, Color) from **Status indicator color** (Color, Follow icon). All six combinations work independently, including wallpaper-following logos paired with colored status badges on macOS.
+
+Known limitations: as for 0.2.0.
+
+Protocol 1.13 and Control schema 13 (unchanged). Versions checked 2026-12-13: MyGo moved to v1.0.0-beta.13; unchanged: Go 1.27.5, Nextcloud Desktop v35.0.5 (23 upstream patches, 0 added), Nextcloud test servers 35.0.4 and 34.0.7.
+
 ## 0.2.0
 
 macOS Apple Silicon support (full-file sync), MyGo 1.0 interface redesign, and network trust refinements.

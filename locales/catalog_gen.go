@@ -6237,3 +6237,171 @@ func ArtGrantAccess() string {
 func (msgs Messages) ArtGrantAccess() string {
 	return Catalog.Format(msgs.locale, "ArtGrantAccess", nil)
 }
+
+// TrayIconRow says "Tray icon"
+// in the language the app shows.
+func TrayIconRow() string {
+	return i18n.Say(func(l string) string { return In(l).TrayIconRow() })
+}
+
+// TrayIconRow says "Tray icon"
+// in the language of msgs.
+func (msgs Messages) TrayIconRow() string {
+	return Catalog.Format(msgs.locale, "TrayIconRow", nil)
+}
+
+// MenuBarIconRow says "Menu bar icon"
+// in the language the app shows.
+func MenuBarIconRow() string {
+	return i18n.Say(func(l string) string { return In(l).MenuBarIconRow() })
+}
+
+// MenuBarIconRow says "Menu bar icon"
+// in the language of msgs.
+func (msgs Messages) MenuBarIconRow() string {
+	return Catalog.Format(msgs.locale, "MenuBarIconRow", nil)
+}
+
+// TrayIconHint says "Color of the Nextcloud logo in the taskbar."
+// in the language the app shows.
+func TrayIconHint() string {
+	return i18n.Say(func(l string) string { return In(l).TrayIconHint() })
+}
+
+// TrayIconHint says "Color of the Nextcloud logo in the taskbar."
+// in the language of msgs.
+func (msgs Messages) TrayIconHint() string {
+	return Catalog.Format(msgs.locale, "TrayIconHint", nil)
+}
+
+// MenuBarIconHint says "Color of the Nextcloud logo in the menu bar."
+// in the language the app shows.
+func MenuBarIconHint() string {
+	return i18n.Say(func(l string) string { return In(l).MenuBarIconHint() })
+}
+
+// MenuBarIconHint says "Color of the Nextcloud logo in the menu bar."
+// in the language of msgs.
+func (msgs Messages) MenuBarIconHint() string {
+	return Catalog.Format(msgs.locale, "MenuBarIconHint", nil)
+}
+
+// TrayIconAuto says "Follow taskbar"
+// in the language the app shows.
+func TrayIconAuto() string {
+	return i18n.Say(func(l string) string { return In(l).TrayIconAuto() })
+}
+
+// TrayIconAuto says "Follow taskbar"
+// in the language of msgs.
+func (msgs Messages) TrayIconAuto() string {
+	return Catalog.Format(msgs.locale, "TrayIconAuto", nil)
+}
+
+// TrayIconAutoMac says "Follow wallpaper"
+// in the language the app shows.
+func TrayIconAutoMac() string {
+	return i18n.Say(func(l string) string { return In(l).TrayIconAutoMac() })
+}
+
+// TrayIconAutoMac says "Follow wallpaper"
+// in the language of msgs.
+func (msgs Messages) TrayIconAutoMac() string {
+	return Catalog.Format(msgs.locale, "TrayIconAutoMac", nil)
+}
+
+// TrayIconWhite says "White"
+// in the language the app shows.
+func TrayIconWhite() string {
+	return i18n.Say(func(l string) string { return In(l).TrayIconWhite() })
+}
+
+// TrayIconWhite says "White"
+// in the language of msgs.
+func (msgs Messages) TrayIconWhite() string {
+	return Catalog.Format(msgs.locale, "TrayIconWhite", nil)
+}
+
+// TrayIconColor says "Color"
+// in the language the app shows.
+func TrayIconColor() string {
+	return i18n.Say(func(l string) string { return In(l).TrayIconColor() })
+}
+
+// TrayIconColor says "Color"
+// in the language of msgs.
+func (msgs Messages) TrayIconColor() string {
+	return Catalog.Format(msgs.locale, "TrayIconColor", nil)
+}
+
+// TrayBadgeRow says "Status indicator color"
+// in the language the app shows.
+func TrayBadgeRow() string {
+	return i18n.Say(func(l string) string { return In(l).TrayBadgeRow() })
+}
+
+// TrayBadgeRow says "Status indicator color"
+// in the language of msgs.
+func (msgs Messages) TrayBadgeRow() string {
+	return Catalog.Format(msgs.locale, "TrayBadgeRow", nil)
+}
+
+// TrayBadgeHint says "Color of the checkmark, syncing spinner and warning badge."
+// in the language the app shows.
+func TrayBadgeHint() string {
+	return i18n.Say(func(l string) string { return In(l).TrayBadgeHint() })
+}
+
+// TrayBadgeHint says "Color of the checkmark, syncing spinner and warning badge."
+// in the language of msgs.
+func (msgs Messages) TrayBadgeHint() string {
+	return Catalog.Format(msgs.locale, "TrayBadgeHint", nil)
+}
+
+// TrayBadgeColor says "Color"
+// in the language the app shows.
+func TrayBadgeColor() string {
+	return i18n.Say(func(l string) string { return In(l).TrayBadgeColor() })
+}
+
+// TrayBadgeColor says "Color"
+// in the language of msgs.
+func (msgs Messages) TrayBadgeColor() string {
+	return Catalog.Format(msgs.locale, "TrayBadgeColor", nil)
+}
+
+// TrayBadgeFollow says "Follow icon"
+// in the language the app shows.
+func TrayBadgeFollow() string {
+	return i18n.Say(func(l string) string { return In(l).TrayBadgeFollow() })
+}
+
+// TrayBadgeFollow says "Follow icon"
+// in the language of msgs.
+func (msgs Messages) TrayBadgeFollow() string {
+	return Catalog.Format(msgs.locale, "TrayBadgeFollow", nil)
+}
+
+// HideDock says "Hide the Dock icon when the window is closed"
+// in the language the app shows.
+func HideDock() string {
+	return i18n.Say(func(l string) string { return In(l).HideDock() })
+}
+
+// HideDock says "Hide the Dock icon when the window is closed"
+// in the language of msgs.
+func (msgs Messages) HideDock() string {
+	return Catalog.Format(msgs.locale, "HideDock", nil)
+}
+
+// HideDockHint says "Minimizing keeps the Dock icon."
+// in the language the app shows.
+func HideDockHint() string {
+	return i18n.Say(func(l string) string { return In(l).HideDockHint() })
+}
+
+// HideDockHint says "Minimizing keeps the Dock icon."
+// in the language of msgs.
+func (msgs Messages) HideDockHint() string {
+	return Catalog.Format(msgs.locale, "HideDockHint", nil)
+}

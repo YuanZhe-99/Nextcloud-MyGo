@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "status": "m0-audit-in-progress-not-a-verified-build",
-  "checkedAt": "2026-12-12",
+  "checkedAt": "2026-12-13",
   "release020MacOS": {
     "date": "2026-12-12",
     "product": "0.2.0",
@@ -330,7 +330,7 @@
     ]
   },
   "go": "1.27.5",
-  "mygo": "v1.0.0-beta.12",
+  "mygo": "v1.0.0-beta.13",
   "observedToolchain": {
     "hostArchitecture": "arm64",
     "visualStudio": "18.11.12306.390",
@@ -641,7 +641,7 @@
     }
   },
   "serverTests": {
-    "baselineCheckedAt": "2026-12-12",
+    "baselineCheckedAt": "2026-12-13",
     "latestStableTagChecked": "v35.0.4",
     "previousSupportedMajorTagChecked": "v34.0.7",
     "disposableServerVersionsInstalled": ["35.0.4", "34.0.7"],

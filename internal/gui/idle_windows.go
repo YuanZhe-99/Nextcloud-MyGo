@@ -4,8 +4,6 @@ import (
 	"syscall"
 	"time"
 	"unsafe"
-
-	"golang.org/x/sys/windows/registry"
 )
 
 var (
@@ -24,16 +22,4 @@ func idleTime() time.Duration {
 	}
 	now, _, _ := getTickCount.Call()
 	return time.Duration(uint32(now)-info.time) * time.Millisecond
-}
-
-// lightTaskbar reports whether Windows draws the taskbar light
-// (Personalize's SystemUsesLightTheme), where a white tray glyph vanishes.
-func lightTaskbar() bool {
-	k, err := registry.OpenKey(registry.CURRENT_USER, `Software\Microsoft\Windows\CurrentVersion\Themes\Personalize`, registry.QUERY_VALUE)
-	if err != nil {
-		return false
-	}
-	defer k.Close()
-	v, _, err := k.GetIntegerValue("SystemUsesLightTheme")
-	return err == nil && v == 1
 }

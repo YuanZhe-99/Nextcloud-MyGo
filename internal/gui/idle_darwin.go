@@ -36,6 +36,3 @@ func idleTime() time.Duration {
 	}
 	return time.Duration(secs * float64(time.Second))
 }
-
-// lightTaskbar: macOS tints template menu bar glyphs itself.
-func lightTaskbar() bool { return false }

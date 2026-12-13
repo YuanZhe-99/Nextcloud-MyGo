@@ -110,6 +110,9 @@ Nextcloud-MyGo、MyGo、Qt、Microsoft），以及协议与 API 名称（WebDAV�
 | Keychain (macOS) | 钥匙串 |
 | Apple Development certificate | Apple Development 证书 |
 | ad-hoc signing | 临时签名（ad-hoc） |
+| Dock icon (macOS) | 程序坞图标 |
+| menu bar icon (macOS) | 菜单栏图标 |
+| status indicator (tray badge) | 状态标识 |
 
 ## 6. 审阅清单
 
