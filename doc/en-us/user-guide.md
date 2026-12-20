@@ -1,0 +1,124 @@
+# User Guide
+
+This guide covers installing Nextcloud MyGo on Windows and macOS, signing in to your Nextcloud server, managing synced and on-demand folders, configuring multiple server addresses (WAN, LAN, and VPN), reviewing bulk deletions and file conflicts, and troubleshooting common issues.
+
+## 1. Installation
+
+Download the package matching your operating system and processor architecture from [GitHub Releases](https://github.com/YuanZhe-99/Nextcloud-MyGo/releases) and compare its SHA-256 checksum against `SHA256SUMS` on the release page:
+
+| Platform | Package | How to Install |
+|---|---|---|
+| **Windows 11 ARM64** | `Nextcloud-MyGo-<version>-arm64-setup.exe` | Run the installer as your standard desktop user and click **Install**. Installs per-user under `%LOCALAPPDATA%\Programs\Nextcloud-MyGo` without administrator elevation. |
+| **Windows 11 x64** | `Nextcloud-MyGo-<version>-x64-setup.exe` | Same per-user installation on 64-bit Intel/AMD PCs (refuses to run under emulation on ARM64 PCs so you always get native binaries). |
+| **macOS 14.4+ (Apple Silicon)** | `Nextcloud-MyGo-<version>-macos-arm64.dmg` | Open the `.dmg` disk image and drag **Nextcloud MyGo** into `Applications`. |
+
+### First-Launch Security Prompts
+
+- **Windows SmartScreen & UAC**: Windows installers are not signed with an Authenticode publisher certificate, so SmartScreen may warn on first run (*More info* → *Run anyway*). Always run both the installer and Nextcloud MyGo as your normal desktop user — never select *Run as administrator*.
+- **macOS Gatekeeper**: macOS release bundles are signed with an Apple Development certificate (preserving Keychain access across updates) rather than Apple-notarized. If macOS says the app cannot be verified on first launch, allow it in **System Settings › Privacy & Security**, or remove the quarantine attribute once in Terminal:
+  ```bash
+  xattr -dr com.apple.quarantine "/Applications/Nextcloud MyGo.app"
+  ```
+
+### Coexistence with the Official Nextcloud Client
+
+Nextcloud MyGo uses its own install directory, background daemon (**SyncD**), configuration folders, OS credential entries, and Windows Cloud Files provider ID (`Nextcloud-MyGo`). It never modifies an existing official Nextcloud Desktop installation or takes over `nc://` links. However, **never point two sync clients at the same local folder**; Nextcloud MyGo checks for existing sync roots and foreign sync journals and refuses overlapping local directories.
+
+## 2. First-Run Setup and Signing In
+
+When no account is configured yet (or when you click **+** › **Add an account**), Nextcloud MyGo opens a four-step illustrated setup tour:
+
+1. **Your server**: Enter your Nextcloud server's HTTPS URL (for example `https://cloud.example.com` or `https://cloud.example.com/nextcloud`). Nextcloud MyGo probes the server without sending credentials and verifies its TLS certificate.
+2. **Sign in**: Click **Sign in in browser**. Your default web browser opens Nextcloud's standard **Login Flow v2** page where you sign in (including 2FA / SSO) and grant access. SyncD receives a dedicated application password directly and stores it in **Windows Credential Manager** or **macOS Keychain** — the user interface never sees your password.
+3. **Folders**:
+   - Select which top-level remote folders to synchronize (click **Refresh** to reload newly created server folders) and choose a local base directory (`~/Nextcloud` or `%USERPROFILE%\Nextcloud` by default).
+   - **File mode (Windows 11)**: When Windows Cloud Files is available, choose **On demand** (recommended default — files appear immediately and download when opened) or **Full files** (every file stays downloaded on disk). On macOS, folders use **Full files**.
+   - **Existing local files**: If a chosen local folder already contains files, setup pauses once to explain how synchronization merges both sides (local-only files upload, remote-only files download, differing files with the same name preserve both copies as a conflict, and nothing is deleted). Click **Merge and continue** to confirm.
+4. **Start**: Choose whether to open Nextcloud MyGo automatically at sign-in, enable desktop notifications, and optionally register an alternate LAN or VPN address right away. Nothing transfers until you click **Start syncing**.
+
+## 3. Managing Accounts and Synced Folders
+
+- **Home**: Shows aggregate account and folder counts, live sync phase (`Checking`, `Uploading`, `Downloading`) with completed file counts and transfer rates, the active server address, any items waiting for your attention, and quick **Pause sync / Resume sync** and **Check now** actions.
+- **Multiple accounts**: Click **+** in the sidebar (or **Settings › General › Add another account**) to connect additional Nextcloud accounts on the same server or different servers. Each account maintains independent folders, credentials, and network switching state.
+- **Folder actions**: Open an account in the sidebar and select the **Folders** tab. Each folder card provides **Open**, **Pause / Resume**, and a `⋯` menu with **Check now**, file availability options (Windows), and **Stop syncing** (which removes the sync mapping while leaving all local and remote files intact).
+
+### Windows On-Demand Files & Availability
+
+On Windows 11, on-demand folders register with Windows Cloud Files and add a **Nextcloud MyGo** shortcut to the File Explorer navigation pane:
+
+- **In the app** (`Folders` tab › folder `⋯` menu):
+  - **On demand**: Keeps already downloaded files locally while newly synced remote files arrive as online-only placeholders.
+  - **Always keep on this PC**: Downloads every file in the folder and keeps all future changes available offline.
+  - **Free up space**: Dehydrates synced local files back to online-only placeholders to reclaim disk space (files remain safe on the server).
+  - **Use on-demand files** (shown on full-file folders): Converts an existing full-file folder to on-demand placeholders in place without re-downloading or re-uploading existing files.
+- **In File Explorer**: Right-click any file or subfolder inside a synced on-demand folder to choose Windows' native **Always keep on this device** or **Free up space** commands.
+
+## 4. Multi-Address Network Switching
+
+If you reach the same Nextcloud server over different addresses depending on where you are — for example `https://cloud.example.com` outside, `https://nc.lan.example.com` at home, and `https://nc.vpn.example.com` over EasyTier, Tailscale, or WireGuard — open the account's **Network** tab:
+
+### Adding a Trusted Address
+1. Click **Add an address**, enter the alternate HTTPS URL, and label where it leads (**Home network**, **VPN**, or **Internet**; labels set default automatic preference order — Home > VPN > Internet — and never bypass security checks).
+2. Review the server's TLS certificate details and click to approve sending this account's credentials to that exact HTTPS origin.
+3. SyncD verifies that the address authenticates the exact same Nextcloud user UID and exposes the exact same WebDAV root and folder identities (`oc:id`) before allowing it to sync.
+
+### Automatic vs. Fixed Address Policy
+- **Automatic**: SyncD monitors network changes, sleep/wake transitions, and endpoint latency in the background. When a higher-priority or meaningfully faster verified address is stably reachable — or when the active address becomes unreachable — SyncD waits for any active sync cycle or file hydration to finish, drains old connections, and switches all folders of the account together.
+- **Always use one address**: Pins the account to a single chosen address (or open any address card's `⋯` menu and click **Switch to this address** / **Always use this address**). If a requested manual switch cannot reach a safe point within 30 seconds because a large transfer is still running, SyncD leaves the current transfer undisturbed and records the postponed attempt in **Activity › Network**.
+
+### Understanding Address Trust States
+- **Verified**: Ready for automatic or manual use.
+- **Waiting for verification**: Approved by you, currently unreachable or awaiting namespace verification; SyncD re-checks automatically when connectivity changes.
+- **Sign-in not accepted**: The address rejected the stored app password (`HTTP 401`) without failing TLS or identity checks.
+- **Security quarantine**: The address returned an invalid/changed TLS certificate, redirected to an untrusted host or plain HTTP, or answered with a different Nextcloud server/namespace. Quarantined addresses are **hard-blocked** and never retried automatically; only clicking **Verify again** after you inspect and fix the server lifts a quarantine.
+
+Every address card's `⋯` menu also lets you **Rename…** the address or change its kind, **Open in browser**, **Copy address**, or **Remove this address** (available for any non-primary address not currently in use).
+
+## 5. Reviewing Bulk Deletions and File Conflicts
+
+Nextcloud MyGo never applies ambiguous or large destructive changes silently:
+
+- **Bulk deletion protection**: When a sync cycle detects a large batch of deletions (or when an external storage mount on the server disappears), SyncD holds propagation before deleting anything and posts a review card on **Home** and **Activity**:
+  - Inspect the direction (deletions on this computer vs. deletions on the server), total count, and affected top-level folder groups.
+  - Click **Open folder** to inspect local files, **Decide later** to keep holding, or **Allow the deletions** (which asks for explicit confirmation once; proposals expire automatically after 10 minutes or if the set of deleted files changes, triggering a fresh check).
+- **File conflicts**: When a file is modified on both your computer and the server between syncs, Nextcloud's engine downloads the server version and saves your local edit beside it as a conflict copy (`<name> (conflicted copy <date>)`) so zero work is lost. Open both files, merge what you need, and click **Mark as resolved** in **Activity**.
+
+## 6. System Tray, Menu Bar, and Updates
+
+- **Background sync on window close**: Closing the main window hides Nextcloud MyGo to the Windows notification area or macOS menu bar while SyncD continues syncing in the background. On macOS, **Hide the Dock icon when the window is closed** (**Settings › General**, enabled by default) keeps your Dock clean until you reopen the window.
+- **Tray / menu-bar icon & flyout**:
+  - Displays a crisp Nextcloud three-ring icon with a live status badge (checkmark when up to date, animated spinner during active transfers, warning triangle when action is needed, pause bars when paused, dimmed disconnected cross when offline). Logo color and status badge color can be customized independently in **Settings › General**.
+  - Clicking the icon opens the compact flyout showing overall status, items needing review, folder shortcuts, **Pause / Resume**, **Check now**, **Settings**, and **Quit and stop syncing**.
+- **Stopping sync completely**: Choose **Quit and stop syncing** in the tray flyout or context menu to shut down both the interface and SyncD cleanly.
+- **In-app updates**: Official GitHub Releases include Ed25519-signed update packages. Open **Settings › About & updates** to click **Check now** or enable **Check daily** (with manual install, **When idle**, or **Every day at 03:00**). Before applying an update, Nextcloud MyGo asks SyncD for a sync safe point, backs up the Control DB, and upgrades both the UI and SyncD together.
+
+## 7. Command-Line and Installer Options
+
+### Application & Daemon Environment / Flags
+
+| Command / Variable | Platform | Description |
+|---|---|---|
+| `nextcloud-mygo-syncd --version` | Windows, macOS | Prints a single JSON line with `version`, `protocol` (`major`, `minor`), `controlSchema`, and `engine`, then exits without starting SyncD. |
+| `NEXTCLOUD_MYGO_PROFILE=<name>` | Windows, macOS | Runs the UI (and its paired SyncD or Windows installer) against an isolated user profile (`dev`, `work`, etc.) separate from the default profile. |
+| `NEXTCLOUD_MYGO_MOCK=1` | Windows, macOS | Runs the UI against an in-memory demonstration backend (`syncd.Mock`) with labeled sample data; makes zero disk or network changes. Add `NEXTCLOUD_MYGO_FRESH=1` to preview first-run setup. |
+
+### Windows Installer & Uninstaller (`setup.exe` / `uninstall.exe`)
+
+| Command | Behavior |
+|---|---|
+| `Nextcloud-MyGo-<version>-<arch>-setup.exe` | Opens the graphical per-user install / upgrade window. |
+| `Nextcloud-MyGo-<version>-<arch>-setup.exe -quiet` | Performs a silent console install or safe-point upgrade and launches the updated app. |
+| `Nextcloud-MyGo-<version>-<arch>-setup.exe -quiet -no-launch` | Performs a silent install or upgrade without starting the app afterward. |
+| `uninstall.exe -uninstall` | Opens the graphical uninstaller: cleanly unregisters all Windows Cloud Files on-demand folders first (converting downloaded files back to normal files and removing online-only placeholders locally while server files stay untouched), then removes the application. |
+| `uninstall.exe -uninstall -remove-user-data` | Pre-selects **Also remove my accounts and settings** (or executes it directly when paired with `-quiet`), revoking stored app passwords and deleting local Nextcloud MyGo profile settings while still preserving your synced local files. |
+
+On **macOS** (which uses full-file sync without File Provider registrations), quit the app via **Quit and stop syncing**, then drag `Nextcloud MyGo.app` from `Applications` to Trash. Optional user configuration lives under `~/Library/Application Support/Nextcloud-MyGo` and socket caches under `~/Library/Caches/Nextcloud-MyGo`.
+
+## 8. Troubleshooting and Diagnostics
+
+- **Service cannot connect at startup**: Open **Settings › Diagnostics** (also reachable directly from the startup status card whenever SyncD is unavailable):
+  - **Missing or unpaired service**: Reinstall Nextcloud MyGo from an official release package so the UI and its paired `nextcloud-mygo-syncd` match.
+  - **Access denied or elevated process**: Make sure neither Nextcloud MyGo nor SyncD was started as Administrator; quit any elevated instance and relaunch as your regular user.
+  - **Profile busy**: Another instance of SyncD is already serving this profile, or an upgrade is finishing; wait a few seconds and click **Reconnect** or **Retry startup**.
+  - **Diagnostic mode**: If SyncD entered crash backoff or diagnostic mode, **Settings › Diagnostics** displays SyncD's startup self-check report and offers **Restart sync service** while preserving your profile and sync journals.
+- **Exporting a support bundle**: Open **Settings › Diagnostics** and click **Export support bundle** to write a sanitized local JSON snapshot (versions, capabilities, epochs, folder states, reason codes, and aggregate request counters). Support bundles never include passwords, tokens, URLs, filenames, local file paths, or file contents, and are never uploaded automatically.

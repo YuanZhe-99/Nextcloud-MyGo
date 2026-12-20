@@ -2,124 +2,106 @@
 
 ## 1. 范围
 
-`doc/en-us/` 为权威版本。`doc/zh-cn/` 镜像它；界面字符串位于 ARB 目录中。`PLAN.md` 以中文撰写，不做镜像。
+`doc/en-us/` 是权威英文文档树，`doc/zh-cn/` 是其完整对应的简体中文镜像。用户界面文案独立存放在 ARB 本地化词表中（`locales/en.json` 与 `locales/zh-Hans.json`，由 `go tool mygo i18n check` 自动校验）。
 
-## 2. 结构一致
+## 2. 结构一致性
 
-两棵目录树包含相同的文件，标题、表格行和代码块数量相同；代码块逐字节一致。由
-`go run ./tools/checkdocs` 强制检查。
+`doc/` 下的每个语言目录必须包含完全相同的 Markdown 文件集合，且每个对应文件的标题数量、表格总行数以及围栏代码块内容必须完全一致（代码块须逐字节相同）。本地验证与 CI 中的 `go run ./tools/checkdocs` 会自动强制检查这一约束。
 
-## 3. 不翻译的内容
+## 3. 保持原样不翻译的内容
 
-代码、命令、路径、配置键、标识符、错误码、不变量编号（`INV-01` 等）、版本号、产品与公司名称（Nextcloud、
-Nextcloud-MyGo、MyGo、Qt、Microsoft），以及协议与 API 名称（WebDAV、JSON-RPC、Login Flow v2、CFAPI）。
+源码、命令行命令与参数、文件路径、JSON/SQLite 键名、Go 与 C++ 标识符、原因码（`AUTH_REQUIRED`、`QUIESCE_STALLED` 等）、不变量与测试用例编号（`INV-01`、`S01`、`N01`、`R01`、`P01`）、版本号、产品与公司名称（`Nextcloud`、`Nextcloud MyGo`、`Nextcloud-MyGo`、`MyGo`、`MyGo-UI`、`Qt`、`Apple`、`Microsoft`）以及协议和 API 名称（`WebDAV`、`JSON-RPC 2.0`、`Login Flow v2`、`CFAPI`、`FSEvents`）一律保留原文。
 
-## 4. 风格
+## 4. 行文风格
 
-句子平实简短。中文使用全角标点，中英文之间仅在有助阅读时加空格。
+面向普通用户与外部开发者编写清晰、自然、地道的中文，避免生硬的逐词直译。中文正文使用全角标点符号，并在汉字与内联西文标识符或数字之间按需保留空格以提升可读性。
 
 ## 5. 术语表
 
 | English | 简体中文 |
 |---|---|
+| user guide | 用户指南 |
+| architecture | 架构设计 |
+| invariant | 不变量 |
 | sync | 同步 |
 | sync root | 同步根 |
 | folder (sync mapping) | 目录（同步映射） |
-| journal | journal（同步数据库） |
-| SyncD | SyncD（同步服务进程） |
-| Control DB | 控制数据库（Control DB） |
-| crash ledger | 崩溃记录 |
+| journal (`SyncJournalDb`) | journal（同步数据库） |
+| SyncD | SyncD（后台同步服务进程） |
+| Control DB (`control.sqlite`) | 控制数据库（Control DB） |
+| crash ledger | 崩溃账本 |
 | state availability | 状态可用性 |
-| ancestor-presence event | 祖先存在事件 |
-| endpoint | 端点 |
-| origin | origin |
-| canonical URL | 规范地址 |
+| diagnostic mode | 诊断模式 |
+| service recovery | 服务连接恢复 |
+| retry startup / reconnect | 重试启动 / 重新连接 |
+| paired executable | 配对程序 |
+| endpoint | 端点（服务器地址） |
+| origin | origin（源） |
+| canonical URL / primary address | 规范地址 / 主地址 |
 | endpoint epoch | 端点 epoch |
 | switch | 切换 |
 | quiescent boundary | 静止边界 |
-| safe point (interface words for a quiescent boundary) | 安全时机 |
-| rename | 重命名 |
+| safe point | 安全时机 |
 | namespace verification | 命名空间核验 |
-| acknowledge (an origin) | 认可（origin） |
+| acknowledge / approve (an origin) | 认可 / 批准（origin） |
+| waiting for verification | 等待核验 |
+| security quarantine | 安全隔离 |
+| review / Verify again | 复核 / 重新核验 |
 | credential reference | 凭据引用 |
-| reauthentication | 重新认证 |
-| credential rotation | 凭据轮换 |
-| rollback | 回滚 |
 | reserved vault slot | 预留凭据库槽位 |
 | app password | 应用密码 |
-| conflict | 冲突 |
-| conflict copy | 冲突副本 |
+| reauthentication / credential rotation | 重新认证 / 凭据轮换 |
+| held revocation | 延迟吊销 |
+| rollback | 回滚 |
+| conflict / conflict copy | 冲突 / 冲突副本 |
 | deletion protection | 删除保护 |
 | proposal | 提案 |
 | dirty generation | dirty generation |
 | circuit breaker | 断路器 |
 | debounce | 防抖 |
 | blocking reason | 阻塞原因 |
-| operation ID | operationId |
+| operation key / operation receipt | `operationKey` / 操作回执 |
 | snapshot | 快照 |
 | rediscovery | 重新发现 |
-| test build | 测试构建 |
-| dependency bootstrap | 依赖引导 |
-| runner (CI) | 运行器 |
-| Restart Manager (Windows) | 重启管理器 |
-| pre-release | 预发布 |
-| license bundle | 许可证包 |
-| corresponding source | 对应源代码 |
-| version directory | 版本目录 |
-| Apps entry | 应用列表条目 |
 | on-demand files | 按需文件 |
 | full files (folder mode) | 完整文件 |
-| availability (how an on-demand folder keeps its files) | 可用性 |
-| Always keep on this PC | 始终保留在此电脑上 |
-| Free up space | 释放空间 |
-| online only | 仅在线 |
-| Merge and continue | 合并并继续 |
-| rename (an address) | 重命名 |
-| security quarantine (an address) | 安全隔离 |
-| waiting for verification | 等待核验 |
-| review (lifting a quarantine) | 复核 |
-| operation receipt | 回执 |
-| region (of a MyGo view) | 区域 |
-| signal (MyGo state) | 信号 |
-| flyout (tray panel) | 浮出面板 |
-| Home (the main page) | 主页 |
-| sidebar | 边栏 |
-| rail (the folded sidebar) | 窄栏 |
-| top tabs (navigation) | 顶部标签 |
-| pane (the main window's) | 面板 |
-| This PC (in the interface) | 本机 |
-| server storage full (quota) | 服务器存储空间已满 |
-| start report | 启动报告 |
 | placeholder | 占位文件 |
 | hydration | 按需下载（hydration） |
-| free up space (dehydration) | 释放空间（dehydration） |
-| always keep on this device | 始终保留在此设备上 |
-| directory population | 目录填充（population） |
-| Cloud Files provider | 提供程序（provider） |
-| switch to on-demand files (automatic conversion) | 改用按需文件 |
-| conversion pass | 转换流程 |
-| navigation pane entry (Explorer) | 导航窗格条目 |
-| Dismiss (a note) | 关闭 |
-| sleep and resume | 休眠与唤醒 |
-| simulation, simulated (sleep) | 模拟，模拟休眠（emulated x64 仍是“仿真”） |
-| suspend (a process) | 挂起（进程） |
-| soak run | 浸泡运行 |
-| property test, seed, minimal failing sequence | 性质测试、seed、最小失败序列 |
+| dehydration / Free up space | 释放空间（dehydration） |
+| availability | 可用性 |
+| Always keep on this PC / device | 始终保留在此电脑 / 设备上 |
+| online only | 仅在线 |
+| Use on-demand files (conversion pass) | 改用按需文件（转换流程） |
+| navigation pane entry (File Explorer) | 导航窗格条目（文件资源管理器） |
+| Merge and continue | 合并并继续 |
+| Home (main page) | 主页 |
+| sidebar / rail | 侧边栏 / 窄栏 |
+| top tabs | 顶部标签 |
+| pane (content pane) | 面板（内容面板） |
+| region / signal (MyGo UI) | 区域 / 信号 |
+| flyout (tray panel) | 浮出面板（托盘快捷面板） |
+| menu bar icon / tray icon | 菜单栏图标 / 托盘图标 |
+| Dock icon (macOS) | 程序坞图标 |
+| status indicator (badge) | 状态标识（角标） |
+| server storage full (quota) | 服务器存储空间已满 |
+| startup report | 启动报告 |
+| support bundle | 诊断支持包 |
+| dependency bootstrap | 依赖引导 |
+| runner (CI) | 运行器 |
 | application bundle (`.app`) | 应用包（`.app`） |
 | disk image (`.dmg`) | 磁盘映像（`.dmg`） |
 | Keychain (macOS) | 钥匙串 |
+| Windows Credential Manager | Windows 凭据管理器 |
 | Apple Development certificate | Apple Development 证书 |
+| notarization / quarantine (macOS) | 公证 / 隔离属性 |
 | ad-hoc signing | 临时签名（ad-hoc） |
-| Dock icon (macOS) | 程序坞图标 |
-| menu bar icon (macOS) | 菜单栏图标 |
-| status indicator (tray badge) | 状态标识 |
-| paired executable | 配对程序 |
-| retry startup | 重试启动 |
-| reconnect | 重新连接 |
-| diagnostic mode | 诊断模式 |
+| license bundle / corresponding source | 许可证包 / 对应源代码 |
+| version directory | 版本目录 |
+| soak run | 浸泡测试 |
+| property test / seed | 性质测试 / 随机种子（seed） |
 
-## 6. 审阅清单
+## 6. 审校清单
 
-- 两棵树的文件、标题、表格和代码块一致。
-- 术语使用一致。
-- 链接在各自目录树中指向相同的文档。
+- `go run ./tools/checkdocs` 检查通过（两侧文件列表、标题数量、表格行数与围栏代码块完全一致）。
+- 术语表译法在各篇文档中保持统一，中文表达自然流畅。
+- `doc/zh-cn/` 内部的相对文档链接与章节锚点均准确指向对应的中文文件与中文标题。

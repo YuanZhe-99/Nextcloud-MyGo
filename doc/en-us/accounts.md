@@ -1,138 +1,43 @@
 # Accounts and login
 
+SyncD manages account creation, browser-based authentication, credential rotation, and account removal on the control thread while storing application passwords exclusively in the operating system's native credential store. Neither the graphical interface nor the SQLite Control DB ever receives or persists an application password.
+
 ## Ownership and storage
 
-SyncD owns Login Flow v2 tokens in memory and stores application passwords only in the OS native
-credential store: Windows Credential Manager on Windows and Keychain Services (`kSecClassGenericPassword`,
-service `Nextcloud-MyGo`) on macOS. A durable `creating` account reserves its UUID and credential reference before
-the secret is written. Only a verified user UID and DAV collection root identity can make it ready.
-Interrupted creating accounts are cleaned on restart; credential cleanup failure stops startup rather
-than forgetting an orphan. Neither the UI nor the Control DB receives an application password.
-
-Reauthentication work (B04/B08/B12) uses Control schema 6 and protocol 1.5. A durable session reserves
-two derived native-vault slots: candidate and previous credential. The existing account, origin consent,
-folder IDs, root identities, journals and user pauses remain unchanged. A candidate must match the
-original UID, account root and every mapped root before installation. Engines are gated and drained
-before replacing the stable credential slot; a fresh same-endpoint epoch reloads the runtime.
-After a successful credential reload, SyncD retries alternate addresses blocked by the old credential
-with a fresh namespace check. TLS and identity quarantine remain in force.
-Before replacement, the previous credential is backed up and `prepared` is committed. A restart in
-that phase restores the previous credential; a committed `installed` phase keeps the verified new one.
-Neither path guesses which secret won an interrupted write. Candidate/backup slots remain durably
-reserved until cleanup succeeds. The previous app password is revoked best-effort over the approved
-canonical origin; an unconfirmed revocation is an explicit warning, not silent success.
-Rollback first commits `discarding` before deleting its backup, so a crash during cleanup cannot leave
-`prepared` without its restoration source. A previously absent credential is restored to absence, not
-invented. An identical candidate/previous password is never revoked as a superseded credential.
-An unavailable local root after installation leaves its runtime blocked; it does not undo verified
-credentials or force a repeated startup failure. A reload refused after installation — at once or on
-restart, for example `QUIESCE_STALLED` while an endpoint check runs, or a quarantined endpoint —
-keeps `installed`, the new credential and the reserved previous slot; it marks the account's folders
-with the reason (attention, not sign-in) and retries after 1 s, doubling to 60 s. Cleanup and
-revocation of the previous password wait for a successful reload. Only Control storage failures
-(`INTERNAL_ERROR` or a database error) stop SyncD. Only credential-specific scheduler blockers may be
-cleared by renewal; user pauses, TLS, root, journal and deletion-safety gates remain independent.
-Pending or rolling-back renewal projects `waitingSignIn` for unpaused folders rather than retaining
-stale green status. Global and individual user pauses still project as paused.
-Nested Qt metadata verification retains its original login session until it returns. Cancelling and
-starting a replacement session cannot destroy that in-use object or let its late result fail the new
-session. A separate read-only lifetime fixture uses borrowed credentials and parent-owned native-key
-cleanup, including when a regression crashes the child; it never revokes those borrowed credentials.
+- **Native OS credential stores**: SyncD keeps Login Flow v2 poll tokens strictly in memory and writes issued application passwords only to **Windows Credential Manager** on Windows (`backend/credentials_windows.cpp`) or **macOS Keychain Services** on macOS (`kSecClassGenericPassword`, service `Nextcloud-MyGo`, `backend/credentials_darwin.cpp`).
+- **Crash-safe account creation**: Starting a login reserves a durable `creating` account row with its UUID and derived vault key reference before writing any secret. An account transitions to `ready` only after SyncD verifies both the authenticated user UID and the WebDAV home collection root identity (`oc:id`). If SyncD restarts while an account is still `creating`, startup cleans up the reserved credential slot (halting startup rather than leaking an orphaned secret if native vault cleanup fails).
+- **Crash-safe reauthentication & vault rotation**: Renewing an existing account's sign-in (`accounts.reauthenticate`) preserves the account UUID, approved server origins, folder mappings, local root identities, sync journals, and user pauses:
+  1. Reserves two derived native-vault slots (`candidate` and `previous` backup) alongside the active slot.
+  2. Requires the newly issued candidate credential to match the account's original user UID, WebDAV home root, and every mapped folder root before installation.
+  3. Closes engine admission, drains active transfers and Cloud Files hydrations, backs up the existing secret into the `previous` slot, and commits `prepared` in `control.sqlite`. A crash while `prepared` deterministically restores the `previous` secret (committing `discarding` before deleting the backup, and restoring prior absence if no secret existed); once `installed` commits, restarts retain the verified new secret without guessing which write won.
+  4. Allocates a fresh same-origin epoch to reload runtime credentials, clears only credential-specific blockers (`AUTH_REQUIRED`, `CREDENTIALS_LOCKED`) while leaving user pauses, TLS/identity quarantines, and root/journal safety gates intact, and schedules fresh namespace re-verification for alternate addresses that had previously failed authentication. If runtime reload is temporarily deferred (for example `QUIESCE_STALLED`), SyncD retries with exponential backoff (`1 s` doubling to `60 s`) before retiring and revoking the superseded app password over the canonical origin (skipping revocation if candidate and previous passwords match).
+- **Session lifetime isolation**: Nested Qt metadata verification holds a shared control-thread lease on its originating `LoginFlow` object so cancelling a login and immediately starting a replacement session never frees an in-flight session or lets late callbacks corrupt the replacement.
 
 ## Several accounts and removal
 
-Since protocol 1.9 a daemon holds several accounts, on one server or on several. Each keeps its own
-endpoints, policy, switch intent, binding and epoch (all keyed by account), so a switch of one
-account quiesces only that account's folders. One account is one user on one server: a new login
-whose verified UID and DAV root identity match a ready account is refused as `ACCOUNT_EXISTS`
-whichever address it used, and the password it acquired is retired like any refused login's (a
-borrowed acceptance credential is never revoked). The check runs after the namespace proof, so
-two concurrent logins of the same user cannot both become accounts.
-
-`accounts.remove` is accepted for any ready account. The account turns `removing` at once, which
-every later step and callback checks (`a.state='ready'`): its sign-ins and renewals are cancelled,
-an address check in flight finishes, admission closes (`accountRemoving`) and a running cycle or
-hydration is asked to stop and waited for. Then its runtimes go, each on-demand registration ends
-(a registration that cannot end within two minutes fails the removal with its reason and the
-account stays, engines attached again; a root that no longer exists holds no placeholder and is
-skipped), an unfinished switch's receipt fails as `CANCELLED`, the switch, renewal and mapping rows
-go with the reserved renewal vault slots, and the existing revocation runs. Local files and engine
-journals stay. A restart during removal finishes it in recovery the same way, without a server
-request; the removal then reports the revocation unconfirmed. A renewal's previous password that
-was not yet retired is not revoked by removal.
-
-The snapshot's `account.auth` is `revoked` when the server refused the stored app password (a
-folder or the active address reported `AUTH_REQUIRED`), `needsSignIn` when the credential cannot be
-used on this computer (`CREDENTIALS_LOCKED`) or a renewal waits for the browser, and `signedIn`
-otherwise.
+- **Multi-account isolation**: SyncD supports multiple simultaneous accounts on the same Nextcloud server or across different servers (`multiAccount` capability). Endpoints, selection policies, throttles, switch intents, bindings, and epochs are keyed per account, so switching or reauthenticating one account never pauses or drains another account's folders.
+- **Duplicate account prevention**: One account represents one user on one server instance. After Login Flow v2 completes namespace verification, if the verified user UID and WebDAV home `oc:id` match an existing `ready` account (regardless of which server URL was entered), SyncD rejects the duplicate login with `ACCOUNT_EXISTS` and revokes the newly issued app password automatically.
+- **Non-blocking account removal (`accounts.remove`)**:
+  1. Transitions the account immediately to `removing` (checked by all pending callbacks and timers), cancels in-flight logins or renewals, closes engine admission, and stops/drains active sync cycles, endpoint probes, and Cloud Files hydrations.
+  2. Detaches folder runtimes and unregisters any Windows Cloud Files sync roots (if an active OS sync root cannot release within `2 min`, removal aborts cleanly with its reason and reattaches the account; missing local directories hold no placeholders and are skipped).
+  3. Marks any pending switch receipt `CANCELLED`, deletes endpoint, switch, renewal, and folder-mapping rows plus reserved vault slots from `control.sqlite` and the OS credential store, and sends a best-effort `DELETE /ocs/v2.php/core/apppassword` revocation to the canonical origin. Local user files and `.sync_*.db` journals remain untouched on disk. If SyncD restarts mid-removal, startup finishes local cleanup without replaying network requests and reports revocation as unconfirmed.
+- **Auth state projection (`account.auth`)**: Projects `revoked` when the server rejects the stored app password (`AUTH_REQUIRED`), `needsSignIn` when the OS credential store is locked (`CREDENTIALS_LOCKED`) or a renewal awaits browser consent, and `signedIn` otherwise (pending renewals project `waitingSignIn` on unpaused folders rather than stale green status).
 
 ## Login boundary
 
-Input defaults to HTTPS. URLs with user information, queries, fragments or ambiguous paths are
-rejected. Browser and polling URLs must stay within the explicitly selected origin and installation
-path. Redirects are never followed by the login/verification client; TLS verification remains enabled.
-Each login session owns its network manager. Poll tokens and browser login URLs are not persisted.
-Cancellation and expiry abort outstanding work and invalidate late completions.
-
-Reauthentication metadata, live replies and credential cleanup honor the same durable account-level
-Retry-After gate; alternate origins and daemon restart cannot bypass it. Every `LoginFlow` request
-classifies HTTP 403, 423 and 429 with the shared metadata rules (`PERMISSION_DENIED`,
-`REMOTE_LOCKED`, `SERVER_THROTTLED`), never as an authentication or identity verdict. A confirmed 429
-closes the flow's request gate, then is committed through the account throttle before anything else
-is sent; if that commit fails the flow sends nothing further. Retry-After keeps the shared bounds: at
-least 60 seconds, at most seven days, and a longer valid deadline means no automatic retry.
-
-A session is valid for 20 minutes of monotonic time and no server delay extends it. Polling resumes
-after a delay only when that delay ends inside the session; otherwise the session fails as throttled
-or locked. An expired or cancelled session never accepts a candidate. Retiring a password the flow
-itself acquired is separate from session success: while the server's bounded delay holds the
-revocation back, the flow stays in `discarding`, the vault slot and the durable reservation remain,
-and the DELETE is sent once the delay ends, even after the session expired. A DELETE the server
-refused with 429 or 423 is retried; one with an unknown outcome (transport failure, timeout) is
-never replayed and ends as `APP_PASSWORD_REVOCATION_UNCONFIRMED`, as do a 403 and a delay with no
-automatic retry.
-
-A new login's held revocation survives a daemon restart. While the DELETE is only delayed by the
-server, Control schema 9 keeps a `held_revocations` row for the reserved account: the password is
-one this daemon acquired, and no DELETE is in flight. The row is removed before any DELETE leaves,
-and a DELETE is not sent if it cannot be removed. A restarted daemon that finds the row together
-with the password keeps the vault slot and the reservation, restores the account throttle, waits
-at least the shared 60-second floor and the rest of the stored delay, and then sends the DELETE
-once. The interrupted login is `LOGIN_SESSION_EXPIRED` from the restart on; only an unanswered or
-refused DELETE, or a delay with no automatic retry, changes it to
-`APP_PASSWORD_REVOCATION_UNCONFIRMED`. Without the row a DELETE may have been in flight when the
-process ended, so nothing is sent again and the login is reported unconfirmed. The reservation
-keeps occupying the single account slot until the outcome, as it does in the process that made it.
-A renewal's candidate password is not covered: a restart during its held revocation still reports
-`APP_PASSWORD_REVOCATION_UNCONFIRMED`, because rollback removes the candidate slot together with
-the restored credential. These rules are covered by scripted-transport regressions on a manual
-clock and Control restart regressions. On an isolated server 35.0.2 a restarted Control sent the
-held DELETE of a really issued app password once, the server confirmed it and then rejected the
-password, on native ARM64 and emulated x64; a real-server 429 remains unverified.
+- **Strict HTTPS & origin validation (`INV-03`)**: Server URL inputs default to `https://` and reject embedded userinfo, query strings, fragments, or ambiguous paths. Both the browser login URL and the Login Flow v2 polling endpoint returned by the server must reside within the exact origin and installation path selected by the user. Automatic HTTP redirects are disabled across all login and verification `QNetworkAccessManager` instances, and TLS certificate validation is never disabled. Poll tokens and login URLs are never written to disk.
+- **HTTP constraint classification & throttling (`INV-14`)**: Every Login Flow and reauthentication metadata request classifies `HTTP 403` (`PERMISSION_DENIED`), `HTTP 423` (`REMOTE_LOCKED`), and `HTTP 429` (`SERVER_THROTTLED`) distinctly from authentication or namespace failures. A confirmed `429` immediately closes the flow's request gate and commits an account-wide monotonic `Retry-After` deadline (`60 s` minimum floor, `7 d` maximum automatic retry window; longer valid headers block automatic retry indefinitely) that survives daemon restarts and applies across all alternate origins.
+- **Monotonic 20-minute session validity & held revocations**: Each login session expires after `20 min` of monotonic time (never extended by `Retry-After` delays) and rejects late completions after cancellation or expiry. If a cancelled, failed, or duplicate login already acquired an app password while an active server `Retry-After` delay holds back its revocation `DELETE`, SyncD persists a `held_revocations` record in `control.sqlite`:
+  - The row is deleted transactionally *before* transmitting the `DELETE` request so an interrupted in-flight `DELETE` is never replayed blindly (`APP_PASSWORD_REVOCATION_UNCONFIRMED`).
+  - If SyncD restarts while the revocation was still waiting out its delay (`held_revocations` row present), startup restores the vault reservation and throttle deadline, waits at least the `60 s` floor plus remaining delay, and sends the `DELETE` exactly once.
 
 ## IPC and capability
 
-Protocol 1.1 adds `accounts.login.status(loginSessionId)` to distinguish login-session identity from
-the operation that started it. Start returns a session ID, browser URL and expiry through the usual
-operation result. Status returns state and, only after account commit, account ID. A restarted daemon
-expires unfinished login operations. Folder synchronization remains a separate capability.
-Protocol 1.5 implements `accounts.reauthenticate(accountId, expectedRevision, operationKey)` using
-the same browser session result and `accounts.login.status` polling. Waiting/rollback sessions expire
-on restart without removing the account; installed replacements resume local cleanup. Completed latest
-renewal status survives restart. A successful status may carry `APP_PASSWORD_REVOCATION_UNCONFIRMED`:
-Go `WaitLogin` then returns the preserved account ID and `ErrCredentialCleanup` together.
+- `accounts.login.start` returns `loginSessionId`, browser `loginUrl`, and `expiresAt` in its operation receipt; `accounts.login.status(loginSessionId)` polls session progress independently and includes `accountId` only once the account commits as `ready`.
+- `accounts.reauthenticate(accountId, expectedRevision, operationKey)` reuses the same browser-handoff receipt and `accounts.login.status` polling contract. Unfinished login or waiting renewal sessions expire cleanly across a daemon restart without disturbing existing ready accounts.
+- Whenever best-effort server revocation of a superseded or discarded app password cannot be confirmed (`403`, indefinite throttle, or transport drop), status completes with warning `APP_PASSWORD_REVOCATION_UNCONFIRMED` (surfaced in Go as `ErrCredentialCleanup` alongside the preserved `accountId` so users know they can prune unused app passwords in Nextcloud's Security settings).
 
 ## Verification scope
 
-Native ARM64 and emulated x64 login/core contracts passed on 2026-11-05. The relocated
-`tools/test-login.ps1` passed against server 35.0.2 on native ARM64: real Login Flow v2 consent,
-credential storage, daemon restart persistence, confirmed server app-password revocation and owned
-profile cleanup. Consent used the server's HTML forms over HTTP automation; interactive browser
-automation remains unverified. Namespace checks at both approved addresses matched UID and root ID;
-the alternate origin's cross-origin login URLs were rejected. No existing server files were modified.
-
-Cancellation waits for cleanup before completing its operation receipt. Failed or cancelled flows
-attempt to revoke passwords they acquired, but never revoke borrowed acceptance credentials.
-Unconfirmed revocation is reported as `APP_PASSWORD_REVOCATION_UNCONFIRMED`; users can remove the
-password in server security settings. Interrupted creation cleanup cannot confirm remote revocation.
-Full SyncD synchronization and automatic endpoint switching remain unavailable.
+- **Deterministic C++ contract suites** (`SyncDLoginContracts`, `SyncDReauthContracts`): Exercise origin/redirect rejection, scripted `403`/`423`/`429` and `Retry-After` handling on a controllable clock, `20 min` expiry races, held-revocation restart persistence, crash-safe `prepared`/`installed`/`discarding` vault rotation, identical-password non-revocation, and nested `LoginFlow` cancellation leases.
+- **Live Nextcloud Server suites** (`tools/test-login.ps1`, `tools/test-reauth-lifetime.ps1`): Verify end-to-end Login Flow v2 consent, OS credential-store persistence across restarts, duplicate `ACCOUNT_EXISTS` refusal, multi-account isolation (`multi-account`), live credential renewal and old-password server revocation, held revocation delivery after restart (`held-revocation`), and clean profile/vault teardown against real Nextcloud servers.

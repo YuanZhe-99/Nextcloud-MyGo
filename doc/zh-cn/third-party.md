@@ -1,36 +1,40 @@
 # 第三方代码
 
-Nextcloud-MyGo 以 GPL-3.0 授权。本清单列出它复用或内嵌的每个上游、用途及相应义务。许可声明本身见
-`THIRD_PARTY_NOTICES.md`。
+Nextcloud-MyGo 采用 **GPL-3.0** 许可证（`LICENSE`）发布。本文列出二进制分发包中所复用或内嵌的开源库、上游组件与视觉素材及其许可证义务。完整的版权声明与许可证条款载于仓库根目录的 [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md)，且每个构建生成的安装包均在 `licenses/` 目录下附带全套第三方组件许可证正文。
 
-## 清单
+## 组件清单
 
-| 组件 | 仓库与版本 | 用途 | 许可证 | 修改 | 义务 |
-|---|---|---|---|---|---|
-| MyGo | `egoist/mygo`，最新标签 | 界面框架、打包 | MIT | 无 | 保留版权声明；其内嵌的 Kage 编译器与 MingCute 图标为 Apache-2.0 |
-| MyGo-UI | `YuanZhe-99/MyGo-UI` v0.1.0 | 窗口配置与控件 | MIT | 无 | 随包附上模块许可证 |
-| Kyokai 与 Easytier-MyGo 的文件 | `YuanZhe-99/Kyokai`、`YuanZhe-99/Easytier-MyGo` | `tools/checkdocs`、`internal/version` 模式、MyGo 维护技能、工作规范、界面的设计语言与窗口外观、首次设置插图中的电脑（`setupart.go`） | AGPL-3.0 / GPL-3.0，由作者本人改以 GPL-3.0 授权 | 调整名称与注释 | 无，除 Nextcloud-MyGo 自身许可证外 |
-| Nextcloud Desktop | `nextcloud/desktop`，最新发行标签 | 链接进 SyncD 的同步引擎（`libsync`、`common`），以及用于按需目录的 Windows CFAPI 插件（`nextcloudsync_vfs_cfapi.dll`，不含 Shell 扩展）；应用图标 | GPL-2.0-or-later 及其他文件级许可证 | 仅通过 `patches/nextcloud/` 中的补丁 | 保留文件头；随发布提供许可证文本、对应源代码与构建补丁 |
-| Lucide | `lucide-icons/lucide` | 界面图标，内联于 `internal/gui/style.go` | ISC | 以 SVG 路径形式复制 | 保留版权与许可声明（`THIRD_PARTY_NOTICES.md`） |
-| Simple Icons | `simple-icons/simple-icons` | macOS 上首次设置插图中电脑的 Apple 标志 | CC0 1.0 | 无 | 无；该标志是 Apple 的商标（见下文） |
+### Go、界面与源码级复用组件
 
-## 商标
+| 组件 | 仓库与基线版本 | 在 Nextcloud MyGo 中的用途 | 许可证 | 修改说明与合规义务 |
+|---|---|---|---|---|
+| **MyGo** | `github.com/egoist/mygo`（`v1.0.0-beta.14`） | 原生跨平台 Go 图形界面框架与构建工具 | MIT（内置 Kage 着色器编译器与 MingCute 图标为 Apache-2.0） | 未作修改；在发布包中保留 MIT 与 Apache-2.0 版权声明。 |
+| **MyGo-UI** | `github.com/YuanZhe-99/MyGo-UI`（`v0.1.0`） | 无边框桌面窗口外壳、表单对话框、设置面板、托盘辅助与首次引导组件 | MIT | 未作修改；随安装包分发模块许可证文件。 |
+| **Go 标准库及 `x/*` / `purego`** | `go.dev`（`1.27.5`）、`golang.org/x/*`、`ebitengine/purego` | Go 运行时、Windows/Unix 系统调用绑定及免 cgo 的 macOS 动态库符号调用 | BSD-3-Clause | 未作修改；由 `tools/licenses*` 自动收集所有链接的 Go 模块许可证至 `licenses/Go/`。 |
+| **Nextcloud Desktop** | `github.com/nextcloud/desktop`（`v35.0.6`，子模块 `third_party/nextcloud`） | 同步核心引擎（`libsync`、`csync`）、Windows Cloud Files VFS 插件（`nextcloudsync_vfs_cfapi`）及 Nextcloud 图标 SVG | GPL-2.0-or-later 及多种文件级 SPDX 许可证 | 子模块保持原样不改，所有改动严格收敛于 `patches/nextcloud/` 有序补丁；保留原文件头并随附 `COPYING`、文件级 `LICENSES/`、`SOURCE.txt` 与补丁文件。 |
+| **Lucide** | `github.com/lucide-icons/lucide` | 内嵌于 `internal/gui/style.go` 的界面线性矢量图标 | ISC | 复制为 SVG 路径数据；在 `THIRD_PARTY_NOTICES.md` 中保留 ISC 版权与许可声明。 |
+| **Simple Icons** | `github.com/simple-icons/simple-icons` | macOS 首次启动引导插画中电脑机身绘制的 Apple 标志（`internal/gui/setupart.go`） | CC0 1.0 | 几何路径未作修改；仅用于指代当前运行的操作平台。 |
 
-未经修改的 Desktop v35.0.3 快照为 `third_party/nextcloud` 中的 Git 子模块，
-提交为 `809fadb79180eeacb3fd5b83c804765822e2cd09`。原有许可证文件保留于其中。
-`build-lock.json` 记录此审计输入；目前尚不代表已验证的 SyncD 构建。
+### SyncD 链接的原生 C++ 依赖
 
-Nextcloud 名称与图标是 Nextcloud GmbH 的商标。产品名称与图标复用遵循用户的决定；首次发布前核对商标条款。
-`resources/icon.png` 是 `third_party/nextcloud/theme/colored/Nextcloud-icon.svg` 未经修改、以 1024×1024
-渲染的结果；`mygo build` 将其制成可执行文件图标，快捷方式与应用列表条目显示该图标。
-`backend/platform/windows/syncd.ico`（`nextcloud-mygo-syncd.exe` 的图标，资源管理器用它显示其 Cloud Files 同步根与导航窗格条目）由
-`resources/icon.png` 生成，尺寸为 16、20、24、32、40、48、64、128 和 256 px，条目为 PNG 压缩格式。
-菜单栏 / 托盘图标渲染器（`internal/gui/trayicon.go`）沿用 `third_party/nextcloud/theme/white/nextcloud/state-ok.svg` 中的
-Nextcloud 三环比例，以及同目录 `state-sync.svg`、`state-warning.svg`、`state-pause.svg` 和 `state-offline.svg` 的状态徽章约定。
+由 `tools/bootstrap-deps.ps1` 与 `tools/bootstrap-deps-macos.sh` 严格按照 `build-lock.json` 记录的版本和提交哈希引导构建（[ci.md](ci.md#依赖引导)）：
 
-首次设置的插图在这台电脑上画出其系统的标志：macOS 上为 Apple 标志（Simple Icons），Windows 上为画成四块窗格的 Windows
-标志。它们分别是 Apple Inc. 和 Microsoft Corporation 的商标，仅用于标明这台电脑的系统。
+| 组件 | 已记录版本 | 在 SyncD 中的职责 | 许可证 |
+|---|---|---|---|
+| **Qt 6**（`qtbase`、`qt5compat`、`qtsvg`、`qtwebsockets`、`qtshadertools`） | `6.12.0` | 事件循环、网络栈、SQLite 驱动、TLS 插件接口、XML/JSON 解析及 `libsync` 运行时依赖库 | LGPL-3.0-only 或 GPL-2.0-only / GPL-3.0-only（与 GPL-3.0 分发兼容） |
+| **QtKeychain** | `0.14.0` | `libsync` 编译链接所需的凭据辅助库依赖 | BSD-3-Clause |
+| **KDE Extra CMake Modules（ECM）** | `6.31.0` | 构建 `libsync` 与 `KArchive` 所需的 CMake 配置宏 | BSD-3-Clause |
+| **KArchive**（`KF6Archive`） | `6.31.0` | `libsync` 链接的归档处理库（仅启用 zlib，显式禁用宿主机可选编解码库） | LGPL-2.0-or-later |
+| **KDSingleApplication** | `1.2.1` | Nextcloud Desktop CMake 配置要求的单实例构建依赖 | MIT |
+| **OpenSSL** | `3.6.5` | TLS 1.2/1.3 加密算法与 Qt OpenSSL 后端插件（`qopensslbackend`） | Apache-2.0 |
+| **libp11** | `0.4.21` | `libsync` 链接的 PKCS#11 硬件密钥引擎封装库 | LGPL-2.1-or-later |
+| **SQLite**（`json1`） | `3.54.1` | SyncD 控制数据库（`control.sqlite`）与目录同步数据库（`SyncJournalDb`） | Blessing（公有领域） |
+| **zlib** | `1.3.2` | HTTP 传输与归档压缩 | Zlib |
 
-## 计划中的组件
+## 商标声明
 
-Qt、QtKeychain、TLS 后端与 SQLite 在 M0 选定并记录于 `build-lock.json` 后，连同确切版本与许可证加入本清单。
+- **Nextcloud**：Nextcloud 名称及三环标志是 Nextcloud GmbH 的商标。Nextcloud MyGo 是独立的第三方开源客户端，与 Nextcloud GmbH 无隶属关系，亦未获其背书。
+  - `resources/icon.png` 直接从 `third_party/nextcloud/theme/colored/Nextcloud-icon.svg` 按 `1024×1024` 无改动渲染生成，用作主程序可执行文件图标、macOS `AppIcon.icns`、快捷方式与安装器窗口图标。
+  - `backend/platform/windows/syncd.ico` 由 `resources/icon.png` 生成（包含 `16`–`256 px` PNG 压缩帧）并嵌入 `nextcloud-mygo-syncd.exe`，供 Windows Cloud Files 同步根与文件资源管理器导航窗格条目展示。
+  - `internal/gui/trayicon.go` 按照 `third_party/nextcloud/theme/white/nextcloud/state-ok.svg` 的三环比例及同目录 `state-*.svg` 的状态角标惯例动态绘制菜单栏与系统托盘图标。
+- **操作系统标志**：首次启动向导插画中用于标识当前电脑系统的 Apple 标志（macOS）与四格视窗标志（Windows）分别为 Apple Inc. 与 Microsoft Corporation 的商标，仅作指示设备操作系统的指称性用途。

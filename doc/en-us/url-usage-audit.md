@@ -1,79 +1,39 @@
 # URL usage audit
 
+Because Nextcloud MyGo binds a single account to multiple verified HTTPS addresses of the same Nextcloud server, SyncD audits and constrains every network request surface inside upstream `libsync` (`third_party/nextcloud`) so credentials never leak across origins, redirects never escape approved paths, and sync journals recover cleanly after switching addresses.
+
 ## Scope
 
-M0/B01 source audit of Desktop v35.0.2, commit
-`07761410a90a2f27007932fcb61afc23ddda5998`. Source locations are relative to
-`third_party/nextcloud`. The original checklist below is historical; current bounded runtime evidence
-is recorded in [platform notes](platform-notes.md), with remaining switch blockers below.
+All source paths below are relative to `third_party/nextcloud` (Nextcloud Desktop `v35.0.6`). SyncD enforces these boundaries in `backend/` (`OriginBoundAccessManager`, `LoginFlow`, `EngineAdapter`, `RequestLifetime`, `resume_context.*`) augmented by targeted upstream patches recorded in `build-lock.json` ([upstream.md](upstream.md)).
 
 ## Request surfaces
 
-| Surface | Source observation | Required proof before enabling |
+| Upstream Surface | Upstream Behavior | SyncD Enforcement & Safety Contract |
 |---|---|---|
-| Credential injection | `src/libsync/creds/httpcredentials.cpp:51–74` injects credentials in the QNAM request override | Approved exact HTTPS origin and installation path checked before injection; no inherited userinfo credentials (INV-03) |
-| Redirects | `src/libsync/abstractnetworkjob.cpp:240–304` resolves relative locations, rejects downgrade, removes Authorization and sets DontAddCredentials on host/port changes | Maximum three hops, canonical port comparison, no unapproved body/token forwarding, no cross-origin DAV write replay (N05) |
-| Request policy/logging | `src/libsync/accessmanager.cpp:103–128` logs URLs and response headers and only defaults an unspecified redirect policy to manual | Service-enforced policy, redaction and zero-secret log/IPC scan (R22) |
-| MOVE | `src/libsync/propagateremotemove.cpp` builds Destination from runtime DAV path and the rename target | Subpath and Unicode encoding, source/target same runtime, no prefix escape (N06) |
-| Chunked upload | `src/libsync/propagateuploadng.cpp:257–280` stores transfer metadata, then sends MKCOL with Destination | Same namespace, upload collection and final MOVE survive cancellation/rediscovery without blind replay (S06–S08) |
-| Direct download | `src/libsync/propagatedownload.cpp:738–754` branches to server-provided URL and optional direct-download Cookie | Disable cross-origin optimization for first release and verify no credential leakage (INV-03) |
-| Recovery | `src/common/syncjournaldb.h:104–134` exposes DownloadInfo, UploadInfo and PollInfo; PollInfo contains a URL | Audit all recovery consumers, reject unsupported endpoint-bound recovery, never rewrite journal URLs (INV-08, INV-09) |
-| DAV multistatus | `src/libsync/networkjobs.cpp` parses server properties including direct-download information | Verify relative/absolute href, per-property failures and allowed prefixes on a real server (S14, N06) |
-| Login / OCS / capabilities | Product Login Flow and runtime mapping not implemented | Canonical/runtime responsibility, authorized poll origin and stable DAV UID (B04/B09) |
-| Push / WebSocket | Product runtime lifecycle not implemented | Keep inactive until request ownership and epoch isolation are proven (INV-06) |
-| User links / signed queries | Product browser/diagnostic routing not implemented | Never derive credential authorization from a server-returned link; do not rewrite or log signed queries |
+| **Credential injection** (`src/libsync/creds/httpcredentials.cpp`) | Attaches HTTP Basic `Authorization` unless `DontAddCredentialsAttribute` is set, without checking destination origin consent | `OriginBoundAccessManager` validates exact approved `https://` scheme, host, port, and installation path prefix before injecting credentials, strips any embedded URL userinfo, and rejects unapproved destinations (`INV-03`). |
+| **HTTP redirects** (`src/libsync/abstractnetworkjob.cpp`) | Resolves relative `Location` headers and strips `Authorization` across host/port changes, while allowing caller-specified redirect policies | SyncD forces manual redirect handling across login, metadata, and `libsync` managers and treats unexpected cross-origin or HTTP-downgrade `3xx` redirects on active endpoints as untrusted (`ENDPOINT_UNTRUSTED` security quarantine). |
+| **Network logging** (`src/libsync/accessmanager.cpp`) | Logs full request URLs and selected response headers to Qt logging categories | SyncD suppresses/redacts upstream network logging and keeps HTTP/1.1 framing enabled so neither signed query strings, headers, nor secrets enter logs or diagnostic bundles. |
+| **Remote `MOVE`** (`src/libsync/propagateremotemove.cpp`) | Constructs WebDAV `Destination` headers from the active runtime DAV base URL and relative target path | Verified across root and subpath (`/nc/`) installations and Unicode names; patch `0019` preserves local renames across transport interruptions, and lost `MOVE` replies recover via `oc:fileid` rediscovery without duplicate replay (`INV-08`). |
+| **Chunked upload v2** (`src/libsync/propagateuploadng.cpp`) | Creates relative transfer sessions (`MKCOL`), uploads chunks, and finalizes via `MOVE` with `Destination` | Patch `0018` routes existing-file modifications through chunking v2 to prevent in-place server truncation; chunk URLs derive relative to the active epoch's account, and interrupted sessions or lost final-`MOVE` replies resume/adopt across origins by chunk listing and content checksum (`patch 0016`, `INV-08`, `INV-09`). |
+| **Direct download** (`src/libsync/propagatedownload.cpp`) | Can branch to a server-supplied direct-download URL with optional `Cookie` headers | Cross-origin direct-download shortcuts stay disabled so file transfers remain strictly inside the approved, TLS-verified Nextcloud origin (`INV-03`). |
+| **Journal resume tables** (`src/common/syncjournaldb.h`) | Persists `DownloadInfo`, `UploadInfo`, and `PollInfo` (`PollInfo` stores an endpoint-bound URL consumed before normal discovery) | Read-only `resume_context.*` inspects `.sync_*.db` before cross-origin rebinding: admits relative ETag downloads (`patch 0014`), checksummed single-`PUT`, and checksummed `chunking-v2` rows, and blocks `PollInfo` URLs or legacy `v1` chunk rows (`RESUME_CONTEXT_UNSUPPORTED`) without editing or deleting the journal (`INV-02`, `INV-09`). |
+| **WebDAV `207 Multi-Status`** (`src/libsync/networkjobs.cpp`) | Parses `href`, `oc:id`, `oc:fileid`, `ETag`, permissions, and per-property `propstat` statuses | Namespace checks (`backend/namespace.*`) validate full instance-scoped `oc:id` values, distinguish `403`/`423`/`429` constraints from identity mismatches, detect vanished `files_external` mounts (`DISCOVERY_INCOMPLETE`), and catch same-second different-size rewrites (`patch 0022`). |
+| **Login Flow v2 & OCS capabilities** | Stock GUI couples account URLs, keychain keys, user-status polling, and server branding | SyncD runs its own origin-locked `LoginFlow`, stores secrets under UUID vault references, and filters OCS capabilities per epoch to sync-only fields in headless mode (`patches 0012`, `0015`). |
+| **Push / WebSocket & signed user links** | Optional `pushNotifications` WebSocket connector and browser sharing/avatar links | Kept disabled in SyncD's headless account runtime so background sockets cannot outlive an endpoint epoch (`INV-06`), and server-returned links never grant credential origin approval. |
 
-## Integration blockers
+## Origin and redirect enforcement
 
-- Upstream credential injection is a seam, not the product's origin authorization policy.
-- Removing Authorization on a redirect does not establish that forwarding the request body is safe.
-- UploadInfo lacking an explicit URL does not prove all recovery state is endpoint-independent:
-  PollInfo explicitly contains a URL, and consumers need review.
-- Full URL, credential, quiescence and journal-recovery acceptance remains incomplete; bounded real
-  login, deletion-protection and fixed-journal sync checks are recorded in the platform notes.
+1. **Zero implicit origin trust**: Every network manager belongs to a single account epoch and a single user-approved `(scheme = https, host, port, basePath)` tuple. Requests outside that prefix fail immediately before leaving the process.
+2. **No redirect credential or body forwarding**: Neither `LoginFlow`, `probeEndpoint`, nor `OriginBoundAccessManager` follows automatic redirects. Redirect responses on an approved endpoint trigger `ENDPOINT_UNTRUSTED` quarantine rather than forwarding WebDAV request bodies or credentials to a secondary host.
+3. **Zero secret leakage**: Automated real-server revocation and diagnostic scans (`R22`) verify that no password, app password, `Authorization` header, poll token, local path, or filename appears in `control.sqlite`, daemon stderr/logs, or `diagnostics.export` bundles.
 
-## Current switch blockers
+## Cross-origin transfer recovery
 
-2026-11-11 real acceptance against server 35.0.2: the MOVE and chunked-upload rows of the table
-above (S06–S08) were run with the reply of a committed request lost and the origin changed before
-recovery. No request was replayed: a committed MOVE and a committed DELETE of existing entries,
-with the path created again by another client, and the committed final MOVE of a chunk session all
-converged by rediscovery, with the server file ID and ETag of the committed result unchanged
-([platform notes](platform-notes.md)). Destination encoding under an installation subpath or with
-non-ASCII names (N06) was not run.
+Switching an account to another verified address separates **old-epoch drainage** from **new-epoch reconciliation**:
 
-2026-11-09 portable-resume source audit of Desktop v35.0.3: `propagateuploadv1.cpp:51–68`
-persists single-PUT uncertainty with zero transfer ID/chunk and a content checksum; `discovery.cpp:1952–2003`
-compares that checksum after remote discovery. `propagatedownload.cpp:662–742` uses relative local
-temporary paths and ETags; `GETFileJob` checks reply ETag, content length and range before accepting
-resumed bytes. The read-only admission gate now allows those two bounded classes and requires fresh
-target capability/root verification and forced upstream rediscovery. Real cross-origin interruption
-acceptance is pending. `propagateuploadng.cpp:34–38` derives chunk URLs relative to the current account,
-but this alone is not session-portability proof: chunked-upload and all pending poll rows stay blocked.
-
-Follow-up the same day: `propagateuploadng.cpp:90–123` reuses a stored session only when size and
-mtime still match, then lists the session collection (`141–193`) and continues after the last
-consecutive chunk; a missing collection starts a new upload (`195–209`), and discovery adopts a
-committed final MOVE by checksum. Patch 0016 proves both after an origin change, and the gate now
-admits checksum-qualified chunking-v2 rows. Poll rows and legacy v1 chunk indexes stay blocked.
-
-2026-11-07 source recheck against Desktop v35.0.3; subsequent remediation is in progress:
-
-- `src/common/syncjournaldb.cpp:277–288` returns no commit result; a failed SQLite commit is logged
-  and leaves the transaction marker set. `close()` at lines 706–716 calls that method and then closes
-  the database without reporting whether commit succeeded. Neither a closed connection nor an engine
-  completion is sufficient evidence for `SwitchCoordinator::Proof::journalFlushed`.
-  Patch 0011 now exposes sticky commit failure; the adapter checks it after close. New-version
-  upstream acceptance remains pending until recorded in the platform notes.
-- `src/libsync/account.cpp:309` owns QNAM through a shared pointer with `deleteLater` destruction.
-  Releasing the account alone does not prove that replies and the old network manager are destroyed.
-  The adapter now observes active/retained replies, unconfirmed writes and actual manager destruction.
-  `ClientSideEncryption::_account` also holds a strong account back-reference; retirement clears that
-  unused E2EE reference after engine teardown. This must pass real lifetime acceptance before switching.
-- `src/libsync/propagateupload.cpp:651–668` stores the poll URL in `PollInfo` before starting its job;
-  `src/libsync/syncengine.cpp:493–505` consumes pending polls before normal discovery. A later discovery
-  therefore cannot be assumed to sanitize an endpoint-bound poll URL before its first use. Unsupported
-  cross-endpoint recovery must block activation without rewriting or deleting the journal.
-- The standalone switch guard requires recovered uncertainty before commit, while PLAN §9.3 S5
-  performs rediscovery after publishing the new epoch with admission still controlled. Runtime wiring
-  must distinguish drained resources from completed reconciliation rather than assert both at `finished`.
+- **Drainage & commit**: SyncD waits for all active `QNetworkReply` objects, `QNetworkAccessManager` instances, and Cloud Files hydration callbacks on the retiring epoch to finish and destroy, verifies `SyncJournalDb` had no sticky SQLite commit failure (`patch 0011`), and checks `resume_context.*` read-only.
+- **Portable resume classes**:
+  - *Resumable downloads*: Relative local `.~` temporary paths with a nonempty `ETag` (`GETFileJob` validates `ETag`, `Content-Range`, and byte length on the new origin).
+  - *Uncertain single-`PUT` uploads*: `transferid = 0`, `chunk = 0`, nonnegative size, positive `modtime`, and a nonempty content checksum (remote discovery compares server checksums before deciding whether the write already landed).
+  - *Chunked uploads (`chunking v2`)*: `transferid != 0`, `chunk = 0`, matching local file size/`modtime`, and a nonempty content checksum (`PropagateUploadFileNG` lists already uploaded chunks on the target origin via `PROPFIND` and resumes after the last consecutive chunk, or adopts an already assembled file by checksum).
+- **Fail-closed fallback**: If a journal contains an endpoint-bound `PollInfo` row, a legacy `v1` chunk index, a malformed relative path, or a corrupt SQLite header (`patch 0013`), cross-origin rebinding refuses with `RESUME_CONTEXT_UNSUPPORTED` or `JOURNAL_ERROR` while keeping the journal untouched byte-for-byte.

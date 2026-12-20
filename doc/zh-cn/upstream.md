@@ -1,150 +1,92 @@
 # 上游契约
 
-Nextcloud-MyGo 依赖上游的哪些行为，以及每一点核对到什么程度。Nextcloud-MyGo 跟随各上游的最新发行版，
-因此上游每次变化都要重新核对每一点。下列 Nextcloud Desktop 要点是 2026-11-03 从 `master` 分支和 `latest`
-文档中阅读得出的，没有构建或运行任何东西；M0 会对照最新发行版逐条复核，并把“已阅读”替换为实际结果。
+Nextcloud MyGo 持续跟踪 Nextcloud Desktop、Nextcloud Server、Go 与 MyGo 的最新稳定发布版，并搭配经 `build-lock.json` 精确锁定的原生 C++/Qt 依赖前缀。本文总结塑造 SyncD 与 Windows/macOS 打包流水线的各项上游行为契约、平台特性，以及 `patches/nextcloud/` 下记录的上游补丁清单。
 
 ## Nextcloud Desktop
 
-| 要点 | 影响 | 核对 |
-|---|---|---|
-| 根 CMake 构建提供 `BUILD_GUI` 与 `BUILD_LIBRARIES_ONLY` 开关 | 可以构建没有可见 GUI 的同步路径，但 `src/CMakeLists.txt` 仍会查找 Core 和 Network 之外的 Qt 模块 | 已阅读 |
-| 关闭 GUI 时，根构建可能跳过上游测试目标 | 上游测试构建与服务构建分别验证 | 已阅读 |
-| `nextcloudcmd`（`src/cmd/cmd.cpp`）直接创建 `SyncEngine` | 可参考初始化顺序，但它不是服务 | 已阅读 |
-| `SyncJournalDb` 声明于 `src/common/syncjournaldb.h`；其命名函数的输入包含远程 URL | journal 路径必须独立于活跃端点而固定 | 已阅读 |
-| `SyncEngine` 检查 `s_anySyncRunning` | 每个进程同一时刻只运行一个完整同步周期 | 已阅读 |
-| `Folder` 与 `FolderMan`（`src/gui/`）引用 GUI 代码 | 需抽取其业务逻辑并替换交互点 | 已阅读 |
-| 账号 URL 与凭据存储相互耦合（`account.cpp`、`httpcredentials.cpp`） | 调用 `Account::setUrl()` 不等于端点切换 | 已阅读 |
-| `Account::setCapabilities` 在 `create(false)` 后仍会重新进入状态/推送设置 | 补丁 0015 在适配器安装已验证同步能力元数据前保留无头生命周期 | 窄回归在修复前失败；集成构建待完成 |
-| 文件带有 GPL-2.0-or-later 及其他文件级许可证 | 见 [third-party.md](third-party.md) | 已阅读 |
-| `PropagateRemoteMove::slotMoveJobFinished`（`propagateremotemove.cpp:211`）在 MOVE 因任何原因失败时（包括传输失败）把本地文件改回旧名，并在 journal 中记录旧名 | 地址故障期间做的本地重命名曾被撤销：两侧都保留旧名，内容未丢失，但用户的重命名丢失了。补丁 0019 在 MOVE 没有得到应答（连接被拒绝或丢失、超时、周期被中止）或得到 502、503 或 504 时保留该重命名和 journal 中的旧记录；下一次发现按本地文件 ID（inode）把新名称与旧记录配对并再次发送 MOVE，或在丢失应答的 MOVE 已完成时接纳服务器上的副本。针对该移动本身的应答（4xx，如 403 或被禁止的目标；500；507）仍会撤销，这是上游自身测试的要求（[引擎](engine.md#completion-and-safety)） | 加速浸泡运行中出现三次，ARM64，35.0.2，2026-11-13；补丁 0019 附 `testMoveWithoutServerRefusalKeepsLocalRename` 和真实的 `rename-cut` 用例 |
+`third_party/nextcloud` 保持与上游未修改的正式发布标签（当前为 `v35.0.6`）一致。SyncD 在进程内直接链接 `libsync` 与 `csync`（Windows 上另链接 `nextcloudsync_vfs_cfapi`），不构建也不分发上游的 Qt Widgets/QML 桌面图形客户端：
 
-### 发行版审计：Desktop v35.0.2
+| 上游契约 | 在 Nextcloud MyGo 中的架构影响 |
+|---|---|
+| `BUILD_GUI=OFF` 会跳过上游 GUI 可执行文件及 CTest 测试目标，但 `src/libsync` 依然链接 Qt `Core`、`Network`、`Sql`、`Xml`、`WebSockets`、`Gui`、`Svg`、`Widgets`、`Core5Compat` 以及 `Qt6Keychain`、`KF6Archive`、`OpenSSL`、`libp11`、`SQLite` 和 `zlib` | 引擎构建（`-Mode engine`）与完整上游测试构建（`-Mode tests`，Windows 下配合 `QT_QUICK_CONTROLS_STYLE=Universal`）采用独立构建树分别编译与验证；所有实际链接的 Qt 与原生动态库均按目标平台精确收集并执行架构纯度检查。 |
+| `SyncEngine` 通过全局 `s_anySyncRunning` 强制全进程单周期串行，且 `finalize()` 在延迟销毁（`deleteLater`）尚未排空前即发出 `finished` 信号 | `Scheduler` 在跨账户层面严格串行调度每次 `SyncEngine` 周期（`INV-01`），`EngineAdapter` 则在收到信号后显式销毁引擎并排空所有延迟销毁的发现与网络任务，随后才释放 journal 或宣告静止（`INV-05`）。 |
+| 上游默认 `SyncJournalDb` 命名、`Account` 与 `HttpCredentials` 均从服务器 URL 派生数据库文件名和钥匙串键名 | SyncD 传入显式且与服务器地址无关的 `.sync_<id>.db` 路径，使用基于 UUID 的系统凭据库引用保存密码，并通过退役旧 `Account` epoch 并挂载全新实例来切换地址，绝不直接调用 `Account::setUrl()`（`INV-02`、`INV-06`）。 |
+| `Account::create()` 会通过 `ClientSideEncryption::_account` 与 `OcsUserStatusConnector` 形成强引用环，且 `setCapabilities()` 会重新拉起在线状态与推送服务 | 补丁 `0012` 与 `0015` 使无界面账户在创建和更新能力集时始终不启动用户状态、推送及客户端状态服务；`EngineAdapter` 在拆卸时清理未使用的 `ClientSideEncryption` 回环引用，确保退役账户与 `QNetworkAccessManager` 确定性归零释放。 |
+| `aboutToPropagate` 无内置中止分支，命令行模式下 `handleMassDeletion` 会跳过批量删除提示，且 `promptUserBeforePropagation`（传入 `true` 表示取消）采用延迟销毁 | 补丁 `0010` 在构造 `OwncloudPropagator` 前响应预传播中止请求；SyncD 在此基础上为所有目录统一实施绑定摘要的一次性批量删除确认门控（`INV-13`）。 |
+| `SyncJournalDb::commitInternal` 仅打印 SQLite 提交失败日志而未跨 `close()` 保留错误状态，且 `SqlDatabase::openHelper` 在完整性校验失败时可能自动删库重建 | 补丁 `0011` 暴露跨关闭/重开粘性保留的 `hasCommitError()` 状态；补丁 `0013` 针对同步 journal 禁用自动重建，确保损坏的 journal 原字节保留并失败关闭（`INV-02`）。 |
+| `PropagateDownloadFile::updateMetadata` 在明文文件下载完成时误按空的加密文件名键删除断点记录 | 补丁 `0014` 统一使用传输开始时 `setDownloadInfo` 写入的同一文件键清理续传记录，防止已完成的下载残留 `DownloadInfo` 行而阻断后续跨源切换（`INV-09`）。 |
+| `PropagateRemoteMove::slotMoveJobFinished` 在 `MOVE` 因任何原因（含网络中断）失败时都会将本地文件改回旧名 | 补丁 `0019` 在 `MOVE` 未获服务器应答或收到 `502`/`503`/`504` 时保留本地重命名与旧 journal 记录，待下一周期按本地 inode 重新配对发送 `MOVE`，仅在收到明确的 `4xx`/`500`/`507` 业务拒绝时回退原名（[engine.md](engine.md#完成与安全)）。 |
+| 上游源码带有 `GPL-2.0-or-later` 及多种宽松文件级 SPDX 许可证头 | Nextcloud MyGo 以 `GPL-3.0` 发布，完整保留所有上游文件头，并在每个发布包中随附全套许可证正文、`SOURCE.txt` 及 `patches/nextcloud/` 补丁集（[third-party.md](third-party.md)）。 |
 
-M0 检出为 `third_party/nextcloud` 中的提交
-`07761410a90a2f27007932fcb61afc23ddda5998`。以下源码发现取代上方对应的 master 分支
-初步观察；均不代表运行时验收结果。
+### 已记录补丁清单
 
-- `src/cmd/cmd.cpp:427` 使用 `QCoreApplication`；`--confdir` 路径通过
-  `ConfigFile::setConfDir` 应用。686–697 行从 URL 派生 journal 名称，因此原 CLI 可用于
-  隔离的单地址 M0 检查，不能证明身份独立于端点。
+`build-lock.json` 按应用顺序记录并校验 `patches/nextcloud/` 中的 22 个活动补丁（原补丁 `0006` 在上游 `v35.0.6` 合入 UTC 日期边界修复后已正式退役）：
 
-- `SyncEngine::finalize` 在清理 `_propagator` 前发出 `finished`，并通过 `deleteLater`
-  安排 discovery 销毁。适配器必须等待信号之后的清理并追踪剩余任务，才能确认静止
-  （INV-01、INV-05、INV-06）。
-- `aboutToPropagate` 后直接构造 propagator 并调用 `start`，没有拒绝分支。
-  连接观察者不能实现产品的删除保护。
-- `promptUserBeforePropagation` 将 `bool cancel` 传给 `cancelSyncOrContinue`：**true 表示取消**。
-  回调使用 QPointer 守卫及延迟销毁；适配器必须自行保证回答仅消费一次，不能依赖延迟销毁前
-  第二次调用必然被拒绝。
-- `handleMassDeletion` 在命令行同步模式关闭提示。M0 命令行运行必须局限于可丢弃的测试数据；
-  SyncD 不得继承此绕过行为。
-- `AbstractCredentials` 提供 `createQNAM`、`fetchFromKeychain`、`persist`、`invalidateToken`
-  与 `forgetSensitiveData`。原 HTTP 实现用运行时 URL 构造凭据库键，并可能迁移或删除旧键。
-  SyncD 需要稳定引用适配器，不能使用这些持久化路径（INV-02、INV-03）。
-- `HttpCredentialsAccessManager::createRequest` 在未设置 `DontAddCredentialsAttribute` 时
-  添加 Basic Authorization；自身不检查已认可 origin。产品边界必须在注入凭据前验证目标
-  （INV-03）。
-- `AccessManager::createRequest` 默认手动处理重定向，但接受已指定的重定向策略。
-  它还记录请求 URL 和响应头。服务必须在认证测试前强制执行重定向策略并抑制或脱敏上游网络日志。
-- `AccessManager::createRequest` 默认禁用 HTTP/2（`accessmanager.cpp:106–110`）。SyncD 的
-  origin 绑定管理器必须保留该稳定 HTTP/1.1 默认值，而非静默继承 Qt 的 HTTP/2 默认值。
-  扣留 HTTP/2 加密下行流量也可能扣留流控帧，因此 PUT 阻塞并不能证明成功响应丢失。
-- `SyncJournalDb` 接受显式数据库路径。这是固定 journal 的接入点；跨端点上传、下载恢复
-  尚未证明（INV-02、INV-08、INV-09）。
+| 补丁编号 | 用途说明 |
+|---|---|
+| `0001`–`0004` | 无界面与多配置构建清理：关闭 `BUILD_GUI` 或 `BUILD_SHELL_INTEGRATION` 时干净隔离 CFAPI/外壳目标、生成 Windows 公共图标配置头，并修正多配置生成器下的测试头文件路径。 |
+| `0005` | 在超时或拆卸销毁借用的 VFS 实例前，先汇合本地发现阶段的工作线程，消除析构竞态崩溃。 |
+| `0007`–`0009` | 上游测试隔离：在多配置构建中准确定位 CLI 二进制、为 provisioning 测试子进程分配临时配置目录，并隔离外壳 IPC 测试管道名称。 |
+| `0010`–`0015` | SyncD 引擎核心契约：传播前安全中止（`0010`）、journal 提交失败粘性可观测（`0011`）、无界面 `Account` 创建与能力更新隔离（`0012`、`0015`）、损坏 journal 原字节保留（`0013`）以及已完成下载续传记录清理（`0014`）。 |
+| `0016` | 纯测试补丁：在不改动库源码的前提下证明跨源切换后 `chunking-v2` 分块会话可无缝续传、丢失应答的最终 `MOVE` 可按校验和直接接纳。 |
+| `0017` | 支持单独构建不含资源管理器外壳扩展 DLL 的 Windows `BUILD_CFAPI_VFS` 插件，引入与地址无关的 `syncRootAccountId`，省略未注册的 COM 处理类 CLSID，并暴露 `refuseNewRequests` / `hasRequestsInFlight` 切换静止门控。 |
+| `0018`–`0019` | 网络故障下的数据安全：替换已有服务器文件时强制使用 `chunking-v2` 分块上传以防原地截断（`0018`），以及在 `MOVE` 未获应答或网关错误时保留用户的本地重命名（`0019`）。 |
+| `0020`–`0023` | Windows Cloud Files 与服务器 ETag 精确性：跨单周期引擎实例传递 `_restartedSyncAfterDiscovery`（`0020`）、要求同时具备云重解析标签与 `FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS` 才判定为未下载占位文件以保护 NTFS 稀疏文件（`0021`）、在相同同秒 ETag 下通过服务器大小变化识别远端更新（`0022`），以及修复按需列目录写入 `FileIdentity` 时的缓冲区越界读取（`0023`）。 |
 
 ### 现代云文件框架
 
-Windows 实现在 `src/libsync/vfs/cfapi`（`vfs_cfapi`、`hydrationjob`、`cfapiwrapper`）及其
-`shellext` 子树。`CfApiWrapper` 提供注册与注销操作；`VfsCfApi` 在生命周期中调用它们。
-SyncD 为按需目录复用该插件（[按需文件](on-demand.md)）；Desktop v35.0.3 的以下要点决定了集成方式
-（已阅读，并由按需运行覆盖）：
+在 **Windows** 上，`src/libsync/vfs/cfapi`（`VfsCfApi`、`HydrationJob`、`CfApiWrapper`）驱动按需文件目录（[on-demand.md](on-demand.md)）：
 
-- 同步根 ID 为 `provider!SID!账号显示名!alias`，而显示名是 `user@host[:port]`：端点切换会把同一目录注册到
-  第二个注册项下并遗留第一个。补丁 0017 增加 `VfsSetupParams::syncRootAccountId`。
-- `createSyncRootRegistryKeys` 总会写入 Shell 扩展的处理类和导航窗格类。不构建扩展时，这些 ID 在本机未注册，
-  或属于已安装的官方客户端。补丁 0017 只在扩展已注册时写入它们。
-- 当某提供程序的同步根全部移除时，`unregisterFolder` 会删除 HKCU 下的 Shell 扩展类注册项；这些类 ID 是上游
-  自己的，因此可能删除另一套安装的注册。SyncD 只调用 `CfApiWrapper::unregisterSyncRoot`。
-- 按需下载和目录填充回调运行在 Cloud Files 线程上，在本地事件循环中等待 VFS 线程上排队的工作，并读取
-  `params().account`。在回调运行期间断开或销毁 VFS，会让该线程永久等待。补丁 0017 增加由回调自身计数的
-  `Vfs::refuseNewRequests` 与 `Vfs::hasRequestsInFlight`。
-- 新的远程目录成为按需目录（`postProcessServerNew`）；列举它时会请求提供程序通过 `Account::listRemoteFolder`
-  填充，这发生在同步周期之外，并在 VFS 线程上写 journal。来自提供程序自身进程的请求会被拒绝。
-- 插件及其 Shell 扩展受 `BUILD_SHELL_INTEGRATION` 控制（补丁 0001）；补丁 0017 为单独构建插件增加
-  `BUILD_CFAPI_VFS`。
-- `Folder::setVirtualFilesEnabled` 与 `SyncEngine::switchToVirtualFiles` 切换目录模式时既不删除也不重建 journal：它们只把
-  本地文件转换为占位文件。它们向转换传入空条目，这会让每个条目的标识为空、并让目录带上文件的标志，所以 SyncD 改用
-  journal 的记录进行转换（[按需文件](on-demand.md#完整文件目录的自动转换)）。
-- 发现过程会修复文件，但不修复目录：在 Cloud Files 根中，普通文件读作缺少元数据（`vfs_cfapi` 对非占位文件设置
-  `is_metadata_missing`），未变化的文件得到 `UPDATE_METADATA` 且不下载（`discovery.cpp`）；没有任何机制对目录这样做。
-- 任何稀疏文件都曾读作已释放空间的占位文件（`VfsCfApi::isDehydratedPlaceholder` 并不存在；由 `isSparseFile` 决定）。新的本地
-  稀疏文件在本地被删除且从未上传，已有稀疏文件的编辑没有上传，之后悄然分叉。补丁 0021 要求带有云重解析标记和
-  `FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS`（且不是目录）；仅有稀疏属性不再算数。真实 Cloud Files 上的探测（Windows 11 ARM64，
-  2026-11-14）；Windows 对提供程序之外的进程隐藏占位文件的稀疏位：
+- **与端点无关的同步根及安全注销**：补丁 `0017` 使用不可变账户 UUID 替代 `user@host` 构造同步根 ID，省略未注册的外壳扩展 CLSID，并使 SyncD 仅调用 `CfApiWrapper::unregisterSyncRoot` 注销自身同步根（避免调用 `unregisterFolder` 误删官方客户端在 `HKCU` 下注册的共享外壳扩展类）。
+- **按需回调跨线程排空**：Cloud Files 在系统工作线程触发按需下载与目录填充回调，并在局部事件循环中阻塞等待 VFS/控制线程完成处理。补丁 `0017` 新增的 `Vfs::refuseNewRequests` 与 `Vfs::hasRequestsInFlight` 由回调自身精确计数，使 SyncD 能在退役账户 epoch 前安全排空在途请求。
+- **已有完整文件目录的原地转换**：上游 `SyncEngine::switchToVirtualFiles` 以空条目调用占位转换；SyncD 改为通过只读读取 journal 记录执行 `OnDemandRoot::convertExisting`，为所有目录与未修改文件赋予精确的远端 `fileId`，其余普通文件则交由上游发现阶段免下载的 `UPDATE_METADATA` 自动补齐（[on-demand.md](on-demand.md#完整文件目录的自动转换)）。
+- **NTFS 稀疏文件与未下载占位文件属性区分（补丁 `0021`）**：Windows Cloud Files 通过云重解析标签与 `FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS` 将未下载占位文件与已下载文件或普通 NTFS 稀疏文件严格区分开来：
 
-  | 情形 | 属性 | 重解析标记 | 占位文件状态 |
-  |---|---|---|---|
-  | 已释放空间的占位文件 | 0x00401620 | 9000401A | 0x39 |
-  | 已下载、已同步 | 0x420 | 9000601A | 0x09 |
-  | 带内容的稀疏文件，已转换 | 0x620 | 9000601A | 0x09 |
-  | 普通稀疏文件，不是占位文件 | 0x220 | 0 | 0 |
-  | 固定的已释放空间文件 | 0x00481620 | 9000401A | 0x39 |
+| NTFS 文件状态 | 文件属性标志 | 重解析标签 | CF 占位状态 |
+|---|---|---|---|
+| 未下载的仅在线占位文件 | `0x00401620` | `0x9000401A` | `0x39`（`PARTIAL`） |
+| 已固定但尚待下载的占位文件 | `0x00481620` | `0x9000401A` | `0x39`（`PARTIAL`） |
+| 已下载且已同步的占位文件 | `0x00000420` | `0x9000601A` | `0x09`（`IN_SYNC`） |
+| 已转换为占位文件的本地非空 NTFS 稀疏文件 | `0x00000620` | `0x9000601A` | `0x09`（`IN_SYNC`） |
+| 普通 NTFS 稀疏文件（非占位文件） | `0x00000220` | `0` | `0` |
 
-- 在 Cloud Files 下，`SyncEngine::shouldRestartSync` 在发现过程发现本地移除时让一个周期失败一次，并借助每个引擎的一个标志放行
-  下一个周期。SyncD 每个周期创建一个引擎，标志因此丢失：每个这样的周期都重启，按需目录中没有本地删除到达服务器，目录停在
-  `SYNC_FAILED`。补丁 0020 增加 `restartedSyncAfterDiscovery()` 与 `setRestartedSyncAfterDiscovery(bool)`，让所有者携带该标志
-  （[引擎](engine.md#按需目录中的本地删除)）。
-- `convertToPlaceholder` 以不带任何访问权限的方式打开文件，所以被另一应用独占打开的文件仍可转换；完全无法打开的文件，
-  例如被标记为删除的文件，则不能。
-- `VfsSetupParams::navigationPaneClsid` 成为同步根的 `NamespaceCLSID`。上游在 `src/gui/navigationpanehelper.cpp` 中自己写该
-  条目，那是 SyncD 无法链接的 GUI 代码；SyncD 在 HKCU 下写入同样的键（[按需文件](on-demand.md#导航窗格条目与图标)）。
-- `cfapiwrapper.cpp` 的列表路径（`cfApiSendPlaceholdersTransferInfo`，约第 161–163 行）曾把列表的 `FileIdentity` 存为 UTF-8 字节，
-  却按 UTF-16 计算大小，即 `(len+1)*sizeof(wchar_t)`。它多读出缓冲区之后 len+1 个字节，因此存下的标识是文件 ID、一个 NUL，
-  以及同样多的无意义字节。补丁 0023 现在只存精确的 UTF-8 文件 ID，不带结束符，与占位文件创建所存的形式相同。转换（`convertToPlaceholder`）
-  仍存带结束符的 UTF-16 字符串，所以 `OnDemandRoot::holds` 同时接受两种形式（[按需文件](on-demand.md#本地删除)）。上游测试
-  `testOnDemandListingStoresTheFileIdentity` 让另一个进程列出一个虚拟目录，并把所存标识与文件 ID 比较；它在 ARM64 上通过，补丁之前的标识
-  是文件 ID 加上越过缓冲区读出的字节。真实 Cloud Files 上的契约测试覆盖两种形式。
+- **单周期发现重扫（补丁 `0020`）、资源管理器导航条目与列目录身份（补丁 `0023`）**：SyncD 在单周期引擎实例间传递 `_restartedSyncAfterDiscovery`（[engine.md](engine.md#按需目录中的本地删除)），在 `HKCU` 下写入基于系统 `shell32.dll` 的导航窗格快捷入口（[on-demand.md](on-demand.md#导航窗格条目与图标)），并在 `OnDemandRoot::holds` 中同时兼容补丁 `0023` 的精确 UTF-8 `fileId` 字节与原地转换写入的带结束符 UTF-16 `fileId`（[on-demand.md](on-demand.md#本地删除)）。
 
-macOS 扩展目标在 `shell_integration/MacOSX/NextcloudIntegration/FileProviderExt`。
-其桩文件将实际实现指定为 `shell_integration/MacOSX/NextcloudFileProviderKit` 中的
-`NextcloudFileProviderKit.FileProviderExtension`；GUI 侧桥接位于 `src/gui/macOS`。
-未经网络和 journal 所有权审计而复用目标，不足以证明计划中的单写者 XPC 边界。
-签名、App Groups、GUI 耦合及平台验收仍未验证。这些源码保留自身 SPDX 文件头及随附许可证文本。
+在 **macOS** 上，上游 `NextcloudFileProviderKit`（`shell_integration/MacOSX/`）独立维护网络栈、App Group 存储并依赖付费 Apple Developer Program 专属权限，无法直接纳入 `libsync` 单写入者 journal 边界；因此 SyncD 在 macOS 上如实报告 `virtualFiles: false` 并提供完整本地文件同步。
 
 ## Nextcloud 服务器 API
 
-| 要点 | 影响 | 核对 |
-|---|---|---|
-| Login Flow v2 打开系统浏览器并轮询取得应用密码 | 由 SyncD 执行登录；界面永远拿不到应用密码 | 已阅读 |
-| WebDAV `oc:id` 带有实例命名空间；`oc:fileid` 只在实例内唯一 | 身份校验比较完整的 `oc:id`，从不只比较 `fileid` | 已阅读 |
-| MOVE 保留条目的 `oc:fileid`；分块会话的最终 MOVE 在文件组装完成后才应答；已提交的写入即使回复丢失也仍然已提交 | 上游发现按文件 ID 识别已改名的条目、按校验和识别已组装的文件，因此回复丢失通过重新发现恢复，绝不通过第二个请求恢复 | 针对服务器 35.0.2 的真实运行 |
-| 替换已有文件的 PUT 直接覆盖写入原文件，不使用 part 文件（当 part 路径不可创建而目标可更新时，`File::put` 放弃 part 文件，而 `Common::isCreatable` 使每个文件都满足这一条件）；正文被截断时文件也被截断，服务器察觉后应答 `400 Expected filesize`，文件缓存在有人读取该文件之前保留旧的大小和 ETag。新文件的 PUT 使用 part 文件，不留下任何内容 | 补丁 0018 把每个非空修改都作为分块上传发送，由最终 MOVE 在服务器上组装（[引擎](engine.md#完成与安全)） | 针对服务器 35.0.2 手工发送的短 PUT：已有的 1 MiB 文件只剩 294,912 字节，新文件未被创建 |
-| 后备目录已消失的 `files_external` 存储，在客户端所请求属性的父目录列表中被省略，或以权限 `MG`、大小 0 和空 ETag 列出，其自身列表应答 207 且没有成员 | 若一个周期会在本地移除挂载点或其全部内容，SyncD 会阻止该周期（`DISCOVERY_INCOMPLETE`） | 针对服务器 35.0.2 的真实运行（`partial-listing`）和手工 PROPFIND |
-| Nextcloud 35.0.3 在文件于一秒内被重写两次时可能保留其 ETag：2 MiB 上传的 15 对连续 PUT 里有 5 对得到相同的 ETag。上游的发现过程只用 ETag 判断文件在服务器端是否变化（`processFileAnalyzeRemoteInfo`），因此 ETag 相同而大小不同被视为未变化 | 在本地也被编辑的文件曾覆盖服务器上较新的内容上传，因为上传的前置条件通过。补丁 0022 把 ETag 相等时服务器大小不同视为服务器端变化（下载；若本地也被编辑则生成冲突副本；已释放的占位文件取得新的大小）；排除目录、端到端加密的条目以及名称被改写的 journal 记录。仍无法检测：一秒内的同大小重写，以及父目录也保留其 ETag 的服务器上的重写（[按需文件](on-demand.md#已知风险)） | 针对服务器 35.0.3 的手工探测；上游测试 `testServerSizeChangeUnderSameEtag`、`testEncryptedFileSizeIsNotComparedWithTheServer` 和 `testServerSizeChangeUnderSameEtagUpdatesPlaceholder` 在 ARM64 上通过（单独运行），补丁之前同样的测试显示无变化、上传和无变化；被替换的内容是否保留在版本应用中，以及 Nextcloud 34，均未测试 |
+| 服务器行为 | 在 SyncD 中的处理策略 |
+|---|---|
+| **Login Flow v2**（`/index.php/login/v2`）在系统默认浏览器完成认证并签发客户端专用应用密码 | SyncD 负责轮询并将应用密码直接写入系统凭据库；图形界面全程不接触应用密码。 |
+| **WebDAV `oc:id` 与 `oc:fileid`**：`oc:id` 包含服务器实例命名空间，而 `oc:fileid` 仅在单实例内部唯一 | 命名空间核验（`backend/namespace.*`）始终比对账户根与目录根的完整 `oc:id`（`INV-04`）。 |
+| **写操作丢失应答后的幂等发现对账**：`MOVE` 保持 `oc:fileid` 不变，`chunking-v2` 的最终 `MOVE` 仅在文件拼装完成后才返回 | 绝不重放未确认写请求；下一周期通过完整远端发现按 `oc:fileid` 识别重命名条目、按内容校验和接纳已拼装上传（`INV-08`）。 |
+| **覆盖已有文件的单次 `PUT` 原地覆写**：Nextcloud 处理替换已有文件的单次 `PUT` 时直接覆写原文件而不经 `.part` 暂存，请求体截断会留下残缺文件 | 补丁 `0018` 将所有覆盖已有文件的非空修改统一走 `chunking-v2` 分块上传，由最终 `MOVE` 在服务器端原子替换（[engine.md](engine.md#完成与安全)）。 |
+| **底层不可达的 `files_external` 外部存储**：挂载源消失时服务器在父目录 `PROPFIND` 中省略该项或返回空 `207` 列表 | 凡会移除 journal 中已记录挂载点（`M`）或其下全部基线文件的周期均以 `DISCOVERY_INCOMPLETE` 安全挂起（`INV-07`）。 |
+| **同一秒内覆写复用相同 `ETag`**：Nextcloud 35 在一秒内连续两次写入同一文件时可能保持 `ETag` 不变 | 补丁 `0022` 将相同 `ETag` 下服务器字节大小不同的文件视为远端已变更（排除目录与端到端加密条目；[on-demand.md](on-demand.md#已知风险)）。 |
 
 ## Qt
 
-| 要点 | 影响 | 核对 |
-|---|---|---|
-| Qt 6 文档列出 Windows ARM64 配置 | 存在原生路径；完整依赖链只有在 ARM64 真机上才算得到证明 | 已阅读 |
-| HTTP 代理在 `CONNECT` 之后不作回答就关闭连接：GET 立即失败（`ProxyConnectionClosedError`），但带请求体的请求（PROPFIND）会等到传输超时，同一管理器之后的每个请求也一样，即使代理已恢复回答；回答 `503` 时两者都立即失败（`ConnectionRefusedError`） | 夹具中继对处于故障中的源回答 `503`（[开发](development.md#测试分层)）；只关闭连接的真实代理会让一个周期等到上游超时，之后下一个周期的新管理器（[引擎](engine.md#完成与安全)）使其恢复 | `build-lock.json` 的 Qt 6，ARM64，2026-11-13，浸泡探测 |
+| 行为特性 | 在 SyncD 中的处理策略 |
+|---|---|
+| **原生 Windows ARM64、Windows x64 与 macOS ARM64 SDK（`Qt 6.12.0`）** | 从官方在线仓库下载并校验 SHA-1；Windows ARM64 构建期仅借用宿主 Qt 代码生成工具（`moc`、`rcc`），产物不含任何非原生文件；macOS 通用框架在打包时裁剪为纯 `arm64`。 |
+| **HTTP `CONNECT` 代理隧道无应答直接关闭**会导致同一个 `QNetworkAccessManager` 上带请求体的请求（`PROPFIND`）及后续请求一直卡到传输超时 | SyncD 在每次未成功的同步周期后调用 `resetNetworkAccessManager()` 重建网络管理器（[engine.md](engine.md#完成与安全)），且故障注入测试中继对故障源统一返回明确的 `503` 拒绝（[development.md](development.md#测试分层)）。 |
 
 ## MyGo
 
-| 要点 | 影响 | 核对 |
-|---|---|---|
-| MyGo 的发布文档列出 `windows/arm64` | 界面可以是原生 ARM64 | 已阅读；Go 模块在 Windows 11 ARM64 上构建并通过测试 |
-| MyGo 是 Go 工具依赖（`go tool mygo …`） | 其版本随 `go.mod` 变化 | 已构建 |
+| 行为特性 | 在 Nextcloud MyGo 中的处理策略 |
+|---|---|
+| **原生支持 `windows/arm64`、`windows/amd64` 与 `darwin/arm64`** | 图形界面与平台辅助程序均直接编译为目标架构原生机器码，无需 x64 仿真，也不依赖 WebKit 或 Electron。 |
+| **Go `tool` 工具依赖声明（`go tool mygo …`）** | 构建工具版本随 `go.mod` 精确锁定，确保本机开发与 CI 环境完全一致。 |
 
 ## Go
 
-| 要点 | 影响 | 核对 |
-|---|---|---|
-| `os.RemoveAll`（Go 1.27.4）以 `OBJ_DONT_REPARSE` 相对父目录打开每个目录；在 Windows 11 build 26300 上，对直接位于 `AppData`、`AppData\Local` 或 `AppData\Roaming` 下的非空目录（三者都不是重解析点），该打开以 `STATUS_REPARSE_POINT_ENCOUNTERED` 失败，报告为“openfdat …: too many levels of symbolic links”；空目录、更深层的目录或主目录下的目录可以删除 | 卸载程序用 `os.Remove` 自下而上删除目录（`removeTree`），因此 `-remove-user-data` 能删除 `%APPDATA%` 下的设置目录 | 在这台 ARM64 主机上，2026-11-13：在产品之外复现，`TestRemoveAllUnderAppData` 亦复现 |
+| 行为特性 | 在 Nextcloud MyGo 中的处理策略 |
+|---|---|
+| **Windows `AppData` 目录下的 `os.RemoveAll`**：以 `OBJ_DONT_REPARSE` 打开子目录时，在新版 Windows 11 上直接位于 `%APPDATA%` 或 `%LOCALAPPDATA%` 下的非空顶层目录可能报 `STATUS_REPARSE_POINT_ENCOUNTERED`（`too many levels of symbolic links`）失败 | Windows 卸载程序（`packaging/windows/setup` 中的 `removeTree`）与真实守护进程测试清理辅助库（`internal/testprofile.Remove`）均改用自底向上的 `os.Remove` 递归清理目录。 |
 
 ## Windows
 
-| 要点 | 影响 | 核对 |
-|---|---|---|
-| 多个进程同时写入的通用凭据（`CredWriteW`、`CredDeleteW`、`CredReadW`，按计算机持久保存）会丢失更新：四个进程各自写入、删除并读回自己的凭据，1,600 次写入中丢失 23 次（报告完成，删除时却“未找到”）；在 SyncD 的测试中，一个进程已删除的凭据又被找到 | SyncD 是其 profile 凭据的唯一写入者，并从控制线程写入，因此它自己的写入不会互相竞争；但另一个程序恰好同时写入其凭据时，仍可能丢失 SyncD 的一次写入（账号随后要求重新登录），或让已删除的凭据重新出现（其应用密码已被吊销）。使用凭据库的测试共用一个 CTest `RESOURCE_LOCK` | 在这台 ARM64 主机上（build 26300），2026-11-13：一个临时压力测试程序，以及 `ctest -j 4` 下凭据测试的随机失败 |
+| 行为特性 | 在 Nextcloud MyGo 中的处理策略 |
+|---|---|
+| **多进程同一时刻并发调用 `CredWriteW` / `CredDeleteW`**：多个独立进程同时读写 Windows 凭据管理器偶发丢失更新 | SyncD 对同一配置档案的所有凭据写入严格在单一控制线程串行执行；CTest 中所有访问 Windows 凭据管理器的测试目标共享同一个 `RESOURCE_LOCK`（`backend/CMakeLists.txt`），避免并行测试进程互相争用。 |
