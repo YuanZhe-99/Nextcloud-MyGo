@@ -7,6 +7,52 @@
 | macOS 14.4+ ARM64 | Native Apple Silicon full-file SyncD (24/24 CTest), real Go↔C++ Unix-socket tests, macOS UI screenshots, and self-contained `.app`/`.dmg` packaging (24 native ARM64 Mach-O files, `codesign --verify --deep --strict`) passed locally (below). File Provider on-demand files and real-server sync on macOS remain unverified. |
 | Linux, macOS Intel (x64) | Not supported. |
 
+## Per-user service recovery · 2026-12-19
+
+Windows 11 ARM64 used a standard, medium-integrity account and disposable profiles. SyncD from the
+verified 0.2.1 installer matched the installed executable. It connected normally but exited before
+opening the pipe when the test directory denied file creation. This reproduces one failure mode.
+The cause of the original intermittent report on the default profile remains unconfirmed.
+
+The rebuilt ARM64 transport passed 22 native contracts. Three runs of the Go recovery suite covered
+denied pipe and profile access, an occupied profile, missing executable, bootstrap after releasing an
+exclusive database lock, durable pause, a refused stop, lost diagnostic replies and explicit shutdown.
+The tests restored only their own permissions and kept the installed service and user data untouched.
+This transport build excludes the upstream sync engine. Full builds with Desktop v35.0.6 passed
+25 native tests each on ARM64 and emulated x64. The ARM64 GUI also exercised bootstrap, recovery,
+pause and diagnostics against the full service over a real pipe.
+
+On macOS `TestRealProfilePermissionINV11` uses a disposable read-only profile, checks the permission
+classification, restores owner access and requests a retry over the paired Unix socket. It requires
+`SYNCD_TEST_EXE` and an ordinary account. The [ARM64 CI run](https://github.com/YuanZhe-99/Nextcloud-MyGo/actions/runs/50557222889/job/155999264440)
+built the engine and SyncD, passed 24 native tests and completed the fast tier in 69.4 seconds.
+The [bundle check](https://github.com/YuanZhe-99/Nextcloud-MyGo/actions/runs/50559669280/job/156007104443)
+also verified the ad hoc disk image and all 24 ARM64 Mach-O files. With the packaged service,
+`TestRealProfilePermissionINV11` passed in 0.26 s and `TestRealPipeINV12INV13` in 0.38 s.
+The runner used no release certificate or update signing key. No image was published.
+The [0.3.0 preflight](https://github.com/YuanZhe-99/Nextcloud-MyGo/actions/runs/50565715983) passed
+on Windows x64 (69.3 s), Windows ARM64 (84.2 s) and macOS ARM64 (65.4 s). On the Mac the two
+packaged-service checks took 0.27 s and 0.34 s. On the first x64 attempt `SyncDSwitchingContracts`
+timed out at 60 s. The same commit passed on rerun with the same limits. The contract also passed
+ten local runs each on ARM64 and emulated x64, taking at most 7.64 s and 12.56 s respectively.
+
+The independent Desktop v35.0.6 suite used all 22 recorded patches. The ARM64 run passed 98 of
+101 targets on its first attempt. `SyncMoveTest` and `SharingDialogTest` passed individually.
+The offscreen account wizard expected the German Choose label to grow past a minimum width.
+This failed with the default style, Basic, Fusion and Material. Selecting Qt Universal for the
+test process kept both label assertions and passed all six QML targets, then 101/101 upstream
+targets in 598.80 s. The macOS-only German footer subcase was skipped by upstream. The standard
+isolation exclusions remain `UtilityTest` and `SyncCfApiTest`.
+
+All 36 server cases passed on each disposable instance on Windows ARM64. The 600 s budget includes
+startup and removal. Nextcloud 35.0.4 took 581.2 s and 34.0.7 took 532.8 s. An earlier 35.0.4
+run timed out during a directory move. The isolated repeat passed in 50.95 s with stable server
+file IDs, four successful MOVE requests and no content retransmission. The full runs took 147.5 s
+and 119.4 s for bulk deletion, respectively. On 35.0.4 the isolated bulk case took 127.63 s.
+The server recorded 510 successful PUTs and 100 successful DELETEs. The client kept all files until
+approval and then applied exactly the proposed removals. Maintenance mode passed in 69.79 s.
+Older results below apply to their named versions.
+
 ## macOS
 
 2026-12-12 macOS ARM64 adaptation for 0.2.0 on Apple Silicon (macOS 27.2.1, Xcode 27.2 / Apple Clang

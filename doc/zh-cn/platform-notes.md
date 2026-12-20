@@ -7,6 +7,42 @@
 | macOS 14.4+ ARM64 | 原生 Apple Silicon 完整文件 SyncD（24/24 CTest）、真实 Go↔C++ Unix 域套接字测试、macOS 界面截图以及自包含 `.app`/`.dmg` 打包（24 个原生 ARM64 Mach-O 文件、`codesign --verify --deep --strict`）均在本地通过（见下）。macOS File Provider 按需文件与真实服务器同步尚未验证。 |
 | Linux、macOS Intel（x64） | 不支持。 |
 
+## 当前用户的服务恢复 · 2026-12-19
+
+Windows 11 ARM64 使用中完整性普通账号和独立测试配置。已校验的 0.2.1 安装包内的 SyncD 与本机安装文件一致。
+正常情况下连接成功，测试目录禁止创建文件时，服务在创建管道前退出。这复现了一种故障。默认配置最初出现间歇性
+连接异常的原因仍未确认。
+
+重新构建的 ARM64 传输版本通过了 22 项原生契约。Go 恢复测试连续三轮覆盖管道和目录权限拒绝、配置占用、配对程序
+缺失、解除数据库独占锁后重新获取状态、持久暂停、停止被拒、诊断回复丢失和主动停止。测试仅恢复自身权限，
+未改动已安装的服务或用户数据。该传输版本不含上游同步引擎。使用 Desktop v35.0.6 的完整版本在 ARM64 和模拟运行的
+x64 上各通过 25 项原生测试。ARM64 界面还通过真实管道与完整服务验证了初始状态、恢复、暂停和诊断。
+
+macOS 的 `TestRealProfilePermissionINV11` 使用一次性只读配置，检查权限分类，恢复所有者写入权限后请求重试，
+经配对的 Unix 套接字重连。该用例需要 `SYNCD_TEST_EXE` 和普通账号。[ARM64 CI](https://github.com/YuanZhe-99/Nextcloud-MyGo/actions/runs/50557222889/job/155999264440)
+完成上游引擎和 SyncD 构建，24 项原生测试全部通过，快速层耗时 69.4 秒。
+[应用包验证](https://github.com/YuanZhe-99/Nextcloud-MyGo/actions/runs/50559669280/job/156007104443)还核验了临时签名磁盘映像和全部 24 个 ARM64 Mach-O 文件。
+使用包内服务运行 `TestRealProfilePermissionINV11` 和 `TestRealPipeINV12INV13` 分别用时 0.26 秒与 0.38 秒，均通过。
+工作机未使用发布证书或更新签名密钥，未发布映像。
+
+[0.3.0 预检](https://github.com/YuanZhe-99/Nextcloud-MyGo/actions/runs/50565715983) 在 Windows x64（69.3 秒）、
+Windows ARM64（84.2 秒）和 macOS ARM64（65.4 秒）上均通过。Mac 上两项包内服务检查分别用时 0.27 秒和 0.34 秒。
+首次 x64 的 `SyncDSwitchingContracts` 达到 60 秒限额。相同提交、相同时限复跑通过。
+本地 ARM64 和模拟 x64 各连续跑了十次该用例，全部通过，最长用时分别为 7.64 秒和 12.56 秒。
+
+Desktop v35.0.6 独立套件应用了记录中的 22 个补丁。ARM64 首轮通过 98/101 项。
+`SyncMoveTest` 和 `SharingDialogTest` 均单独通过。离屏账号向导要求德语“选择”标签使按钮超过最小宽度，
+在默认样式、Basic、Fusion 和 Material 下失败。仅为测试进程选择 Qt Universal 后，长短标签断言均保留，
+6 个 QML 目标全部通过，随后整套 101/101 通过，耗时 598.80 秒。仅 macOS 适用的德语页脚子项由上游跳过。
+沿用隔离规则排除 `UtilityTest` 与 `SyncCfApiTest`。
+
+在 Windows ARM64 上，两个临时实例各通过全部 36 项服务器场景。限额为 600 秒，含启动和清理。
+Nextcloud 35.0.4 用时 581.2 秒，34.0.7 用时 532.8 秒。早前一次 35.0.4 在移动目录时超时，
+单独复验用时 50.95 秒，服务端文件 ID 保持不变，四次 MOVE 成功，未重传文件内容。
+两轮全量测试的批量删除分别用时 147.5 秒和 119.4 秒。
+35.0.4 的批量删除专项用时 127.63 秒，服务端记录到 510 次成功的 PUT 和 100 次成功的 DELETE。
+客户端在批准前保留所有文件，批准后仅应用提议中的删除。维护模式用时 69.79 秒并通过。下列历史结果分别对应其标注的版本。
+
 ## macOS
 
 2026-12-12 在 Apple Silicon（macOS 27.2.1，Xcode 27.2 / Apple Clang 21.0.0，Go 1.27.5，MyGo

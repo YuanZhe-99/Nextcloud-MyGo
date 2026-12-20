@@ -1,9 +1,11 @@
 package gui
 
 import (
+	"context"
 	"errors"
 	"reflect"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/YuanZhe-99/Nextcloud-MyGo/internal/syncd"
@@ -16,23 +18,61 @@ type stoppingClient struct {
 	calls   []string
 	stopped bool
 	prepare error
+	stopErr error
+	linger  bool
 }
 
+// PrepareUpdate records the safe point and returns the configured response.
 func (c *stoppingClient) PrepareUpdate(string) error {
 	c.calls = append(c.calls, "prepare")
 	return c.prepare
 }
 
+// Shutdown models a delayed exit independently of the stop response.
 func (c *stoppingClient) Shutdown() error {
 	c.calls = append(c.calls, "shutdown")
-	c.stopped = true
-	return nil
+	c.stopped = !c.linger
+	return c.stopErr
 }
 
+// StartAgain records release of the update's launch hold.
 func (c *stoppingClient) StartAgain() { c.calls = append(c.calls, "start") }
 
+// Snapshot reports whether the simulated transport is still connected.
 func (c *stoppingClient) Snapshot() syncd.Snapshot {
 	return syncd.Snapshot{Daemon: syncd.Daemon{Connected: !c.stopped}}
+}
+
+// TestAbortedUpdateINV11 keeps background sync supervised when setup never
+// starts after the client requested a stop solely for an in-app update.
+func TestAbortedUpdateINV11(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		stopErr error
+		want    error
+		resume  bool
+	}{
+		{"reply lost", context.DeadlineExceeded, context.DeadlineExceeded, true},
+		{"still connected", nil, errNotStopped, true},
+		{"another stop in progress", syncd.ErrBusy, syncd.ErrBusy, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				cl := &stoppingClient{stopErr: tc.stopErr, linger: tc.stopErr == nil}
+				err := handOver(cl, "1.0.0", time.Second, func() error {
+					t.Fatal("setup ran before shutdown was confirmed")
+					return nil
+				})
+				want := []string{"prepare", "shutdown"}
+				if tc.resume {
+					want = append(want, "start")
+				}
+				if !errors.Is(err, tc.want) || !reflect.DeepEqual(cl.calls, want) {
+					t.Fatalf("aborted update: calls %v, error %v", cl.calls, err)
+				}
+			})
+		})
+	}
 }
 
 // TestHandOverStopsSyncDFirst: setup runs only once SyncD, held at the

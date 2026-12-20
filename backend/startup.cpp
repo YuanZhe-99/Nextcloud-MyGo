@@ -63,7 +63,7 @@ Startup::Startup(const QString &directory, qint64 monotonicMs)
       started_(monotonicMs) {
   lock_.setStaleLockTime(0);
   if (!lock_.tryLock(0))
-    throw std::runtime_error("SyncD profile is already owned");
+    throw LockFailure(lock_.error());
   if (monotonicMs < 0) {
     decision_.diagnostic = true;
     return;

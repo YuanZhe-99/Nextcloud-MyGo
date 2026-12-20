@@ -50,10 +50,41 @@ about to change, verify against the code, then fix the docs in the same commit.
 | English→Chinese terminology | `doc/en-us/translation-guide.md` |
 | Past releases and the upstream versions they used | `doc/en-us/version-history.md` |
 | Per-package and per-module roles | `doc/en-us/functions/INDEX.md` |
+| Shared window and form controls | [Working with shared Go modules](#working-with-shared-go-modules), `doc/en-us/gui.md` |
 
 New concept docs (architecture, the IPC protocol, endpoints and switching, scheduling, file
 safety, security, packaging, CI/CD, the audits M0 produces) are added with the code or results they
 describe; add their rows here in the same commit.
+
+## Working with shared Go modules
+
+Use the public `github.com/YuanZhe-99/MyGo-UI` packages at the version in `go.mod`. Read
+`doc/en-us/architecture.md` and `doc/en-us/functions/INDEX.md` in the module directory printed below.
+The separate `third_party/nextcloud` Git submodule follows the upstream patch procedure.
+
+- Follow `internal/gui/titlebar.go` for `chrome.WindowButtons` and `chrome.ScrimWindowButtons`,
+  `network.go` for `forms.FormDialog`, `app.go` for `tray`, and `connection_test.go` for `uitest`.
+  Pass the owning window, localized captions, icons and actions. Keep controls reusable across pages.
+- Keep connection guidance and retry choices in `internal/gui`, authenticated IPC in `internal/syncd`
+  and engine recovery in SyncD. Preserve the per-user process and its pairing checks. Do not add a
+  privileged helper or copy shared controls into this app to work around a library defect.
+
+For a clean checkout use the following commands. To upgrade, set `GOWORK=off`, clear `GOFLAGS`,
+run `go get github.com/YuanZhe-99/MyGo-UI@vX.Y.Z` with the chosen published tag and run `go mod tidy`.
+
+```bash
+export GOWORK=off GOFLAGS=
+go mod download
+go mod verify
+go list -m -f '{{.Path}} {{.Version}} {{.Dir}} {{.Replace}}' github.com/YuanZhe-99/MyGo-UI
+go test -mod=readonly -count=1 ./internal/gui ./internal/syncd
+```
+
+For shared fixes, add a regression in the library and use an external `go.work` for local trials.
+Keep the cache read-only. With release authorization, publish the dependency on both remotes and
+verify branch and tag CI before recording `go.mod` and `go.sum` here. Confirm `<nil>` for the
+replacement, run [Verification](#verification) with a matching SyncD, inspect both languages and
+check the packaged MIT license. A skipped real IPC test still needs the native test tier.
 
 ## Division of work
 

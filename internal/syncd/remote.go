@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -47,13 +48,12 @@ type Remote struct {
 	minor int
 	// cause is why the last connection ended or could not start (Disconnect).
 	cause string
-	// canLaunch: this Remote may start SyncD (NewRemote). stopped is set by
-	// Shutdown and cleared by StartAgain so explicit shutdown is never undone
-	// by supervised relaunch.
-	canLaunch       bool
-	stopped         atomic.Bool
-	relaunchAttempt int
-	nextRelaunch    time.Time
+	// launch is nil for the installer's connect-only client. Only run starts a child.
+	launch     func() (*exec.Cmd, error)
+	stopped    atomic.Bool
+	connection ConnectionState
+	retry      chan struct{}
+	restarting bool
 }
 
 // rpcReply holds a response or a transport failure, neither of which implies rollback.
@@ -72,6 +72,16 @@ type rpcError struct {
 		Reason string `json:"reasonCode"`
 	} `json:"data"`
 }
+
+// daemonLaunchError keeps a failed local process launch distinguishable from
+// the absent pipe that caused the launch attempt.
+type daemonLaunchError struct{ err error }
+
+// Error omits process arguments, profile names and paths.
+func (e *daemonLaunchError) Error() string { return "syncd launch: " + dialCause(e) }
+
+// Unwrap exposes the operating-system class for connection diagnostics.
+func (e *daemonLaunchError) Unwrap() error { return e.err }
 
 // Error returns the diagnostic reason rather than potentially sensitive remote text.
 func (e *rpcError) Error() string {
@@ -110,7 +120,7 @@ type projection struct {
 }
 
 // NewRemote starts the reconnect loop using the platform's authenticated local pipe.
-// Side effects: starts SyncD once when its pipe does not exist.
+// Side effects: supervises one paired child while the endpoint is missing.
 func NewRemote(ctx context.Context, profile, executable string) *Remote {
 	return newRemote(ctx, profile, executable, true)
 }
@@ -128,31 +138,19 @@ func ConnectRemote(ctx context.Context, profile, executable string) *Remote {
 func newRemote(ctx context.Context, profile, executable string, launch bool) *Remote {
 	ctx, cancel := context.WithCancel(ctx)
 	r := &Remote{
-		ctx:       ctx,
-		cancel:    cancel,
-		pending:   map[string]chan rpcReply{},
-		dropped:   map[string]struct{}{},
-		listeners: map[uint64]func(){},
-		canLaunch: launch,
+		ctx:        ctx,
+		cancel:     cancel,
+		pending:    map[string]chan rpcReply{},
+		dropped:    map[string]struct{}{},
+		listeners:  map[uint64]func(){},
+		connection: ConnectionStarting,
+		retry:      make(chan struct{}, 1),
 	}
 	r.dial = func(ctx context.Context) (io.ReadWriteCloser, error) {
-		conn, err := dialPipe(ctx, profile, executable)
-		if errors.Is(err, os.ErrNotExist) && r.canLaunch && !r.stopped.Load() {
-			r.mu.Lock()
-			now := time.Now()
-			shouldLaunch := r.relaunchAttempt == 0 || !now.Before(r.nextRelaunch)
-			if shouldLaunch {
-				backoffs := []time.Duration{2 * time.Second, 5 * time.Second, 15 * time.Second, 60 * time.Second}
-				idx := min(r.relaunchAttempt, len(backoffs)-1)
-				r.relaunchAttempt++
-				r.nextRelaunch = now.Add(backoffs[idx])
-			}
-			r.mu.Unlock()
-			if shouldLaunch {
-				_ = startDaemon(profile, executable)
-			}
-		}
-		return conn, err
+		return dialPipe(ctx, profile, executable)
+	}
+	if launch {
+		r.launch = func() (*exec.Cmd, error) { return startDaemon(profile, executable) }
 	}
 	go r.run()
 	return r
@@ -162,13 +160,57 @@ func newRemote(ctx context.Context, profile, executable string, launch bool) *Re
 // an explicit Shutdown (for example, an update that did not install).
 // A Remote from ConnectRemote never starts SyncD.
 func (r *Remote) StartAgain() {
-	if r.canLaunch {
-		r.stopped.Store(false)
-		r.mu.Lock()
-		r.relaunchAttempt = 0
-		r.nextRelaunch = time.Time{}
-		r.mu.Unlock()
+	if r.launch != nil && r.stopped.Swap(false) {
+		r.notify()
+		r.wake()
 	}
+}
+
+// wake coalesces manual retries without blocking a caller or launching another loop.
+func (r *Remote) wake() {
+	select {
+	case r.retry <- struct{}{}:
+	default:
+	}
+}
+
+// RetryConnection wakes discovery or asks a diagnostic-only daemon to restart.
+// Side effects: sends at most one shutdown on the observed session. A lost reply
+// must never cause a shutdown on a subsequent, potentially healthy boot.
+func (r *Remote) RetryConnection() error {
+	if err := r.ctx.Err(); err != nil {
+		return err
+	}
+	r.mu.Lock()
+	if !r.statusLocked().Retryable {
+		r.mu.Unlock()
+		return nil
+	}
+	conn, revision := r.conn, r.revision
+	if conn != nil {
+		r.restarting = true
+	}
+	r.mu.Unlock()
+	if conn != nil {
+		r.notify()
+		params := map[string]any{"operationKey": operationKey(), "expectedRevision": revision, "reason": "user"}
+		var op operation
+		err := r.callOn(r.ctx, "daemon.shutdown", params, &op, conn)
+		if err == nil && op.State != "succeeded" {
+			err = ErrRefused
+		}
+		if err != nil {
+			r.mu.Lock()
+			if r.conn == conn {
+				r.restarting = false
+			}
+			r.mu.Unlock()
+			r.notify()
+			return err
+		}
+	}
+	r.wake()
+	return nil
 }
 
 // Close ends UI transport activity while leaving background sync running.
@@ -215,21 +257,97 @@ func (r *Remote) notify() {
 	}
 }
 
+// launchState belongs to the single reconnect loop. An absent pipe is common
+// while a child starts and must not erase a more specific launch failure.
+type launchState struct {
+	attempt int
+	next    time.Time
+	exited  <-chan error
+	failure error
+}
+
+// errExited indicates that a launched child disappeared before bootstrap.
+var errExited = errors.New("syncd exited before bootstrap")
+
+// missing decides whether to start the paired service after an absent endpoint.
+// Returns: nil while starting or the last concrete failure during backoff.
+// Side effects: Wait reaps only our child. Closing the UI never kills it.
+func (l *launchState) missing(r *Remote, now time.Time) error {
+	if r.stopped.Load() {
+		return context.Canceled
+	}
+	if r.launch == nil {
+		return os.ErrNotExist
+	}
+	if l.exited != nil {
+		select {
+		case err := <-l.exited:
+			l.exited = nil
+			if l.attempt != 0 {
+				l.failure = &daemonLaunchError{err: err}
+			}
+		default:
+			if now.Before(l.next) {
+				return nil
+			}
+			return os.ErrNotExist
+		}
+	}
+	if now.Before(l.next) {
+		return l.failure
+	}
+	if err := r.ctx.Err(); err != nil {
+		return err
+	}
+	backoff := [...]time.Duration{2 * time.Second, 5 * time.Second, 15 * time.Second, time.Minute}
+	l.next = now.Add(backoff[min(l.attempt, len(backoff)-1)])
+	l.attempt++
+	cmd, err := r.launch()
+	if err != nil {
+		l.failure = &daemonLaunchError{err: err}
+		return l.failure
+	}
+	l.failure = nil
+	exited := make(chan error, 1)
+	l.exited = exited
+	go func() {
+		err := cmd.Wait()
+		// Native startup reports access denied and profile contention separately.
+		if exit, ok := errors.AsType[*exec.ExitError](err); ok {
+			switch exit.ExitCode() {
+			case 3:
+				exited <- os.ErrPermission
+				return
+			case 4:
+				exited <- ErrBusy
+				return
+			}
+		}
+		exited <- errExited
+	}()
+	return nil
+}
+
 // run reconnects with fast initial backoff (100ms → 250ms → 500ms → 1s) and
 // never reuses a snapshot across daemon boots.
 func (r *Remote) run() {
 	delays := []time.Duration{100 * time.Millisecond, 250 * time.Millisecond, 500 * time.Millisecond, time.Second}
 	attempt := 0
+	var launch launchState
 	for r.ctx.Err() == nil {
 		conn, err := r.dial(r.ctx)
-		if err != nil {
-			r.mu.Lock()
-			r.cause = "dial: " + dialCause(err)
-			r.mu.Unlock()
+		if errors.Is(err, os.ErrNotExist) {
+			err = launch.missing(r, time.Now())
 		}
-		if err == nil {
+		switch {
+		case err != nil:
+			r.setConnection(connectionState(err), "dial: "+dialCause(err))
+		case conn == nil:
+			r.setConnection(ConnectionStarting, "")
+		default:
 			r.mu.Lock()
 			r.conn = conn
+			r.cause = ""
 			r.legacyState = false
 			r.mu.Unlock()
 			done := make(chan struct{})
@@ -255,12 +373,8 @@ func (r *Remote) run() {
 			}
 			if err == nil {
 				attempt = 0
+				launch = launchState{exited: launch.exited}
 			} else {
-				r.mu.Lock()
-				if r.cause == "" {
-					r.cause = "handshake: " + dialCause(err)
-				}
-				r.mu.Unlock()
 				conn.Close()
 			}
 			select {
@@ -269,12 +383,22 @@ func (r *Remote) run() {
 				conn.Close()
 				<-done
 			}
+			if err != nil {
+				cause := r.Disconnect()
+				if cause == "" || cause == "eof" {
+					cause = "handshake: " + dialCause(err)
+				}
+				r.setConnection(connectionState(err), cause)
+			}
 		}
 		delay := delays[min(attempt, len(delays)-1)]
 		attempt++
 		select {
 		case <-r.ctx.Done():
 			return
+		case <-r.retry:
+			launch = launchState{exited: launch.exited}
+			attempt = 0
 		case <-time.After(delay):
 		}
 	}
@@ -322,8 +446,11 @@ func (r *Remote) apply(p projection, bootstrap bool) error {
 	r.ready = true
 	if bootstrap {
 		r.cause = ""
-		r.relaunchAttempt = 0
-		r.nextRelaunch = time.Time{}
+	}
+	if r.state.Daemon.StateAvailable && r.state.Daemon.StartupState == StartupNormal {
+		r.connection = ConnectionConnected
+	} else {
+		r.connection = ConnectionWithoutState
 	}
 	r.mu.Unlock()
 	r.notify()
@@ -339,7 +466,13 @@ func (r *Remote) read(conn io.ReadWriteCloser) {
 		if r.cause == "" {
 			r.cause = cause
 		}
+		if r.stopped.Load() {
+			r.connection = ConnectionStopped
+		} else {
+			r.connection = ConnectionStarting
+		}
 		r.conn = nil
+		r.restarting = false
 		r.ready = false
 		r.state.Daemon.Connected = false
 		for i := range r.state.Folders {
@@ -437,6 +570,12 @@ func (r *Remote) read(conn io.ReadWriteCloser) {
 // shared pipe after writeFrame succeeds; its ID is moved to dropped so any late
 // reply is discarded safely.
 func (r *Remote) call(ctx context.Context, method string, params any, out any) error {
+	return r.callOn(ctx, method, params, out, nil)
+}
+
+// callOn pins a diagnostic restart to the original connection and rechecks
+// its eligibility before registering the request. Other calls pass nil.
+func (r *Remote) callOn(ctx context.Context, method string, params any, out any, diagnostic io.ReadWriteCloser) error {
 	handshake := method == "session.hello" || method == "state.bootstrap"
 	timeout := 40 * time.Second
 	if handshake {
@@ -448,6 +587,10 @@ func (r *Remote) call(ctx context.Context, method string, params any, out any) e
 	ch := make(chan rpcReply, 1)
 	r.mu.Lock()
 	conn := r.conn
+	if diagnostic != nil && (conn != diagnostic || !r.diagnosticLocked() || r.stopped.Load()) {
+		r.mu.Unlock()
+		return ErrStale
+	}
 	if conn == nil || (!r.ready && !handshake) {
 		r.mu.Unlock()
 		return ErrDisconnected
@@ -937,11 +1080,27 @@ func (r *Remote) PrepareUpdate(v string) error {
 	return r.mutate("daemon.prepareUpdate", map[string]any{"targetVersion": v}, nil)
 }
 
-// Shutdown explicitly ends background sync and prevents automatic relaunch
-// until StartAgain is called.
+// Shutdown suppresses relaunch before submitting the durable stop request.
+// A definite refusal leaves the running service supervised. An uncertain
+// transport outcome keeps the stop intent until the caller invokes StartAgain.
 func (r *Remote) Shutdown() error {
-	r.stopped.Store(true)
-	return r.mutate("daemon.shutdown", map[string]any{"reason": "user"}, nil)
+	r.mu.Lock()
+	if !r.ready {
+		r.mu.Unlock()
+		return ErrDisconnected
+	}
+	if r.restarting || !r.stopped.CompareAndSwap(false, true) {
+		r.mu.Unlock()
+		return ErrBusy
+	}
+	r.mu.Unlock()
+	err := r.mutate("daemon.shutdown", map[string]any{"reason": "user"}, nil)
+	if _, refused := errors.AsType[*rpcError](err); refused || errors.Is(err, ErrRefused) || errors.Is(err, ErrDisconnected) {
+		r.stopped.Store(false)
+		r.wake()
+	}
+	r.notify()
+	return err
 }
 
 var _ Client = (*Remote)(nil)
@@ -955,6 +1114,49 @@ func (r *Remote) Disconnect() string {
 	return r.cause
 }
 
+// ConnectionStatus reports the local transport state used by the status card.
+// It deliberately omits operating-system text, paths and process details.
+func (r *Remote) ConnectionStatus() ConnectionStatus {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.statusLocked()
+}
+
+// diagnosticLocked excludes transient backoff and any session with live data.
+func (r *Remote) diagnosticLocked() bool {
+	d := r.state.Daemon
+	return r.ready && !d.StateAvailable && (d.StartupState == StartupDiagnostic || d.StartupState == StartupDatabaseUnavailable)
+}
+
+// statusLocked admits recovery only for the current session. Connect-only
+// clients can retry a dial but must never stop or start a service.
+func (r *Remote) statusLocked() ConnectionStatus {
+	state := r.connection
+	if state == "" {
+		state = ConnectionStarting
+	}
+	if r.stopped.Load() || r.ctx != nil && r.ctx.Err() != nil {
+		return ConnectionStatus{State: ConnectionStopped}
+	}
+	retryable := r.conn == nil && state != ConnectionStarting || r.launch != nil && r.diagnosticLocked() && !r.restarting
+	return ConnectionStatus{State: state, Retryable: retryable}
+}
+
+// setConnection records a sanitized connection state and notifies the UI only
+// when the visible state or diagnostic cause changed.
+func (r *Remote) setConnection(state ConnectionState, cause string) {
+	if r.ctx.Err() != nil {
+		return
+	}
+	r.mu.Lock()
+	changed := r.connection != state || r.cause != cause
+	r.connection, r.cause = state, cause
+	r.mu.Unlock()
+	if changed {
+		r.notify()
+	}
+}
+
 // decodeCause names a projection decoding failure by field and kind only.
 func decodeCause(err error) string {
 	if e, ok := errors.AsType[*json.UnmarshalTypeError](err); ok {
@@ -965,7 +1167,18 @@ func decodeCause(err error) string {
 
 // dialCause names a transport or handshake failure without paths or names.
 func dialCause(err error) string {
+	var launch *daemonLaunchError
+	if errors.As(err, &launch) {
+		if errors.Is(launch.err, os.ErrNotExist) {
+			return "launch: missing executable"
+		}
+		return "launch: " + dialCause(launch.err)
+	}
 	switch {
+	case errors.Is(err, errExited):
+		return "exited"
+	case errors.Is(err, os.ErrPermission):
+		return "permission"
 	case errors.Is(err, os.ErrNotExist):
 		return "no pipe"
 	case errors.Is(err, ErrRefused):
@@ -981,4 +1194,27 @@ func dialCause(err error) string {
 		return "rejected"
 	}
 	return "other"
+}
+
+// connectionState classifies a local failure without exposing its details.
+func connectionState(err error) ConnectionState {
+	switch {
+	case errors.Is(err, errExited):
+		return ConnectionExited
+	case errors.Is(err, ErrRefused):
+		return ConnectionRefused
+	case errors.Is(err, ErrBusy) && !errors.Is(err, ErrDisconnected):
+		return ConnectionBusy
+	case errors.Is(err, os.ErrPermission):
+		return ConnectionPermission
+	case errors.Is(err, os.ErrNotExist):
+		if _, ok := errors.AsType[*daemonLaunchError](err); ok {
+			return ConnectionMissing
+		}
+		return ConnectionNotRunning
+	case errors.Is(err, context.Canceled):
+		return ConnectionStopped
+	default:
+		return ConnectionFailed
+	}
 }

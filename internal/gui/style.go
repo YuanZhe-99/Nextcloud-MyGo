@@ -5,6 +5,8 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+
+	"github.com/YuanZhe-99/MyGo-UI/chrome"
 )
 
 // palette is the design's colours (design/README.md, "Tokens"): MyGo's own
@@ -64,31 +66,17 @@ const (
 	paneTitleMax float32 = 280 // the header's title, at most
 	navIcon      float32 = 16  // the navigation's and the header's icons
 	topBarH      float32 = 40  // the top tab bar, at least
-	winButtonW   float32 = 40  // a window button the view draws on Windows and Linux
-	winButtonH   float32 = 30
+	winButtonH   float32 = 30  // chrome.WindowButtons on Windows and Linux
 	winButtonGap float32 = 4
-	winGlyph     float32 = 10
 	sheetX       float32 = 64 // the Settings sheet from the window's sides
 	sheetTop     float32 = 48 // from its top
 	sheetBottom  float32 = 32 // and from its bottom
-
-	// trafficLightDia: the macOS traffic lights are 14 points across, their
-	// centre line 7 points above ui.TitleBar.Bottom.
-	trafficLightDia float32 = 14
 )
 
 // paneRadius rounds the pane: 4 points on Windows and Linux, where a
 // corner meeting the window's must not bulge past Windows 11's 8, and 14
 // on macOS, whose window corners are larger (as Kyokai).
-var paneRadius = paneCorner(runtime.GOOS)
-
-// paneCorner is paneRadius for a system.
-func paneCorner(goos string) float32 {
-	if goos == "darwin" {
-		return 14
-	}
-	return 4
-}
+var paneRadius = chrome.PaneCorner(runtime.GOOS, false)
 
 // The pane's and the sheet's shadows over the window.
 var (

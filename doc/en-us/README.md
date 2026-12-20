@@ -4,10 +4,10 @@
 `doc/zh-cn/` mirrors it file for file. Plans and open work are not documented here; while the plan
 is active it lives only in the repository's `PLAN.md`.
 
-Nextcloud-MyGo is a Windows desktop client for Nextcloud file sync. It reuses the Nextcloud Desktop
-sync engine in a background process (SyncD) and adds trusted alternative addresses of the same
-server with safe switching between them; a MyGo interface controls it over a Named Pipe. It targets
-Windows 11 on x64 and native ARM64.
+Nextcloud MyGo runs on Windows 11 x64 and ARM64 and on macOS 14.4 or later on Apple Silicon.
+SyncD runs the Nextcloud Desktop engine for the current user and switches between verified addresses
+of the same server. The MyGo interface uses an authenticated Windows named pipe or macOS Unix socket.
+On-demand files use the Windows Cloud Files API. See the [platform notes](platform-notes.md).
 
 | Document | Covers |
 |---|---|
@@ -24,13 +24,13 @@ Windows 11 on x64 and native ARM64.
 ## Upstream versions
 
 Go, MyGo and Nextcloud are not pinned: they always follow their latest stable release. The table
-shows the latest release at the last check (2026-12-12); `build-lock.json` records what each build
+shows the latest release at the last check (2026-12-19). `build-lock.json` records what each build
 actually used.
 
 | Component | Policy | Latest at last check |
 |---|---|---|
 | Go | latest release | 1.27.5 |
-| MyGo | latest tag | v1.0.0-beta.12 (pre-release; latest stable v0.11.1) |
-| Nextcloud Desktop | latest release tag | v35.0.5 |
+| MyGo | latest tag | v1.0.0-beta.14 (pre-release) |
+| Nextcloud Desktop | latest release tag | v35.0.6 |
 | Qt, QtKeychain, TLS backend, SQLite | combination chosen in M0, recorded | not chosen yet |
 | MSVC, Windows SDK, CMake, Ninja | combination chosen in M0, recorded | not chosen yet |

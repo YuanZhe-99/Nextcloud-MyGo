@@ -164,14 +164,11 @@ func verifyPipeServer(conn *net.UnixConn, executable string) error {
 
 // startDaemon launches only the paired SyncD executable in its own session so
 // closing the UI never terminates background sync.
-func startDaemon(profile, executable string) error {
+func startDaemon(profile, executable string) (*exec.Cmd, error) {
 	if !filepath.IsAbs(executable) {
-		return ErrRefused
+		return nil, ErrRefused
 	}
 	command := exec.Command(executable, "--profile", profile)
 	command.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-	if err := command.Start(); err != nil {
-		return err
-	}
-	return command.Process.Release()
+	return command, command.Start()
 }

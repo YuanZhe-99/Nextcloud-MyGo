@@ -13,6 +13,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/YuanZhe-99/MyGo-UI/forms"
 	"github.com/YuanZhe-99/Nextcloud-MyGo/internal/syncd"
 	"github.com/YuanZhe-99/Nextcloud-MyGo/internal/version"
 	L "github.com/YuanZhe-99/Nextcloud-MyGo/locales"
@@ -70,7 +71,9 @@ var settingsIndex = []settingDef{
 	{page: spAbout, words: func() string {
 		return L.SectionUpdates() + " " + L.CheckDaily() + " " + L.AutoInstall() + " " + L.LicenseRow() + " " + L.ActionSourceCode()
 	}},
-	{page: spDiagnostics, words: func() string { return L.SyncServiceRow() + " " + L.SupportBundle() }},
+	{page: spDiagnostics, words: func() string {
+		return strings.Join([]string{L.SyncServiceRow(), L.SupportBundle(), L.ActionRetryStartup(), L.ActionReconnect(), L.ActionRestartService()}, " ")
+	}},
 }
 
 // pageName is a Settings page's title.
@@ -92,21 +95,12 @@ func (pg settingsPage) name() string {
 
 // matches tells which pages hold a setting with every word of query.
 func matches(query string) map[settingsPage]bool {
-	words := strings.Fields(strings.ToLower(query))
+	hits := forms.Search(settingsIndex, query, func(d settingDef) (string, string) {
+		return d.page.name(), d.words()
+	})
 	out := map[settingsPage]bool{}
-	for _, d := range settingsIndex {
-		if d.macOnly && runtime.GOOS != "darwin" {
-			continue
-		}
-		text := strings.ToLower(d.page.name() + " " + d.words())
-		all := true
-		for _, w := range words {
-			if !strings.Contains(text, w) {
-				all = false
-				break
-			}
-		}
-		if all {
+	for _, d := range hits {
+		if !d.macOnly || runtime.GOOS == "darwin" {
 			out[d.page] = true
 		}
 	}
@@ -122,13 +116,7 @@ func (a *App) settingsSheet() {
 			return
 		}
 		open := ui.NewSignal(true)
-		ui.Watch(open.Get, func(v, _ bool) {
-			if !v {
-				a.settings.open = false
-				a.changed()
-			}
-		})
-		ui.DialogBase(open, func(backdrop, panel ui.Element) {
+		forms.SettingsSheet(open, a.act(func() { a.settings.open = false }), func(backdrop, panel ui.Element) {
 			backdrop.Style(s.Background(p.scrim), s.Padding(sheetTop, sheetX, sheetBottom, sheetX))
 			panel.Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(radiusDlg), s.Background(p.pane),
 				s.Shadow(sheetShadow), s.Overflow(s.Clip)).Label(L.SettingsTitle()).Children(func() {
@@ -146,7 +134,7 @@ func (a *App) settingsSheet() {
 				})
 			})
 		})
-		a.scrimWindowButtons("set-win")
+		a.scrimWindowButtons("set-win", open)
 	})
 }
 
@@ -401,7 +389,7 @@ func (a *App) generalPage() {
 				hint = L.OneAccountOnly()
 			}
 			r.row("set-add", icPlus, L.AddAnotherAccount(), hint, func() {
-				button("set-add-btn", L.ActionAddAccountShort(), nil).Disabled(!can).OnClick(a.act(func() {
+				button("set-add-btn", L.ActionAddAccountShort(), nil).Disabled(follow(a, func() bool { return !can || !a.snap.Daemon.Connected || a.setupShown() })).OnClick(a.act(func() {
 					a.settings.open = false
 					a.startSetup()
 				}))
@@ -450,7 +438,7 @@ func (a *App) syncSettingsPage() {
 			// Pause all also changes from the tray: the switch follows SyncD.
 			show(a, func() bool { return a.snap.Daemon.AllPaused }, func(paused bool) {
 				on := ui.NewSignal(paused)
-				ui.Switch(on, "").Key("set-pause-sw").Label(L.PauseEverything()).Disabled(follow(a, func() bool { return a.busy["all"] })).OnChange(a.act(func() {
+				ui.Switch(on, "").Key("set-pause-sw").Label(L.PauseEverything()).Disabled(follow(a, func() bool { return !a.snap.Daemon.Connected || a.busy["all"] })).OnChange(a.act(func() {
 					cmd := a.client.ResumeAll
 					if on.Peek() {
 						cmd = a.client.PauseAll
@@ -561,7 +549,7 @@ func (a *App) aboutPage() {
 			state = L.SyncdSample()
 		case d.Connected:
 			state = L.SyncdRunning(strconv.Itoa(d.Protocol) + "." + strconv.Itoa(d.ProtocolMinor))
-		case d.StartupState != "":
+		case a.connection.State == syncd.ConnectionWithoutState:
 			state = L.SyncdWithoutState()
 		}
 		return about{d.Version, state}
@@ -597,23 +585,46 @@ type diagState struct {
 	bundle  string
 }
 
-// loadDiagnostics reads SyncD's sanitized runtime counters
-// (diagnostics.snapshot) off the main thread.
+// diagnosticsReady includes an authenticated diagnostic startup. Cached daemon
+// fields alone never mean the service is still available for requests.
+func (a *App) diagnosticsReady() bool {
+	return a.snap.Daemon.Connected || a.connection.State == syncd.ConnectionWithoutState
+}
+
+// refreshOpenDiagnostics reloads a visible report when its connection changes.
+func (a *App) refreshOpenDiagnostics() {
+	if a.settings.open && a.settings.page == spDiagnostics {
+		a.loadDiagnostics()
+	}
+}
+
+// loadDiagnostics reads sanitized counters off the main thread. If the service
+// changed during the request, discard that response and fetch one fresh reading
+// after App.do releases its busy key.
 func (a *App) loadDiagnostics() {
+	if !a.diagnosticsReady() {
+		return
+	}
+	generation := a.connectionGen
+	var reading syncd.RuntimeDiagnostics
 	a.do("diag", func() error {
 		ctx, cancel := context.WithTimeout(a.ctx, 10*time.Second)
 		defer cancel()
-		d, err := a.client.Diagnostics(ctx)
-		a.later(func() {
-			a.diag.reading, a.diag.failed = nil, ""
-			if err != nil {
-				a.diag.failed = errText(err)
-				return
-			}
-			a.diag.reading = &d
-		})
-		return nil
-	}, nil)
+		var err error
+		reading, err = a.client.Diagnostics(ctx)
+		return err
+	}, func(err error) {
+		if generation != a.connectionGen {
+			a.refreshOpenDiagnostics()
+			return
+		}
+		a.diag.reading, a.diag.failed = nil, ""
+		if err != nil {
+			a.diag.failed = errText(err)
+			return
+		}
+		a.diag.reading = &reading
+	})
 }
 
 // diagnosticsPage is SyncD's own state as it reports it, and the support
@@ -621,13 +632,23 @@ func (a *App) loadDiagnostics() {
 // rest of the interface never does.
 func (a *App) diagnosticsPage() {
 	p := pal()
+	show(a, a.serviceMessage, func(m serviceMessage) {
+		if m.title == "" {
+			return
+		}
+		var actions func()
+		if m.action != "" {
+			actions = func() { a.retryButton("dg-retry", m.action) }
+		}
+		notice(true, icCloudOff, p.warnBg, p.warnBorder, p.warn, m.title, m.hint, actions)
+	})
 	section(L.SectionDiagnostics(), func(r *rows) {
 		r.row("dg-syncd", icMonitor, L.SyncServiceRow(), L.SyncServiceHint(), func() {
-			button("dg-refresh", L.ActionRefresh(), icRefresh).Disabled(follow(a, func() bool { return a.busy["diag"] })).OnClick(a.act(a.loadDiagnostics))
+			button("dg-refresh", L.ActionRefresh(), icRefresh).Disabled(follow(a, func() bool { return !a.diagnosticsReady() || a.busy["diag"] })).OnClick(a.act(a.loadDiagnostics))
 		})
 		r.row("dg-bundle", icArchive, L.SupportBundle(), L.SupportBundleHint(), func() {
 			button("dg-export", L.ActionExport(), nil).Disabled(follow(a, func() bool {
-				return a.busy["export"] || a.snap.Daemon.Demo || a.snap.Daemon.StartupState == ""
+				return a.busy["export"] || a.snap.Daemon.Demo || !a.diagnosticsReady()
 			})).OnClick(a.act(func() { a.do("export", a.exportBundle, nil) }))
 		})
 	})

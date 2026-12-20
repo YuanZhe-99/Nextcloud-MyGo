@@ -89,6 +89,10 @@ type Client interface {
 	// StartAgain starts SyncD again on the next connection attempt after a
 	// Shutdown that should not last (an update that did not install).
 	StartAgain()
+	// ConnectionStatus describes local connectivity independently of cached data.
+	ConnectionStatus() ConnectionStatus
+	// RetryConnection rechecks the endpoint or restarts a diagnostic session.
+	RetryConnection() error
 
 	// Diagnostics reads SyncD's sanitized runtime counters
 	// (diagnostics.snapshot); it works while application state is unavailable.
@@ -157,6 +161,31 @@ const (
 	StartupStopped             StartupState = "stopped"
 	StartupDatabaseUnavailable StartupState = "databaseUnavailable"
 )
+
+// ConnectionState describes the local UI-to-SyncD connection without exposing
+// operating-system error text in the interface.
+type ConnectionState string
+
+const (
+	ConnectionConnected    ConnectionState = "connected"
+	ConnectionStarting     ConnectionState = "starting"
+	ConnectionNotRunning   ConnectionState = "notRunning"
+	ConnectionPermission   ConnectionState = "permission"
+	ConnectionMissing      ConnectionState = "missing"
+	ConnectionRefused      ConnectionState = "refused"
+	ConnectionBusy         ConnectionState = "busy"
+	ConnectionExited       ConnectionState = "exited"
+	ConnectionFailed       ConnectionState = "failed"
+	ConnectionStopped      ConnectionState = "stopped"
+	ConnectionWithoutState ConnectionState = "withoutState"
+)
+
+// ConnectionStatus is the local transport status shown while SyncD's
+// application state is unavailable. Cause details remain in Diagnostics.
+type ConnectionStatus struct {
+	State     ConnectionState
+	Retryable bool
+}
 
 // Daemon is SyncD itself.
 type Daemon struct {

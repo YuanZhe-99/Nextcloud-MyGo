@@ -183,11 +183,11 @@ func heroCard(h hero) {
 // through is what the card of the addresses in use shows: the account
 // shown (the first unless one was chosen), and a line per other account.
 type through struct {
-	shown, ok, auto, verified bool
-	accountID, name, host     string
-	why, chip, chipDetail     string
-	kind                      syncd.EndpointKind
-	others                    string
+	shown, ok, live, auto, verified bool
+	accountID, name, host           string
+	why, chip, chipDetail           string
+	kind                            syncd.EndpointKind
+	others                          string
 }
 
 // throughCard is the address the account shown uses and why, and in a line
@@ -204,7 +204,7 @@ func (a *App) throughCard() {
 			acc = sn.Accounts[0]
 		}
 		e, n, ok := activeEndpoint(sn, acc.ID)
-		t := through{shown: true, ok: ok && sn.Daemon.Connected, auto: n.Policy == syncd.PolicyAuto, accountID: acc.ID,
+		t := through{shown: true, ok: ok, live: sn.Daemon.Connected, auto: n.Policy == syncd.PolicyAuto, accountID: acc.ID,
 			name: e.Name, host: hostOf(e.URL), kind: e.Kind, verified: e.Verified == syncd.VerifyVerified}
 		t.why = L.OnlyAddress()
 		if at, reason := lastSwitch(sn, n); !at.IsZero() {
@@ -251,7 +251,9 @@ func (a *App) throughCard() {
 					}
 					pill(word, p.tint, p.accentText)
 				})
-				if !t.ok {
+				if !t.live {
+					muted(L.StateUnknown(), fontBody)
+				} else if !t.ok {
 					muted(L.NoAddressInUse(), fontBody).Style(s.Wrap(true))
 				} else {
 					ui.Row().Style(s.Gap(12), s.Width(s.Fill), s.Align(s.Center)).Children(func() {
@@ -370,7 +372,7 @@ func (a *App) attentionItems(key, accountID string) {
 		case syncd.DecisionConflict:
 			notice(false, icFiles, p.subtle, p.border, p.muted, L.AttnConflictTitle(d.File), L.AttnConflictBody(d.Copy, f.Name), func() {
 				button(key+"-show-"+d.ID, L.ActionShowInFolder(), icFolderOpen).OnClick(func() { a.openPath(f.LocalPath) })
-				button(key+"-resolve-"+d.ID, L.ActionMarkResolved(), nil).Disabled(a.busy["d-"+d.ID]).OnClick(a.act(func() {
+				button(key+"-resolve-"+d.ID, L.ActionMarkResolved(), nil).Disabled(!sn.Daemon.Connected || a.busy["d-"+d.ID]).OnClick(a.act(func() {
 					a.do("d-"+d.ID, func() error { return a.client.ResolveDecision(d.ID, d.Digest, syncd.ActionResolved) }, nil)
 				}))
 			})
@@ -401,7 +403,7 @@ func (a *App) attentionItems(key, accountID string) {
 func (a *App) signInButtons(key, accountID string) {
 	if l, ok := a.renewing[accountID]; ok {
 		button(key+"-again-"+accountID, L.OpenBrowserAgain(), icExternal).OnClick(func() { a.openBrowser(l.LoginURL) })
-		button(key+"-cancel-"+accountID, L.ActionCancel(), nil).Disabled(a.busy["login-cancel-"+accountID]).OnClick(a.act(func() {
+		button(key+"-cancel-"+accountID, L.ActionCancel(), nil).Disabled(!a.snap.Daemon.Connected || a.busy["login-cancel-"+accountID]).OnClick(a.act(func() {
 			a.do("login-cancel-"+accountID, func() error { return a.client.CancelLogin(l.ID) }, nil)
 		}))
 		return
@@ -528,13 +530,13 @@ func (a *App) folderCards() {
 					f, _ := sn.Folder(id)
 					acc, _ := sn.Account(f.AccountID)
 					word, col, hollow := folderWord(f, sn, p)
-					t := folderTile{name: f.Name, account: acc.Server, word: word, col: col, hollow: hollow, active: folderActive(f),
+					t := folderTile{name: f.Name, account: acc.Server, word: word, col: col, hollow: hollow, active: sn.Daemon.Connected && folderActive(f),
 						review: f.State == syncd.FolderNeedsReview, paused: f.UserPaused, path: f.LocalPath}
 					if modeShown(sn, f) {
 						t.account += " · " + modeWord(f)
 					}
 					t.detail = folderDetail(f, sn)
-					if t.active || f.State == syncd.FolderUpToDate {
+					if t.active || sn.Daemon.Connected && f.State == syncd.FolderUpToDate {
 						t.figures = true
 						t.speed, t.moved, t.done = "–", "–", strconv.Itoa(f.FilesDone)
 						if f.BytesPerSecond > 0 {

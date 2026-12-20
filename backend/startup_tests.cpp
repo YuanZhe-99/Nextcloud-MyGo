@@ -287,11 +287,12 @@ int main(int argc, char **argv) {
       if (args[1] == "--stopped-crash" && !startup.recordStopIntent())
         return 4;
       std::_Exit(17);
-    } catch (const std::exception &error) {
-      return args[1] == "--locked" && QString::fromUtf8(error.what()) ==
-                                          "SyncD profile is already owned"
+    } catch (const Startup::LockFailure &error) {
+      return args[1] == "--locked" && error.reason == QLockFile::LockFailedError
                  ? 0
                  : 5;
+    } catch (...) {
+      return 5;
     }
   }
   try {

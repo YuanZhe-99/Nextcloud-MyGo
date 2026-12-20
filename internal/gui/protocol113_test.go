@@ -1,6 +1,7 @@
 package gui
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -102,7 +103,13 @@ type liveClient struct {
 	verify   func(id string) error
 }
 
-func (c *liveClient) Snapshot() syncd.Snapshot { return c.s }
+// Snapshot isolates the address list just like Remote. A verification worker
+// can change an endpoint while the UI still displays the previous snapshot.
+func (c *liveClient) Snapshot() syncd.Snapshot {
+	s := c.s
+	s.Endpoints = slices.Clone(s.Endpoints)
+	return s
+}
 
 func (c *liveClient) Subscribe(fn func()) func() {
 	c.subs = append(c.subs, fn)
@@ -130,14 +137,7 @@ func (c *liveClient) publish(edit func(*syncd.Snapshot)) {
 func liveApp(t *testing.T, s syncd.Snapshot) (*App, *liveClient) {
 	t.Helper()
 	c := &liveClient{Mock: syncd.NewMock(false, nil), s: s}
-	a := New(c, "")
-	a.later = func(fn func()) {
-		fn()
-		a.changed()
-	}
-	a.async = func(fn func()) { fn() }
-	a.openURL = func(string) {}
-	a.Start()
+	a := inlineApp(t, c, "")
 	a.page = pageNetwork
 	return a, c
 }
@@ -210,6 +210,7 @@ func TestAutomaticVerificationShown(t *testing.T) {
 // receipt.
 func TestStaleVerifyReceipt(t *testing.T) {
 	a, c := liveApp(t, realSnapshot())
+	previous := a.snap
 	c.verify = func(string) error {
 		c.publish(func(s *syncd.Snapshot) { setEndpoint(s, "ep-alt", verifiedNow) })
 		return syncd.ErrRefused
@@ -240,6 +241,9 @@ func TestStaleVerifyReceipt(t *testing.T) {
 	tt.Frame()
 	if c.verifies != 1 {
 		t.Fatalf("Verify asked SyncD %d times", c.verifies)
+	}
+	if e, _ := previous.Endpoint("ep-alt"); e.Verified != syncd.VerifyPending {
+		t.Fatal("the worker mutated the previous snapshot while the UI was displaying it")
 	}
 	if tt.HasText(L.TrustPending()) || !tt.HasText(L.ActionUseThis()) {
 		t.Fatal("the card does not show the verified address")

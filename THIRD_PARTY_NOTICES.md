@@ -10,6 +10,7 @@ Go and native dependencies with their license texts.
 | Component | License | Source |
 |---|---|---|
 | MyGo | MIT | https://github.com/egoist/mygo |
+| MyGo-UI | MIT | https://github.com/YuanZhe-99/MyGo-UI |
 | purego (through MyGo) | Apache-2.0 | https://github.com/ebitengine/purego |
 | go-text/typesetting (through MyGo) | Unlicense OR BSD-3-Clause | https://github.com/go-text/typesetting |
 | golang.org/x/image, x/net, x/text | BSD-3-Clause | https://go.googlesource.com |

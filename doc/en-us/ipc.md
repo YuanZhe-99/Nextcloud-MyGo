@@ -17,6 +17,20 @@ connection. Persistent state changes publish an `event` notification carrying th
 Reconnect always bootstraps. A disconnected UI marks folders offline and never reports stale
 green status. Closing the client does not shut down SyncD.
 
+`ConnectionStatus` is local to the client. A missing endpoint permits a launch of the paired
+executable. A busy endpoint, access denial or identity mismatch never does. A failed launch stays
+visible through the 2, 5, 15 and 60 second retry delays. The client checks whether its child exited
+before bootstrap and never starts a second copy while the first is still starting. Diagnostics
+records the failure stage and category without operating system messages or paths.
+
+An explicit retry wakes the connection loop. An authorized restart of a diagnostic or database-
+unavailable session sends a single shutdown request to that session. A healthy or recovering
+daemon is left alone. The installer only connects. Explicit shutdown inhibits automatic starts
+until the update handler calls `StartAgain`. A rejected stop leaves supervision active. A lost
+reply preserves the stop intent until the outcome is known. Exit code 3 signals denied access
+to the local profile and 4 signals an active writer. No paths cross that boundary. These actions
+leave protocol 1.13 and schema 13 intact.
+
 ## Commands
 
 Mutations carry a UUID `operationKey`; configuration edits also carry `expectedRevision`.

@@ -8,6 +8,7 @@ what it uses, and what that obliges. `THIRD_PARTY_NOTICES.md` holds the notices 
 | Component | Repository and version | Used for | License | Modifications | Obligations |
 |---|---|---|---|---|---|
 | MyGo | `egoist/mygo`, latest tag | UI framework, packaging | MIT | none | keep the copyright notice; its embedded Kage compiler and MingCute icon are Apache-2.0 |
+| MyGo-UI | `YuanZhe-99/MyGo-UI` v0.1.0 | Window configuration and controls | MIT | none | include the module license with the package |
 | Kyokai and Easytier-MyGo files | `YuanZhe-99/Kyokai`, `YuanZhe-99/Easytier-MyGo` | `tools/checkdocs`, the `internal/version` pattern, the MyGo maintenance skill, the conventions, the interface's design language and window chrome, the first-run illustration's computer (`setupart.go`) | AGPL-3.0 / GPL-3.0, relicensed under GPL-3.0 by their author | adapted names and comments | none beyond Nextcloud-MyGo's own license |
 | Nextcloud Desktop | `nextcloud/desktop`, latest release tag | the sync engine (`libsync`, `common`) linked into SyncD, and its Windows CFAPI plugin (`nextcloudsync_vfs_cfapi.dll`, without the shell extension) for on-demand folders; the application icon | GPL-2.0-or-later and other file-level licenses | patches in `patches/nextcloud/` only | keep file headers; ship the license texts, the corresponding source and the build patches |
 | Lucide | `lucide-icons/lucide` | the interface's icons, inline in `internal/gui/style.go` | ISC | copied as SVG paths | keep the copyright and permission notice (`THIRD_PARTY_NOTICES.md`) |

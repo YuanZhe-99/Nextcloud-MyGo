@@ -5,8 +5,9 @@ go 1.27.5
 tool github.com/egoist/mygo/cmd/mygo
 
 require (
+	github.com/YuanZhe-99/MyGo-UI v0.1.0
 	github.com/ebitengine/purego v0.11.1
-	github.com/egoist/mygo v1.0.0-beta.13
+	github.com/egoist/mygo v1.0.0-beta.14
 	golang.org/x/sys v0.51.0
 )
 

@@ -63,7 +63,13 @@ function RunProfile([object[]]$Steps) {
                 $steps = @([regex]::Matches($result.Output, '(?m)^STEP (\d+) ([A-Za-z0-9 _,/().-]{3,160})\r?$') | Select-Object -Last 6)
                 foreach ($s in $steps) { Write-Output ('  step at {0} ms: {1}' -f $s.Groups[1].Value, $s.Groups[2].Value) }
                 $lastStep = if ($steps) { $steps[-1].Groups[2].Value } else { 'setup' }
-                $summary = if ($result.Code -eq -1) { "child exceeded its $($result.Budget) s budget in step: $lastStep" } else { (([regex]::Matches($result.Error, '(?m)^[A-Za-z][A-Za-z0-9 _,/().:-]{3,160}\r?$') | Select-Object -Last 3).Value.Trim() -join '; ') }
+                $summary = if ($result.Code -eq -1) {
+                    "child exceeded its $($result.Budget) s budget in step: $lastStep"
+                } else {
+                    $safe = [regex]::Matches($result.Error, '(?m)^[A-Za-z][A-Za-z0-9 _,/().:-]{3,160}\r?$') |
+                        Select-Object -Last 3 | ForEach-Object { $_.Value.Trim() }
+                    if ($safe) { $safe -join '; ' } else { "child exited during $lastStep (raw output withheld)" }
+                }
                 throw ('Owned network/renewal acceptance failed (' + $step.Argument + ', exit 0x' + [Convert]::ToString([int]$result.Code,16) + '). ' + $summary)
             }
             $passed = [regex]::Matches($result.Output, '(?m)^PASS .*\r?$') | ForEach-Object { $_.Value.Trim() }

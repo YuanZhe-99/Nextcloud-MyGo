@@ -35,9 +35,8 @@ type realApp struct {
 	exe     string
 }
 
-// startReal starts the daemon and the interface over it.
-// Side effects: one uniquely named local profile, removed afterwards; the
-// daemon is stopped explicitly at the end (daemon.shutdown).
+// startReal opens the interface on a unique profile before the test starts SyncD.
+// Side effects: registers cleanup for the isolated profile and its client.
 func startReal(t *testing.T, ctx context.Context) *realApp {
 	t.Helper()
 	exe := os.Getenv("SYNCD_TEST_EXE")
@@ -64,11 +63,6 @@ func startReal(t *testing.T, ctx context.Context) *realApp {
 	dir := filepath.Join(base, "Nextcloud-MyGo", "syncd", fmt.Sprintf("%x", hash[:12]))
 	t.Cleanup(func() { testprofile.Remove(t, dir, exe) })
 
-	cmd := exec.CommandContext(ctx, exe, "--profile", profile)
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = cmd.Process.Kill(); _ = cmd.Wait() })
 	r := &realApp{t: t, queue: make(chan func(), 256), profile: profile, exe: exe}
 	// The test starts SyncD itself; NewRemote could race it with a second daemon.
 	r.remote = syncd.ConnectRemote(ctx, profile, exe)
@@ -98,8 +92,8 @@ func (r *realApp) await(what string, cond func() bool) {
 }
 
 // TestRealDaemonInterface drives the interface against the compiled SyncD
-// over the real Named Pipe: a fresh profile is a known empty one (setup,
-// not unknown), Pause every folder persists through SyncD, Diagnostics
+// over the real Named Pipe. A retry on a missing pipe leaves the lists
+// unknown until bootstrap. Pause every folder persists through SyncD, Diagnostics
 // reads the daemon and exports its bundle, closing the interface leaves
 // SyncD running (INV-11, INV-13, PLAN.md §17 item 10), and with
 // NEXTCLOUD_TEST_URL set a browser sign-in starts and is cancelled
@@ -108,12 +102,43 @@ func TestRealDaemonInterface(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	r := startReal(t, ctx)
-	r.await("a connected snapshot", func() bool { return r.snap.Daemon.Connected })
+	r.await("the missing pipe", func() bool { return r.connection.Retryable })
+	tt := ui.NewTester(r.view, 1200, 780)
+	defer tt.Close()
+	tt.Frame()
+	if r.setupShown() || !tt.HasText(L.ServiceNotRunning()) {
+		t.Fatal("the missing pipe did not show the service status")
+	}
+	clickRole(t, tt, ui.RoleButton, L.PageDiagnostics())
+	tt.Frame()
+	shoot(t, tt, "realpipe-before-start")
+	clickRole(t, tt, ui.RoleButton, L.ActionRetryStartup())
+	if !r.busy["connection"] {
+		t.Fatal("the Diagnostics button did not dispatch a retry")
+	}
+	r.await("retry on the missing pipe", func() bool { return !r.busy["connection"] })
+	tt.Frame()
+	if tt.HasText(L.SetupWelcomeTitle()) || !tt.HasText(L.ActionRetryStartup()) {
+		t.Fatal("retry alone was mistaken for an empty profile")
+	}
+
+	// ConnectRemote cannot launch a process. Start only this test's service.
+	cmd := exec.CommandContext(ctx, r.exe, "--profile", r.profile)
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = cmd.Process.Kill(); _ = cmd.Wait() })
+	r.await("Diagnostics after bootstrap", func() bool { return r.diag.reading != nil || r.diag.failed != "" })
+	tt.Frame()
+	if !r.snap.Daemon.Connected || !tt.HasText(L.DiagVersion()) || tt.HasText(L.ActionRetryStartup()) {
+		t.Fatal("the open Diagnostics page did not recover on bootstrap")
+	}
+	shoot(t, tt, "realpipe-recovered")
+	tt.Key(0, ui.KeyEscape)
 	s := r.snap
 	if s.Daemon.Demo || s.Daemon.ProtocolMinor < 7 || !s.Daemon.Capabilities["fullSync"] || !s.Daemon.Capabilities["endpointAutoSwitch"] {
 		t.Fatalf("unexpected daemon: demo %v, protocol 1.%d, capabilities %v", s.Daemon.Demo, s.Daemon.ProtocolMinor, s.Daemon.Capabilities)
 	}
-	tt := ui.NewTester(r.view, 1200, 780)
 	tt.Frame()
 	if !stateKnown(s) || !r.setupShown() || !tt.HasText(L.SetupWelcomeTitle()) {
 		t.Fatal("a fresh profile is not shown as a first run")
@@ -141,8 +166,8 @@ func TestRealDaemonInterface(t *testing.T) {
 
 	// Diagnostics: SyncD's own reading, then a support bundle it makes.
 	r.openSettings(spDiagnostics)
-	r.await("diagnostics", func() bool { return r.diag.reading != nil || r.diag.failed != "" })
-	if r.diag.failed != "" || r.diag.reading.StartupState != syncd.StartupNormal || !r.diag.reading.AllPaused {
+	r.await("diagnostics after pause", func() bool { return !r.busy["diag"] })
+	if r.diag.failed != "" || r.diag.reading == nil || r.diag.reading.StartupState != syncd.StartupNormal || !r.diag.reading.AllPaused {
 		t.Fatalf("diagnostics: %q %+v", r.diag.failed, r.diag.reading)
 	}
 	r.changed()
@@ -193,7 +218,7 @@ func TestRealDaemonInterface(t *testing.T) {
 	// Closing the interface leaves SyncD and its state as they were.
 	r.Stop()
 	r.remote.Close()
-	again := syncd.NewRemote(ctx, r.profile, r.exe)
+	again := syncd.ConnectRemote(ctx, r.profile, r.exe)
 	t.Cleanup(again.Close)
 	deadline := time.Now().Add(15 * time.Second)
 	for s := again.Snapshot(); !s.Daemon.Connected || !s.Daemon.AllPaused; s = again.Snapshot() {

@@ -28,6 +28,9 @@ Nextcloud-MyGo，并把 `v*` 标签连同两个 Windows 安装包和 macOS Apple
 （配置了 secret 时使用，否则回退为临时签名 `-`），构建并检查 `Nextcloud MyGo.app` 与 `Nextcloud-MyGo-<version>-macos-arm64.dmg`
 （`tools/package-macos.sh`、`tools/pkg check -os darwin -arch ARM64`），并在 `always()` 清理步骤中删除临时钥匙串。
 
+普通 macOS CI 也会在无发布凭据的情况下构建临时签名磁盘映像。核验映像和 ARM64 应用包后，直接运行包内的 SyncD，
+使用独立测试配置验证权限恢复和配对 Unix 套接字。两项都必须明确通过。映像仅存于工作机，不发布更新。
+
 ## `build.yml` 的步骤
 
 1. Go：`gofmt`、`go vet`、分别以默认 cgo 设置和 `CGO_ENABLED=0` 运行 `go test ./...`、

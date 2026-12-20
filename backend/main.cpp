@@ -26,6 +26,7 @@
 #include <QTimer>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <memory>
 
 namespace {
@@ -119,12 +120,17 @@ int main(int argc, char **argv) {
       QCryptographicHash::hash(profile.toUtf8(), QCryptographicHash::Sha256)
           .toHex()
           .left(24);
-  const auto directory =
-      QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) +
-      "/Nextcloud-MyGo/syncd/" + QString::fromLatin1(hash);
-  if (!QDir().mkpath(directory))
+  const auto base = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
+  if (base.isEmpty() || !QDir::isAbsolutePath(base))
     return 1;
+  const auto directory = base + "/Nextcloud-MyGo/syncd/" + QString::fromLatin1(hash);
   try {
+    // Only the launching client observes these exit statuses. Do not pass paths
+    // or native error text to the UI, or select another profile on failure.
+    std::error_code error;
+    std::filesystem::create_directories(QDir(directory).filesystemPath(), error);
+    if (error)
+      return error == std::errc::permission_denied ? 3 : 1;
     QElapsedTimer clock;
     clock.start();
     // msecsSinceReference() is the fixed reference time at which the clock
@@ -132,9 +138,8 @@ int main(int argc, char **argv) {
     const auto started = clock.msecsSinceReference();
     const auto now = [&] { return started + clock.elapsed(); };
     Startup startup(directory, started);
-    // Existing entrypoints are explicit initial launches: Remote launches once
-    // per UI instance, not a crash supervisor. Recovery never clears this
-    // intent.
+    // An explicit start may follow a previous clean stop. The UI suppresses
+    // relaunch after its own shutdown request until StartAgain.
     if (startup.decision().automaticRestartSuppressed)
       startup.recordStopIntent(false);
     const auto mode =
@@ -189,6 +194,12 @@ int main(int argc, char **argv) {
     if (clean && !startup.finishClean())
       return 1;
     return result;
+  } catch (const Startup::LockFailure &error) {
+    if (error.reason == QLockFile::PermissionError)
+      return 3;
+    if (error.reason == QLockFile::LockFailedError)
+      return 4;
+    return 1;
   } catch (...) {
     std::fputs("SyncD could not start.\n", stderr);
     return 1;

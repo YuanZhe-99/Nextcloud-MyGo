@@ -831,20 +831,31 @@ void fileSafetyAcceptance(Control &c, const QString &credential,
     };
     require(QDir().mkpath(m.local + "/bulk"), "owned bulk directory failed");
     QHash<int, QByteArray> contents;
-    for (int i = 0; i < bulk; ++i) {
-      contents.insert(i, randomContent(64));
-      writeLocal(m.local + '/' + bulkName(i), contents.value(i));
-    }
-    sync();
-    converge(
-        [&] {
-          for (int i = 0; i < bulk; i += 51)
-            if (remoteHash(bulkName(i)) != sha256(contents.value(i)))
+    // Two bounded sync cycles establish the baseline. Each verifies its last
+    // file and the final one samples the complete collection. The 100 remote
+    // deletions below still belong to a single review and approval.
+    constexpr int batch = bulk / 2;
+    for (int end = batch; end <= bulk; end += batch) {
+      for (int i = end - batch; i < end; ++i) {
+        contents.insert(i, randomContent(64));
+        writeLocal(m.local + '/' + bulkName(i), contents.value(i));
+      }
+      sync();
+      converge(
+          [&] {
+            // Each sample opens a DAV connection. Avoid competing with uploads.
+            if (!upToDate(c))
               return false;
-          return remoteHash(bulkName(bulk - 1)) ==
-                 sha256(contents.value(bulk - 1));
-        },
-        "owned bulk files did not reach the real server");
+            if (end == bulk) {
+              for (int i = 0; i < bulk; i += 51)
+                if (remoteHash(bulkName(i)) != sha256(contents.value(i)))
+                  return false;
+            }
+            return remoteHash(bulkName(end - 1)) ==
+                   sha256(contents.value(end - 1));
+          },
+          "owned bulk files did not reach the real server");
+    }
     // Paused while the other client deletes: a poll in the middle of the
     // deletions would see fewer than 100 and apply them without review.
     settle(c, call(c, "folders.pause", {{"folderId", m.folder}}));

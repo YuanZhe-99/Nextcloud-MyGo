@@ -8,6 +8,7 @@ Nextcloud-MyGo 以 GPL-3.0 授权。本清单列出它复用或内嵌的每个�
 | 组件 | 仓库与版本 | 用途 | 许可证 | 修改 | 义务 |
 |---|---|---|---|---|---|
 | MyGo | `egoist/mygo`，最新标签 | 界面框架、打包 | MIT | 无 | 保留版权声明；其内嵌的 Kage 编译器与 MingCute 图标为 Apache-2.0 |
+| MyGo-UI | `YuanZhe-99/MyGo-UI` v0.1.0 | 窗口配置与控件 | MIT | 无 | 随包附上模块许可证 |
 | Kyokai 与 Easytier-MyGo 的文件 | `YuanZhe-99/Kyokai`、`YuanZhe-99/Easytier-MyGo` | `tools/checkdocs`、`internal/version` 模式、MyGo 维护技能、工作规范、界面的设计语言与窗口外观、首次设置插图中的电脑（`setupart.go`） | AGPL-3.0 / GPL-3.0，由作者本人改以 GPL-3.0 授权 | 调整名称与注释 | 无，除 Nextcloud-MyGo 自身许可证外 |
 | Nextcloud Desktop | `nextcloud/desktop`，最新发行标签 | 链接进 SyncD 的同步引擎（`libsync`、`common`），以及用于按需目录的 Windows CFAPI 插件（`nextcloudsync_vfs_cfapi.dll`，不含 Shell 扩展）；应用图标 | GPL-2.0-or-later 及其他文件级许可证 | 仅通过 `patches/nextcloud/` 中的补丁 | 保留文件头；随发布提供许可证文本、对应源代码与构建补丁 |
 | Lucide | `lucide-icons/lucide` | 界面图标，内联于 `internal/gui/style.go` | ISC | 以 SVG 路径形式复制 | 保留版权与许可声明（`THIRD_PARTY_NOTICES.md`） |

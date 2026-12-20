@@ -24,6 +24,8 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/YuanZhe-99/MyGo-UI/chrome"
+	"github.com/YuanZhe-99/MyGo-UI/tray"
 	"github.com/YuanZhe-99/Nextcloud-MyGo/internal/syncd"
 	L "github.com/YuanZhe-99/Nextcloud-MyGo/locales"
 )
@@ -74,11 +76,16 @@ type App struct {
 	setDock func(bool)
 
 	// rev counts the changes of App's state; regions and bindings follow it.
-	rev    *ui.Signal[uint64]
-	prefs  Prefs
-	snap   syncd.Snapshot
-	window *mygo.Window
-	tray   *Tray
+	rev   *ui.Signal[uint64]
+	prefs Prefs
+	snap  syncd.Snapshot
+	// connection can change while the cached lists in snap stay the same.
+	connection    syncd.ConnectionStatus
+	connectionGen uint64 // Invalidates pending readings and address checks on a service change.
+	unsubscribe   func()
+	retryFailed   bool
+	window        *mygo.Window
+	tray          *Tray
 	// quitting lets the window close instead of going into the tray.
 	quitting bool
 
@@ -198,16 +205,11 @@ func New(client syncd.Client, dir string) *App {
 	a.openURL = func(url string) { _ = mygo.Shell.OpenExternal(url) }
 	a.copyText = func(text string) { mygo.Clipboard.WriteText(text) }
 	a.setDock = func(visible bool) {
-		if runtime.GOOS != "darwin" {
-			return
-		}
-		if visible {
-			mygo.App.Dock.Show()
-		} else {
-			mygo.App.Dock.Hide()
+		if runtime.GOOS == "darwin" {
+			tray.SetDockVisible(visible)
 		}
 	}
-	a.snap = client.Snapshot()
+	a.snap, a.connection = client.Snapshot(), client.ConnectionStatus()
 	return a
 }
 
@@ -324,17 +326,23 @@ func follow[T any](a *App, fn func() T) func() T {
 	}
 }
 
-// Start follows SyncD's snapshot and begins the update checks.
+// Start follows SyncD's snapshot and local connection status and begins the update checks.
 // Side effects: a subscription for the app's life; goroutines that end
 // with Stop.
 func (a *App) Start() {
-	a.client.Subscribe(func() {
-		s := a.client.Snapshot()
-		a.later(func() { a.setSnapshot(s) })
-	})
-	a.setSnapshot(a.client.Snapshot())
+	a.subscribe()
 	go a.updateLoop()
 	go a.clockLoop()
+}
+
+// subscribe follows the client's snapshots and status, including changes
+// between New and the subscription. It runs independently of the app timers.
+func (a *App) subscribe() {
+	a.unsubscribe = a.client.Subscribe(func() {
+		s, status := a.client.Snapshot(), a.client.ConnectionStatus()
+		a.later(func() { a.setSnapshot(s, status) })
+	})
+	a.setSnapshot(a.client.Snapshot(), a.client.ConnectionStatus())
 }
 
 // clockLoop moves times shown relative to now ("Synced 2 minutes ago")
@@ -353,16 +361,40 @@ func (a *App) clockLoop() {
 	}
 }
 
-// Stop ends the background work and any tray animation timer.
+// Stop ends the client subscription, background work and tray animation.
 func (a *App) Stop() {
+	if a.unsubscribe != nil {
+		a.unsubscribe()
+		a.unsubscribe = nil
+	}
 	a.tray.stop()
 	a.cancel()
 }
 
-// setSnapshot shows a new snapshot, notifying what newly needs the user.
-func (a *App) setSnapshot(s syncd.Snapshot) {
-	old := a.snap
-	a.snap = s
+// setSnapshot follows transport changes even when the service has no new lists.
+// Side effects: preserves an open setup, invalidates old readings and notifies the user.
+func (a *App) setSnapshot(s syncd.Snapshot, status syncd.ConnectionStatus) {
+	old, wasReady := a.snap, a.diagnosticsReady()
+	a.setup.interrupted = !stateKnown(s) && a.setupShown()
+	if old.Daemon.Connected && !s.Daemon.Connected {
+		// Review the current proposal again after recovery. An alert may
+		// otherwise submit a removal or deletion from the previous session.
+		a.confirm.then = nil
+		a.confirm.open.Set(false)
+		// A restart invalidates the staged address. Keep its editable fields
+		// but require a fresh check before approving the origin (INV-14).
+		a.addr.staged = nil
+		a.addr.agree.Set(false)
+	}
+	if a.connection.State != status.State || s.Daemon.Connected {
+		a.retryFailed = false
+	}
+	a.snap, a.connection = s, status
+	if wasReady != a.diagnosticsReady() || old.Daemon.Connected != s.Daemon.Connected || old.Daemon.StartupState != s.Daemon.StartupState {
+		a.connectionGen++
+		a.diag.reading, a.diag.failed = nil, ""
+		a.refreshOpenDiagnostics()
+	}
 	a.notifyNew(old, s)
 	if _, ok := s.Account(a.account); !ok && len(s.Accounts) > 0 {
 		a.account = s.Accounts[0].ID
@@ -480,7 +512,7 @@ func (a *App) mainWindow() *mygo.Window {
 	if a.window != nil {
 		return a.window
 	}
-	w := mygo.NewWindow(titleBarOptions(mygo.WindowOptions{
+	w := mygo.NewWindow(chrome.WindowOptions(mygo.WindowOptions{
 		Title: "Nextcloud MyGo", Width: 1280, Height: 800, MinWidth: 960, MinHeight: 640,
 		StateKey: "main", Hidden: true,
 		Content: ui.View(a.view),
@@ -540,9 +572,8 @@ func (a *App) QuitWindow() {
 	mygo.App.Quit()
 }
 
-// QuitAndStop stops background sync, then the interface; the only
-// command that stops SyncD (PLAN.md §17 item 10). If SyncD does not stop,
-// the interface stays and says so.
+// QuitAndStop requests an intentional stop before quitting (PLAN.md §17 item 10).
+// The interface stays open and reports a failed request.
 func (a *App) QuitAndStop() {
 	a.do("shutdown", a.client.Shutdown, func(err error) {
 		if err != nil {

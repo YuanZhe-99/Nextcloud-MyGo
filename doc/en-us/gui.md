@@ -19,9 +19,9 @@ a change to `App` moves `App.rev`, and only the regions whose model changed are 
 snapshot event never takes an open menu, a focused field or a scroll position from another part of
 the window. A handler that changes `App` goes through `App.act`. What a control edits (the server
 address, a dialog's fields, Settings' search, setup's choices) is a signal its control holds. A
-command keeps its button disabled until it returns; a failure
-shows as a toast in words taken from SyncD's stable reason code, never the code itself. An
-accepted command is not shown as done: the next snapshot shows the outcome. The interface's own
+command keeps its button disabled until it returns. Failed connection attempts appear inline.
+Other commands use a toast with a plain-language explanation of SyncD's reason code. The next
+snapshot shows the outcome of an accepted command. The interface's own
 settings are in `gui.json` in `%AppData%\Nextcloud-MyGo`, written atomically; nothing about sync is
 kept there except `conversionNotesClosed`, the IDs of folders whose "now uses on-demand files" note
 was dismissed (folders SyncD no longer lists are dropped the next time a note is dismissed).
@@ -29,11 +29,24 @@ was dismissed (folders SyncD no longer lists are dropped the next time a note is
 ## Connection and capabilities
 
 - **Unknown is not empty.** Before the first snapshot, and while SyncD runs without its state
-  (`stateAvailable` false: backoff, diagnostic, stopped or database unavailable), the window shows
-  a status card instead of the pages or first-run setup, with Diagnostics and Settings. Lists SyncD
-  did not send are unknown: no "no folders", no "nothing yet".
-- **Disconnected is not current.** After the pipe drops, the last known lists stay under a banner
-  that says so; commands are disabled until SyncD is back, and nothing reads as healthy.
+  (`stateAvailable` false during backoff, diagnostic mode, a stop or database failure), a status
+  card offers Diagnostics and Settings. If setup was already open, it shows the same guidance in
+  place. Lists SyncD did not send remain unknown. The interface avoids empty-list messages.
+- **A lost connection.** After the pipe drops, the last known lists stay under a banner that marks
+  them as out of date. Sync commands wait for a fresh snapshot. Setup keeps the server address and
+  folder choices through a disconnect. A connection failure alone never opens first-run setup.
+  Address forms keep their drafts. After reconnecting, check a new address again before
+  approving it. Pending confirmations close so a command from an earlier session needs a
+  fresh review.
+- **Recovery.** The status card, banner, setup and Diagnostics use `Client.ConnectionStatus` to
+  distinguish a service still starting, a missing or stopped service, an early exit, denied access,
+  a busy connection, an unverified service identity or version, and other failures. Run Nextcloud
+  MyGo with the usual user's permissions. If the service is missing or the pair cannot be verified,
+  reinstall the app and service together. The interface never shows operating-system errors or
+  paths from them. Only a retryable status offers Retry startup, Reconnect or Restart sync service.
+  Restart applies to a service running only for diagnostics. Backoff, an intentional stop and a
+  healthy connection offer no retry. All views share one pending `App.do` call to
+  `Client.RetryConnection`. Only the next snapshot can confirm recovery.
 - **Capabilities gate features.** Sign-in needs `login`. While `fullSync` is false (a SyncD without
   the engine; engine builds report it `true` since 0.1.0), adding folders
   first says that file sync is still being verified, and no state is ever green: a folder SyncD
@@ -52,16 +65,18 @@ was dismissed (folders SyncD no longer lists are dropped the next time a note is
 ## Main window
 
 - **Window:** the design language of Kyokai and EasyTier MyGo (`design/`): no system title bar
-  (`titleBarOptions`); on the window's material (Mica on Windows 11) the navigation and one pane
+  (`chrome.WindowOptions` from MyGo-UI); on the window's material (Mica on Windows 11) the navigation and one pane
   with rounded corners, 8 points from the window's edges. The pane's header is the title bar: what
   leads (the page's icon or the account's avatar), the title and one line, a state, the page's
   actions, and on Windows the window's minimize, maximize (with Windows 11's snap layouts) and close
-  drawn by the view after a separator; the header's empty room moves the window. Neutral colors are
+  drawn by `chrome.WindowButtons` after a separator. The app supplies the icons, translated labels
+  and close handler. The header's empty room moves the window. Neutral colors are
   zinc; the accent follows the desktop's accent color (MyGo's default themes); state colors are
   words of their own (green, amber, red); icons are Lucide. Pane corners are 4 points on Windows and
-  Linux and 14 on macOS (`paneCorner`). On macOS the traffic lights stay and the header lines up
-  with them (`titleBarMetrics`); that path is not yet verified on a Mac (M6).
-- **Sidebar:** Hide the sidebar and + (Add an account where SyncD supports another, Add a folder)
+  Linux and 14 on macOS (`chrome.PaneCorner`). On macOS the traffic lights stay and the header lines up
+  with them (`chrome.TitleBarMetrics`). That path is not yet verified on a Mac (M6).
+- **Sidebar:** `chrome.DesktopShell` places the page beside the sidebar or rail, or below the top
+  tabs. Hide the sidebar and + (Add an account where SyncD supports another, Add a folder)
   at the top; Home with the mark; Accounts and how many, each account with its initial, the
   state's dot, its server (with the user where two accounts share one), and its state in words
   with the address it uses (each opens its pane); at the foot Activity with the count of what
@@ -140,17 +155,19 @@ was dismissed (folders SyncD no longer lists are dropped the next time a note is
 - **Rename address:** the name and where the address leads (`endpoints.rename`), saved with Save or
   Enter; it says that neither changes which server is trusted.
 - **Questions:** removing, stopping and allowing deletions use an alert with Cancel first.
-- The address dialogs close with Esc or ×, never with a click beside them, so a half-typed address
-  is not lost; the window's buttons stay usable over the dimming (`scrimWindowButtons`), as over
-  Settings.
+- Address dialogs use MyGo-UI's `forms.FormDialog`. Esc and × close them. A click beside a dialog
+  preserves the draft. The window buttons stay usable over the dimming (`chrome.ScrimWindowButtons`),
+  as over Settings.
 
 ## First-run setup
 
 Shown instead of the pages while SyncD reports no account, and for Add an account, as a tour: on
 the left an illustration of each step (the server, this computer and the ways between them; the
 browser where access is granted; folders on their way; everything in place), drawn by the view
-(`setupart.go`); on the right the step, with its dots, the language and the window's buttons, and
-its buttons at the foot. The steps: Your server,
+(`setupart.go`). MyGo-UI supplies the computer drawing and animation timing (`tour.ComputerModel`,
+`tour.Phase`). Nextcloud MyGo supplies the system marks, server, labels and step illustrations.
+The right pane holds the step, its dots, the language selector, window buttons and footer actions.
+The steps: Your server,
 Sign in (Login Flow v2 in the browser; the interface never sees a password; an account already
 added says so plainly and setup stays at Your server), Folders (the server's folders are listed
 again each time the step is shown and on Refresh, so a folder made on the server since appears; a
@@ -170,10 +187,11 @@ Start syncing. Add a folder opens the Folders step for an account that exists.
 
 ## Settings
 
-A sheet over the dimmed window, opened from the navigation's gear, closed with × or Esc: search
-and the pages on the left in three groups (Preferences: General, Notifications; This PC: Sync and
-storage, Network, Diagnostics; Nextcloud MyGo: About & updates), the page on the right as
-sections of rows, each an icon tile, a title over one sentence, and its control.
+The navigation gear opens `forms.SettingsSheet` over the dimmed window. Close it with × or Esc.
+The search field uses `forms.Search` to match all terms, including the recovery actions under
+Diagnostics. Pages on the left fall into three groups. Preferences contains General and
+Notifications. This PC contains Sync and storage, Network and Diagnostics. Nextcloud MyGo contains
+About & updates. The page on the right groups settings into rows with an icon, title, hint and control.
 
 | Page | Settings |
 |---|---|
@@ -182,7 +200,7 @@ sections of rows, each an icon tile, a title over one sentence, and its control.
 | Sync and storage | pause every folder; deletion protection, always on |
 | Network | opens the chosen account's Network tab |
 | About & updates | the update, check daily, install automatically (never, when idle, every day at 03:00), version with SyncD's version and protocol, source code, licenses |
-| Diagnostics | SyncD's start report (previous version and schema, schema, self-check and its reason codes) and why the pipe last ended (`Remote.Disconnect`), shown nowhere else; SyncD's runtime reading (`diagnostics.snapshot`: versions, startup, epochs, counters); the support bundle SyncD makes (`diagnostics.export`), its path, Open folder and Copy path |
+| Diagnostics | Connection guidance and any available recovery action. Only this page shows SyncD's start report (previous version and schema, schema, self-check and its reason codes) and the sanitized reason the pipe last ended (`Remote.Disconnect`). A live service, including one in diagnostic mode, provides runtime readings (`diagnostics.snapshot`) and support bundles (`diagnostics.export`, Open folder and Copy path). On reconnect the open page refreshes automatically and ignores late readings from the previous connection. |
 
 ## Tray and closing
 
@@ -200,14 +218,15 @@ sections of rows, each an icon tile, a title over one sentence, and its control.
 - A click on the tray icon opens the flyout, a small pane in the same style (state, what needs
   the user, the folders, Open, Pause, Check now, Settings, Close window only, Quit and stop
   syncing); a right click opens the same actions as a menu. Both call what the window calls.
-- The close button keeps the app in the tray (said once) or, as General chooses, closes the
-  window; either way SyncD keeps syncing. Only Quit and stop syncing stops it (`daemon.shutdown`);
-  if SyncD does not stop, the interface stays and says so.
+- The close button keeps the app in the tray (explained once) or closes the window, as set in
+  General. SyncD keeps syncing in either case. Quit and stop syncing requests `daemon.shutdown`
+  and leaves automatic startup off. If the request fails, the interface stays open and says so.
 - The main window exists only while shown. Opened at sign-in with Start in the tray on, the app
   shows only the tray icon. On macOS, with Hide the Dock icon when the window is closed enabled
   (default on), the Dock icon hides when the main window closes into the tray or starts hidden at
-  sign-in (minimizing keeps it) and returns whenever the main window opens; clicking the Dock icon
-  when kept reopens the window (`OnActivate`). A second start only raises the running window.
+  sign-in (minimizing keeps it) and returns whenever the main window opens (`tray.SetDockVisible`).
+  Clicking the Dock icon when kept reopens the window (`OnActivate`). A second start only raises
+  the running window.
 
 ## Updates
 
@@ -227,20 +246,26 @@ interface to exit, atomically swaps the `.app` bundle and relaunches it) (`handO
 and the installer asked it again; SyncD refuses a second request while one holds, so the installer
 waited out its two minutes and every in-app update failed. A failed download or signature check, or
 an installer that stops while the interface still runs, keeps the installed version and says the
-update could not be installed; when SyncD had been stopped for it, the client starts it again
-(`Remote.StartAgain`). An automatic
-install runs when the computer has been idle for 15 minutes or within 03:00, as chosen; one that
-failed is not tried again in the same run.
+update could not be installed. If the update loses the stop reply, times out waiting for SyncD to
+exit or fails to start the installer, `Remote.StartAgain` restores automatic startup. An update
+that encounters a separate stop already in progress leaves that request alone. Automatic installs
+run after 15 minutes of idle time or during the hour starting at 03:00, as chosen. The interface
+tries a failed installation again only on a later run.
 
 ## Languages
 
 Strings are in `locales/en.json` (the source) and `locales/zh-Hans.json`; `go tool mygo
-generate` writes `locales/catalog_gen.go`. Traditional Chinese and Japanese follow.
+generate` writes `locales/catalog_gen.go` and `go tool mygo i18n check -generated` checks it.
+Traditional Chinese and Japanese follow.
 
 ## Tests
 
+`connection_test.go` exercises retry eligibility and duplicate clicks, recovery with setup input
+or cached lists, stale diagnostic and address checks, and the caption controls at narrow and wide
+sizes in English and Simplified Chinese. Tests with inline callbacks subscribe to the client
+without starting the app's timers, keeping view updates on the test thread.
 `go test ./internal/gui` renders every page and Settings page in both appearances and both
-languages; checks the deletion review (Decide later keeps it, allowing asks twice), the Settings
+languages. It checks the deletion review (Decide later keeps it, allowing asks twice), the Settings
 pause and that resuming everything keeps a folder's own pause, that unknown state is neither empty
 nor healthy, SyncD's real capabilities (no Automatic, no green, the file-sync notice), signing in
 again for a refused password, that every protocol reason code has words, times on the local clock
@@ -260,9 +285,10 @@ and status-indicator color combinations across dark/light bars, macOS/Windows ca
 spinner frames, solid stroke opacity, `INV-15`, Dock hide/show lifecycle preferences and General
 settings controls/search.
 The Mock's sample shows each of these states. With
-`SYNCD_TEST_EXE` set, `TestRealDaemonInterface` drives the interface against the compiled SyncD
-over the real pipe (setup on a fresh profile, pause, Diagnostics and its bundle, SyncD running
-after the interface closes; with `NEXTCLOUD_TEST_URL`, a browser sign-in started and cancelled).
+`SYNCD_TEST_EXE` set, `TestRealDaemonInterface` opens a fresh profile before its pipe exists,
+tries again from Diagnostics and checks for an automatic reading once the test starts SyncD.
+It then checks setup, pause, a support bundle and continued operation after the interface closes.
+With `NEXTCLOUD_TEST_URL`, it also starts and cancels a browser sign-in.
 The test queue signals a view update after each callback, just as `App.onMain` does, so the
 export result appears without another user action. With `SCREENSHOT_DIR` set the test writes
 each window as a PNG to compare with `design/`.

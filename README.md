@@ -1,47 +1,55 @@
-# Nextcloud-MyGo
+# Nextcloud MyGo
 
 **Nextcloud file sync that follows you across networks**
 
-Nextcloud-MyGo is a Windows desktop client for Nextcloud file sync. It reuses the proven sync engine
-of the official Nextcloud Desktop client and adds what a home or small-office server needs: one
-account reachable through several trusted addresses of the same server — public, LAN, VPN — and
-safe, automatic switching between them, without rebuilding the sync database or re-transferring
-unchanged files. It runs natively on Windows 11 x64 and ARM64.
+Nextcloud MyGo uses the Nextcloud Desktop sync engine. You can give the same account several
+trusted addresses for a public connection, LAN or VPN. The client verifies each address and waits
+for a safe point before switching. Your folders keep their existing sync journals.
 
-> **Status:** early development. The interface runs on Windows 11 against sample data; the sync
-> service (SyncD) is not built yet, so nothing syncs. See [PLAN.md](PLAN.md) (in Chinese) and the
-> [platform notes](doc/en-us/platform-notes.md).
+[Download a test build](https://github.com/YuanZhe-99/Nextcloud-MyGo/releases/latest) ·
+[Platform notes](doc/en-us/platform-notes.md) · [中文文档](doc/zh-cn/README.md)
+
+| Platform | Package | File availability |
+|---|---|---|
+| Windows 11 on Arm | `arm64-setup.exe` | Full files and Cloud Files on demand |
+| Windows 11 x64 | `x64-setup.exe` | Full files and Cloud Files on demand |
+| Apple Silicon, macOS 14.4 or later | `macos-arm64.dmg` | Full files |
+
+Compare each download with `SHA256SUMS` on the release page. Windows installers lack an
+Authenticode signature. The macOS app has no Apple notarization. See [packaging](doc/en-us/packaging.md)
+for signing, updates and installation details.
 
 ## Features
 
-| Feature | Status |
-|---|---|
-| Sign in with the system browser (Login Flow v2, app password kept in Windows' credential store) | planned |
-| Two-way sync of ordinary local folders: add, change, rename, delete, conflicts | planned |
-| Sync continues in the background after the window closes; pause, resume, check now | planned |
-| Trusted alternative addresses of the same server (WAN, LAN, VPN), each acknowledged and verified | planned |
-| Automatic, explainable endpoint choice and switching at safe points | planned |
-| Deletion protection and clear conflict handling | planned |
-| Native Windows 11 ARM64 and x64 | planned |
+- Sign in through your browser. SyncD keeps credentials in the operating system's credential store.
+- Sync folders in both directions, pause or resume them, and review conflicts and large deletions.
+- Close the window while sync continues in the background.
+- Review the current address and switch between verified addresses for one account.
 
-Virtual files (CFAPI), Explorer integration, end-to-end encrypted folders, Linux and macOS come
-after the first release.
+## If the service cannot connect
+
+Open the app as your usual desktop user. Check whether the message identifies a missing service,
+an access denial, an occupied profile or a pairing problem. Use **Retry startup** or **Reconnect**
+after addressing the cause. **Diagnostics** remains available before the first connection.
+When the service can only provide diagnostics, the app can offer a restart. Keep your profile and
+sync journals in place. See [service recovery](doc/en-us/gui.md) and [已验证范围](doc/zh-cn/platform-notes.md).
 
 ## Architecture
 
-Two processes released as one verified combination:
+The application and SyncD ship together.
 
 - **SyncD** — a C++/Qt background process of the current user. It links the upstream Nextcloud
   Desktop sync engine and owns sync, credentials, endpoint choice and recovery.
 - **The interface** — a Go + [MyGo](https://github.com/egoist/mygo) application, talking to SyncD
-  over a Named Pipe with JSON-RPC 2.0. It never touches sync data or credentials directly.
+  over an authenticated Windows named pipe or macOS Unix socket using JSON-RPC 2.0. It never reads
+  the sync journals or credential store directly.
 
 Nextcloud-MyGo keeps its own configuration, identity and update channel, separate from the official
 client.
 
 ## Building from Source
 
-Builds are not available yet. Requirements and commands: [doc/en-us/development.md](doc/en-us/development.md).
+See the [development guide](doc/en-us/development.md) for dependency setup, builds and verification.
 
 ## Documentation
 
@@ -57,4 +65,4 @@ Builds are not available yet. Requirements and commands: [doc/en-us/development.
 Nextcloud-MyGo is licensed under [GPL-3.0](LICENSE). Third-party components and their licenses are
 listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and
 [doc/en-us/third-party.md](doc/en-us/third-party.md). Nextcloud and the Nextcloud logo are
-trademarks of Nextcloud GmbH; this project is not affiliated with or endorsed by Nextcloud GmbH.
+trademarks of Nextcloud GmbH. This project is independent of Nextcloud GmbH.

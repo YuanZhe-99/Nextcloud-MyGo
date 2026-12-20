@@ -276,6 +276,9 @@ func (a *App) flyoutView() {
 				show(a, func() flyFolder {
 					f, _ := a.snap.Folder(id)
 					word, col, hollow := folderWord(f, a.snap, p)
+					if !a.snap.Daemon.Connected {
+						return flyFolder{f.Name, word, col, hollow, false}
+					}
 					switch {
 					case f.State == syncd.FolderSyncing && f.Phase == syncd.PhaseUploading:
 						word = L.TrayUploading()

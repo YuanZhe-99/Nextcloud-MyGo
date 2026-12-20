@@ -3,9 +3,10 @@
 **这些文档是代码的权威描述。** `doc/en-us/` 是源；`doc/zh-cn/` 逐文件镜像它。计划与未完成的工作不写在这里；
 计划进行期间只存在于仓库的 `PLAN.md` 中。
 
-Nextcloud-MyGo 是一款 Windows 桌面 Nextcloud 文件同步客户端。它在后台进程（SyncD）中复用 Nextcloud Desktop
-同步引擎，并为同一台服务器增加受信任的备用地址及其间的安全切换；MyGo 界面通过 Named Pipe 控制它。
-目标平台为 x64 与原生 ARM64 的 Windows 11。
+Nextcloud MyGo 支持 Windows 11 x64、ARM64，以及 Apple Silicon 上的 macOS 14.4 或更高版本。
+SyncD 以当前用户身份运行 Nextcloud Desktop 引擎，可在同一服务器的已验证地址之间切换。
+MyGo 界面通过已认证的 Windows 命名管道或 macOS Unix 套接字与之通信。
+按需文件使用 Windows Cloud Files API，详情见[平台说明](platform-notes.md)。
 
 | 文档 | 内容 |
 |---|---|
@@ -21,13 +22,13 @@ Nextcloud-MyGo 是一款 Windows 桌面 Nextcloud 文件同步客户端。它在
 
 ## 上游版本
 
-Go、MyGo 与 Nextcloud 不固定版本，始终跟随各自最新的稳定发行版。下表为上次检查（2026-12-12）时的最新版本；
+Go、MyGo 与 Nextcloud 不固定版本，始终跟随各自最新的稳定发行版。下表为上次检查（2026-12-19）时的最新版本。
 `build-lock.json` 记录每次构建实际使用的版本。
 
 | 组件 | 策略 | 上次检查时的最新版本 |
 |---|---|---|
 | Go | 最新发行版 | 1.27.5 |
-| MyGo | 最新标签 | v1.0.0-beta.12（预发布；最新稳定版 v0.11.1） |
-| Nextcloud Desktop | 最新发行标签 | v35.0.5 |
+| MyGo | 最新标签 | v1.0.0-beta.14（预发布） |
+| Nextcloud Desktop | 最新发行标签 | v35.0.6 |
 | Qt、QtKeychain、TLS 后端、SQLite | 在 M0 选定组合并记录 | 尚未选定 |
 | MSVC、Windows SDK、CMake、Ninja | 在 M0 选定组合并记录 | 尚未选定 |

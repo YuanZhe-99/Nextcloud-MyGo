@@ -247,8 +247,10 @@ than the running one: the manifest is not signed, so a changed one can neither o
 package nor another architecture's. It then asks SyncD for the safe point, stops it there
 (`daemon.shutdown`, waiting up to 30 seconds for the connection to end) and starts `setup.exe -update`
 (`release.StartSetup`, output in `update\setup.log`); setup closes the interface and runs steps 1 to 6,
-finding no SyncD to prepare, so every refusal and failure above keeps the installed version. If setup
-returns while the interface still runs (it refused early), the interface has SyncD started again. Until
+finding no SyncD to prepare, so every refusal and failure above keeps the installed version. If the
+stop reply is lost or the service is still connected after 30 seconds, the interface aborts the
+update before setup and resumes supervision. The same recovery applies if setup refuses early.
+Only a missing endpoint can trigger a launch. This also protects a service that is still running. Until
 0.1.2 the interface left SyncD held at the safe point and setup asked again; SyncD refuses a second request
 while one holds, so setup waited out its 2 minutes and stopped, and no in-app update ever installed. Only HTTPS is fetched,
 or HTTP to a loopback address for tests; a redirect may not leave HTTPS.

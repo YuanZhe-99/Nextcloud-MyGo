@@ -5,6 +5,7 @@
 #include <QLockFile>
 #include <QSqlDatabase>
 #include <QString>
+#include <stdexcept>
 
 /// Startup owns the profile lock and records actual prior unclean exits before
 /// engine admission (PLAN §14.1–14.2/R02; INV-01/10/14).
@@ -13,6 +14,16 @@
 /// exit.
 class Startup {
 public:
+  /// LockFailure preserves the native lock result without exposing a profile path.
+  struct LockFailure : std::runtime_error {
+    /// LockFailure retains a stable diagnostic for an active writer.
+    explicit LockFailure(QLockFile::LockError cause)
+        : std::runtime_error(cause == QLockFile::LockFailedError
+                                 ? "SyncD profile is already owned"
+                                 : "Cannot acquire SyncD profile lock"),
+          reason(cause) {}
+    QLockFile::LockError reason;
+  };
   /// Decision separates diagnostic admission from bounded crash backoff.
   struct Decision {
     bool diagnostic = false;

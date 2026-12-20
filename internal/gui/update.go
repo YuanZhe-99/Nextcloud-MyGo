@@ -249,8 +249,8 @@ var errNotStopped = errors.New("SyncD did not stop for the update")
 // it gets 30 s.
 // Returns: PrepareUpdate's refusal (the update is postponed), a stop that
 // failed, or run's result.
-// Side effects: stops SyncD; when setup refused, has the client start it
-// again.
+// Side effects: restores supervision if the update cannot confirm the stop
+// or setup refuses. A successful setup takes over the next launch.
 // Notes: SyncD holds at the safe point until it is shut down and refuses a
 // second prepare meanwhile, so setup, which prepares a SyncD it finds
 // running, must find none: before 0.1.3 it waited out its limit against the
@@ -260,10 +260,16 @@ func handOver(c syncd.Client, version string, tick time.Duration, run func() err
 		return err
 	}
 	if err := c.Shutdown(); err != nil {
+		// A lost reply can leave the update's launch hold set even after
+		// SyncD has exited. A busy client may have a separate stop in flight.
+		if !errors.Is(err, syncd.ErrBusy) {
+			c.StartAgain()
+		}
 		return err
 	}
 	for deadline := time.Now().Add(30 * time.Second); c.Snapshot().Daemon.Connected; time.Sleep(tick) {
-		if time.Now().After(deadline) {
+		if !time.Now().Before(deadline) {
+			c.StartAgain()
 			return errNotStopped
 		}
 	}

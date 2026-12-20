@@ -11,6 +11,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/YuanZhe-99/MyGo-UI/forms"
 	"github.com/YuanZhe-99/Nextcloud-MyGo/internal/syncd"
 	L "github.com/YuanZhe-99/Nextcloud-MyGo/locales"
 )
@@ -164,7 +165,7 @@ func (a *App) endpointView(l endpointLine) {
 				switch {
 				case e.InUse && live:
 					pill(L.EndpointInUse(), p.tint, p.accentText)
-				case pending:
+				case pending && live:
 					pill(L.EndpointSwitchingTo(), p.tint, p.accentText)
 				}
 				if e.Main {
@@ -184,12 +185,16 @@ func (a *App) endpointView(l endpointLine) {
 				return
 			}
 			ui.Row().Style(s.Gap(14), s.Wrap(true)).Children(func() {
+				verified := p.success
+				if !live {
+					verified = p.muted
+				}
 				if e.Approved {
-					trustStep(icCheck, L.TrustApproved(), p.success)
+					trustStep(icCheck, L.TrustApproved(), verified)
 				}
 				switch {
 				case e.Verified == syncd.VerifyVerified:
-					trustStep(icCheck, L.TrustVerified(), p.success)
+					trustStep(icCheck, L.TrustVerified(), verified)
 				case signInRefused(e):
 					trustStep(icLock, L.TrustSignIn(), p.warn)
 				default:
@@ -203,6 +208,10 @@ func (a *App) endpointView(l endpointLine) {
 		ui.Row().Style(s.Gap(8), s.NoShrink(true), s.Align(s.Center)).Children(func() {
 			// How it answers: the probe's round trip once one succeeded.
 			answers := func() {
+				if !live {
+					stateChip(L.StateUnknown(), "", p.muted, true, false)
+					return
+				}
 				if !usable && blocked != "" {
 					return // its row says why already
 				}
@@ -607,11 +616,15 @@ func (a *App) addrDialog() {
 			ui.Row().Style(s.Gap(10), s.Justify(s.End), s.Width(s.Fill)).Children(func() {
 				button("addr-cancel", L.ActionCancel(), nil).OnClick(func() { open.Set(false) })
 				if !k.isStaged {
-					primary("addr-check", L.ActionCheckAddress(), nil).Disabled(follow(a, func() bool { return a.busy["stage"] || f.url.Get() == "" })).OnClick(a.act(a.stageAddress))
+					primary("addr-check", L.ActionCheckAddress(), nil).Disabled(follow(a, func() bool {
+						return !a.snap.Daemon.Connected || a.busy["stage"] || f.url.Get() == ""
+					})).OnClick(a.act(a.stageAddress))
 					return
 				}
 				id := k.staged.ID
-				primary("addr-approve", L.ActionApproveVerify(), nil).Disabled(follow(a, func() bool { return !f.agree.Get() || !k.staged.SecureTLS || a.busy["approve"] })).OnClick(a.act(func() {
+				primary("addr-approve", L.ActionApproveVerify(), nil).Disabled(follow(a, func() bool {
+					return !a.snap.Daemon.Connected || !f.agree.Get() || !k.staged.SecureTLS || a.busy["approve"]
+				})).OnClick(a.act(func() {
 					a.do("approve", func() error { _, err := a.client.ApproveEndpoint(id); return err }, func(err error) {
 						if err != nil {
 							a.setToast(errText(err))
@@ -680,42 +693,35 @@ func (a *App) renameDialog() {
 			muted(L.RenameAddressNote(), fontSmall).Style(s.Wrap(true))
 			ui.Row().Style(s.Gap(10), s.Justify(s.End), s.Width(s.Fill)).Children(func() {
 				button("rename-cancel", L.ActionCancel(), nil).OnClick(func() { open.Set(false) })
-				primary("rename-save", L.ActionSave(), nil).Disabled(follow(a, func() bool { return strings.TrimSpace(f.name.Get()) == "" || a.busy["ep-"+r.id] })).OnClick(a.act(a.saveRename))
+				primary("rename-save", L.ActionSave(), nil).Disabled(follow(a, func() bool {
+					return !a.snap.Daemon.Connected || strings.TrimSpace(f.name.Get()) == "" || a.busy["ep-"+r.id]
+				})).OnClick(a.act(a.saveRename))
 			})
 		})
 	})
 }
 
-// formDialog is a dialog that holds a form, over the dimmed window: its
-// title with × and a line under it, then its body. × and Escape close it,
-// a click outside never does, so a stray click keeps what was typed
-// (EasyTier MyGo's formDialogBase); the window's buttons stay above the
-// dimming.
+// formDialog gives the shared modal our heading, spacing and caption controls.
+// Escape and × dismiss it. A click on the backdrop keeps the draft.
 func formDialog(a *App, key string, open *ui.Signal[bool], width float32, title, sub string, body func()) {
 	p := pal()
-	ui.Show(open, func() {
-		ui.Overlay(func() {
-			back := ui.Column().Key(key+"-back").Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Right(0), s.Bottom(0),
-				s.Background(p.scrim), s.Align(s.Center), s.Padding(88, 24, 24, 24)).Modal()
-			back.OverlayShortcut(0, ui.KeyEscape, func() { open.Set(false) })
-			back.Children(func() {
-				ui.Column().Key(key).Role(ui.RoleDialog).Label(title).Style(s.Width(width), s.Radius(radiusDlg), s.Background(p.pane), s.Shadow(sheetShadow),
-					s.Padding(18, 22, 20, 22), s.Gap(16)).Children(func() {
-					ui.Row().Style(s.Width(s.Fill), s.Gap(12), s.Align(s.Start)).Children(func() {
-						ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
-							ui.Text(title).Style(s.FontSize(18), s.FontWeight(s.Bold)).Level(1)
-							if sub != "" {
-								muted(sub, 13).Style(s.Wrap(true))
-							}
-						})
-						iconButton(key+"-close", icClose, L.WindowClose(), false).OnClick(func() { open.Set(false) })
-					})
-					body()
-				})
+	dismiss := func() { open.Set(false) }
+	forms.FormDialog(open, dismiss, func(back, panel ui.Element) {
+		back.Key(key+"-back").Style(s.Background(p.scrim), s.Justify(s.Start), s.Padding(88, 24, 24, 24))
+		panel.Key(key).Label(title).Style(s.Width(width), s.Radius(radiusDlg), s.Background(p.pane), s.Shadow(sheetShadow),
+			s.Padding(18, 22, 20, 22), s.Gap(16))
+		ui.Row().Style(s.Width(s.Fill), s.Gap(12), s.Align(s.Start)).Children(func() {
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+				ui.Text(title).Style(s.FontSize(18), s.FontWeight(s.Bold)).Level(1)
+				if sub != "" {
+					muted(sub, 13).Style(s.Wrap(true))
+				}
 			})
+			iconButton(key+"-close", icClose, L.WindowClose(), false).OnClick(dismiss)
 		})
-		a.scrimWindowButtons(key + "-win")
+		body()
 	})
+	a.scrimWindowButtons(key+"-win", open)
 }
 
 // saveRename sends the Rename dialog's name and kind and closes it once
@@ -723,7 +729,7 @@ func formDialog(a *App, key string, open *ui.Signal[bool], width float32, title,
 func (a *App) saveRename() {
 	f := a.rename
 	name := strings.TrimSpace(f.name.Peek())
-	if name == "" {
+	if name == "" || !a.snap.Daemon.Connected {
 		return
 	}
 	kind := addrKinds[f.kind.Peek()]
@@ -740,6 +746,7 @@ func (a *App) saveRename() {
 // credential (endpoints.stage).
 func (a *App) stageAddress() {
 	f := a.addr
+	generation := a.connectionGen
 	name, url, kind := f.name.Peek(), f.url.Peek(), addrKinds[f.kind.Peek()]
 	if name == "" {
 		name = hostOf(url)
@@ -747,6 +754,9 @@ func (a *App) stageAddress() {
 	a.do("stage", func() error {
 		st, err := a.client.StageEndpoint(f.accountID, name, url, kind)
 		a.later(func() {
+			if generation != a.connectionGen || a.addr.url != f.url || f.url.Peek() != url {
+				return // The session, dialog or origin changed during the check.
+			}
 			if err != nil {
 				a.addr.failed = L.AddressInvalid()
 				if t := reasonText(syncd.ReasonOf(err)); t != "" {

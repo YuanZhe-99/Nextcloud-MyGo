@@ -235,7 +235,9 @@ both directions with server file IDs kept, deletion review for one directory wit
 descendants (direction and count), a stale approval after a later change, a leased local root and
 a remote root answering 404. `-Scenario file-safety-bulk` runs, on a profile of its own, 100 single
 files deleted on the server under a fifth of a 510-file baseline (the absolute threshold alone,
-held as local deletions); it is a case of its own so that both stay within the 150 s budget.
+held as local deletions). Two bounded 255-file sync cycles establish the baseline. The fixture checks
+the last file of each cycle and samples the entire baseline after upload, rechecking the mapping
+after the remote reads. All 100 deletions require one review. The child retains its 150 s budget.
 `-Scenario network-large` cuts the chunk session of a file above
 4 GiB after its 4 GiB boundary and requires it to resume on the other origin; it writes, sends and
 verifies the content as a stream and needs an isolated server with about 9 GiB free.
@@ -291,6 +293,13 @@ nonzero exit or timeout. Diagnostic output remains under ignored `build/`; this 
 crash regression, not real-server acceptance. It reproduced the pre-patch-0005 crash; post-patch
 native ARM64 execution passed 20/20 processes.
 
+For the Desktop v35.0.6 test build on Windows with Qt 6.12, set
+`$env:QT_QUICK_CONTROLS_STYLE = 'Universal'` in the test shell before invoking CTest or
+`tools/build-upstream.ps1 -Mode tests`. The upstream offscreen account wizard uses font and
+button measurements that differ between styles. The Universal style exercises both the short
+and long labels without changing the assertions. Keep this setting local to the test process.
+The distributed application uses the MyGo interface.
+
 M0 CTest runs exclude `UtilityTest` because its startup test creates a real startup registration.
 Report this exclusion explicitly; this configuration does not verify startup integration.
 They also exclude `SyncCfApiTest`, which registers temporary sync roots and has one case that opens
@@ -343,9 +352,10 @@ the same or on the other architecture.
 
 The server tier starts its own disposable Nextcloud with `tools/test-server.ps1 -Start` (`wslc` by
 default, `-Runtime docker` where Docker runs Linux containers; GitHub's Windows runners cannot, so
-[CI](ci.md) runs the fast tier only) and removes it with `-Stop` afterwards: one labelled
-container with an anonymous volume on a loopback port, the image only if this run pulled it, and a
-fixture-local root and admin password kept in ignored `build/test-server-<id>/` until then. The
+[CI](ci.md) runs the fast tier only). `-Stop` removes the labelled network, the Nextcloud
+container with an anonymous volume on a loopback port, the private PostgreSQL container with its
+in-memory data, and the images this run pulled. The fixture-local root and admin password stay
+in ignored `build/test-server-<id>/` until cleanup. The
 root is trusted only inside each acceptance process (`SYNCD_TEST_CA_*`); no trust store, hosts
 file or proxy setting changes, and TLS checks stay on. Clients address the server as
 `primary.syncd.test` and `alternate.syncd.test` through the fixture relay, the cleanup step and the
@@ -386,7 +396,9 @@ failover, circuit and reconciliation timing, which the tests do not shorten.
 
 Every step has its own deadline and fails with its name: C++ waits default to 60 s and print a
 `STEP <ms> <name>` line that the wrapper reports when a child exceeds its 150 s budget (240 s for
-`network`, which waits out two circuit-open windows); `SYNCD_TEST_STEPS=1` prints all step times.
+`network`, which waits out two circuit-open windows). `SYNCD_TEST_STEPS=1` prints all step times.
+If the child supplies no safe error line, the wrapper retains the exit code and last step and
+withholds raw output. This applies to an early exit before the first step too.
 The Go probe gives each wait 90 s (a sign-in 150 s), each command retry 30 s and each lane's phase
 5 min, names the step (a command by its source position) and the daemon's sanitized state on
 failure, and a watchdog prints its goroutine positions and exits shortly after the phase budget even

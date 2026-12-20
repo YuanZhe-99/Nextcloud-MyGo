@@ -41,15 +41,7 @@ func (c *recClient) Disconnect() string { return c.disconnect }
 func recApp(t *testing.T) (*App, *recClient) {
 	t.Helper()
 	rc := &recClient{Mock: syncd.NewMock(true, nil)}
-	a := New(rc, "")
-	a.later = func(fn func()) {
-		fn()
-		a.changed()
-	}
-	a.async = func(fn func()) { fn() }
-	a.openURL = func(string) {}
-	a.Start()
-	return a, rc
+	return inlineApp(t, rc, ""), rc
 }
 
 // TestAccountAuth: whether an account needs signing in again follows its
@@ -508,14 +500,7 @@ func TestConversionLine(t *testing.T) {
 func TestConversionNoteStaysClosed(t *testing.T) {
 	dir := t.TempDir()
 	open := func() (*App, *ui.Tester) {
-		a := New(syncd.NewMock(true, nil), dir)
-		a.later = func(fn func()) {
-			fn()
-			a.changed()
-		}
-		a.async = func(fn func()) { fn() }
-		a.openURL = func(string) {}
-		a.Start()
+		a := inlineApp(t, syncd.NewMock(true, nil), dir)
 		a.page = pageFolders
 		tt := ui.NewTester(a.view, 1200, 900)
 		tt.Frame()

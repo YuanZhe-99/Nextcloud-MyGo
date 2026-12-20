@@ -190,7 +190,8 @@ R05）。它再次登录夹具用户并要求得到 `ACCOUNT_EXISTS`，用随机
 ID、对含十二个后代的单个目录的删除确认（方向和数量）、后续变化之后的过期批准、被租约持有
 的本地根，以及返回 404 的远程根。`-Scenario file-safety-bulk` 在自己的配置文件上运行：在
 510 个文件的基线中于服务器上删除 100 个单独文件且不到五分之一（只触发绝对阈值，作为本地删除被
-搁置）；它是单独的用例，使两者都保持在 150 秒预算之内。`-Scenario network-large` 在超过 4 GiB 的文件越过 4 GiB
+搁置）。分两轮各上传 255 个文件建立基线，逐轮核验末尾文件，全部上传后再抽样读取整组远端哈希并复核映射状态。
+100 个删除仍须一次性审核，子进程仍使用 150 秒预算。`-Scenario network-large` 在超过 4 GiB 的文件越过 4 GiB
 边界之后切断其分块会话，并要求它在另一个 origin 上续传；内容以流的方式写入、发送和校验，
 需要有约 9 GiB 可用空间的隔离服务器。
 `-Scenario held-revocation` 同样需要隔离服务器：它用夹具自己的密码签发一个应用密码，把它
@@ -235,6 +236,11 @@ M0 发现生命周期回归测试使用 `./tools/test-discovery-lifetime.ps1 -Ex
 诊断输出保留在忽略的 `build/` 下；这是模拟服务器崩溃回归，不是真实服务器验收。
 它已复现补丁 0005 前的崩溃；补丁后在原生 ARM64 上运行 20/20 次通过。
 
+Windows 上用 Qt 6.12 运行 Desktop v35.0.6 测试版时，在测试终端调用 CTest 或
+`tools/build-upstream.ps1 -Mode tests` 前设置 `$env:QT_QUICK_CONTROLS_STYLE = 'Universal'`。
+上游离屏账号向导依赖字体和按钮尺寸，样式不同会影响结果。Universal 样式能覆盖长短两种标签，保留全部断言。
+该设置只用于测试进程。正式应用使用 MyGo 界面。
+
 M0 CTest 运行排除 `UtilityTest`，因为其中的启动测试会实际创建开机启动注册项。
 必须明确报告此排除项；此配置不验证启动集成。
 它们还排除 `SyncCfApiTest`，该测试会注册临时同步根，且有一个用例会打开资源管理器窗口。请用
@@ -275,7 +281,7 @@ SyncD 共有 25 个 CTest 目标。`SyncDEngineContracts`（`backend/engine_test
 | `server` | 10 分钟，含容器 | 下文发布关键的真实服务器场景，分六个相隔 3 秒启动的并行通道，然后单独运行 `maintenance` | 一个冒烟场景（在 `committed` 阶段的 `switch-kill`） |
 
 服务器层用 `tools/test-server.ps1 -Start` 启动自己的一次性 Nextcloud（默认 `wslc`，在 Docker 能运行 Linux
-容器的地方用 `-Runtime docker`；GitHub 的 Windows 运行器不能，因此 [CI](ci.md) 只运行快速层），结束后用 `-Stop` 删除：一个带标签、使用匿名卷、只监听回环端口的容器；仅当本次运行拉取了镜像时才删除镜像；
+容器的地方用 `-Runtime docker`，GitHub 的 Windows 运行器不能，因此 [CI](ci.md) 只运行快速层）。结束后 `-Stop` 会删除带标签的网络、使用匿名卷且只监听回环端口的 Nextcloud 容器、使用内存数据卷的内部 PostgreSQL 容器和本次运行拉取的镜像。
 夹具本地根证书和管理员密码在此之前保存在被忽略的 `build/test-server-<id>/` 中。该根证书只在各验收进程内部受信任
 （`SYNCD_TEST_CA_*`）；不修改任何信任存储、hosts 文件或代理设置，TLS 检查始终开启。客户端通过夹具中继以
 `primary.syncd.test` 和 `alternate.syncd.test` 访问服务器，清理步骤和 `lifetime` 用例使用直接回环源。
@@ -307,7 +313,8 @@ Qt 随后让带请求体的请求（上游的 PROPFIND）以及同一管理器�
 
 每一步都有自己的截止时间，失败时给出步骤名称：C++ 等待默认 60 秒，并输出一行 `STEP <ms> <name>`，
 子进程超出 150 秒预算时由包装脚本报告该行（`network` 为 240 秒，因为它要等待两个熔断打开窗口）；
-`SYNCD_TEST_STEPS=1` 输出所有步骤时间。Go 探针为每次等待留 90 秒（登录 150 秒）、每次命令重试留 30 秒、每条通道的阶段留 5 分钟，
+`SYNCD_TEST_STEPS=1` 输出所有步骤时间。如果子进程没有可安全显示的错误行，包装脚本保留退出码和最后的步骤，
+不输出原始内容。执行第一步前提前退出时也适用。Go 探针为每次等待留 90 秒（登录 150 秒）、每次命令重试留 30 秒、每条通道的阶段留 5 分钟，
 失败时给出步骤名称（命令以其源代码位置命名）和守护进程脱敏后的状态；即使某一步忽略了自己的 context，看门狗也会在阶段预算之后不久输出 goroutine 位置并退出。
 没有就绪连接时发出的调用以“未连接”失败，因此已不在的守护进程绝不会被误认为忙碌。
 所有包装脚本都会在一个拥有关闭即终止 Job Object 的子 `pwsh` 中重新启动自身（`tools/test-job.ps1`），

@@ -26,15 +26,20 @@ func testApp(t *testing.T, sample bool) (*App, *syncd.Mock) {
 	t.Setenv("USERPROFILE", home)
 	t.Setenv("HOME", home)
 	m := syncd.NewMock(sample, nil)
-	a := New(m, "")
-	a.later = func(fn func()) {
-		fn()
-		a.changed()
-	}
+	return inlineApp(t, m, ""), m
+}
+
+// inlineApp runs client callbacks on the test thread. A clock or update
+// goroutine would bypass the main queue and race later Tester frames.
+func inlineApp(t *testing.T, client syncd.Client, dir string) *App {
+	t.Helper()
+	a := New(client, dir)
+	a.later = func(fn func()) { a.act(fn)() }
 	a.async = func(fn func()) { fn() }
 	a.openURL = func(string) {}
-	a.Start()
-	return a, m
+	a.subscribe()
+	t.Cleanup(a.Stop)
+	return a
 }
 
 // shoot writes the window to SCREENSHOT_DIR when it is set, to compare
@@ -149,16 +154,9 @@ func (s *serverFolders) RemoteFolders(string) ([]syncd.RemoteFolder, error) { re
 func TestSetupEndToEnd(t *testing.T) {
 	dir := t.TempDir()
 	srv := &serverFolders{Mock: syncd.NewMock(false, nil), list: []syncd.RemoteFolder{{Path: "/Photos"}, {Path: "/Vault", Encrypted: true}}}
-	a := New(srv, dir)
+	a := inlineApp(t, srv, dir)
 	// Keep the test inside its temp dir rather than creating ~/Nextcloud on the host.
 	a.setup.base = filepath.Join(dir, "Nextcloud")
-	a.later = func(fn func()) {
-		fn()
-		a.changed()
-	}
-	a.async = func(fn func()) { fn() }
-	a.openURL = func(string) {}
-	a.Start()
 	tt := ui.NewTester(a.view, 1200, 780)
 	frame := func() {
 		t.Helper()
@@ -424,15 +422,7 @@ func (c *snapClient) Snapshot() syncd.Snapshot { return c.s }
 // snapApp is the interface over a fixed snapshot.
 func snapApp(t *testing.T, s syncd.Snapshot) *App {
 	t.Helper()
-	a := New(&snapClient{Mock: syncd.NewMock(false, nil), s: s}, "")
-	a.later = func(fn func()) {
-		fn()
-		a.changed()
-	}
-	a.async = func(fn func()) { fn() }
-	a.openURL = func(string) {}
-	a.Start()
-	return a
+	return inlineApp(t, &snapClient{Mock: syncd.NewMock(false, nil), s: s}, "")
 }
 
 // realSnapshot is what SyncD 1.9 reported for one signed-in account with

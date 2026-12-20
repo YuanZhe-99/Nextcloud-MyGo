@@ -46,6 +46,58 @@ func awaitConnected(t *testing.T, r *Remote, cond func(Snapshot) bool) {
 	t.Fatal("real unix pipe did not reach expected snapshot")
 }
 
+// TestRealProfilePermissionINV11 verifies that the native launcher distinguishes
+// a read-only profile from a missing socket, then recovers in the same profile.
+func TestRealProfilePermissionINV11(t *testing.T) {
+	exe := os.Getenv("SYNCD_TEST_EXE")
+	if exe == "" {
+		t.Skip("set SYNCD_TEST_EXE to the compiled native daemon")
+	}
+	exe, err := filepath.Abs(exe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	profile := "ipc-profile-access-" + operationKey()
+	dir := profileDir(t, profile)
+	if err := os.MkdirAll(filepath.Dir(dir), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(dir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = os.Chmod(dir, 0o700)
+		testprofile.Remove(t, dir, exe)
+	})
+	if err := os.WriteFile(filepath.Join(dir, "probe"), nil, 0o600); !errors.Is(err, os.ErrPermission) {
+		t.Fatalf("expected file creation to be denied under a standard user, got %v", err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	r := NewRemote(ctx, profile, exe)
+	defer r.Close()
+	defer func() {
+		if r.Snapshot().Daemon.Connected {
+			_ = r.Shutdown()
+		}
+	}()
+	awaitTestSnapshot(t, r, func(Snapshot) bool { return r.ConnectionStatus().State != ConnectionStarting })
+	if got := r.ConnectionStatus(); got.State != ConnectionPermission || !got.Retryable {
+		t.Fatalf("a denied profile lock reported %+v (%s)", got, r.Disconnect())
+	}
+	if err := os.Chmod(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.RetryConnection(); err != nil {
+		t.Fatal(err)
+	}
+	awaitConnected(t, r, func(s Snapshot) bool { return s.Daemon.StartupState == StartupNormal })
+	if err := r.Shutdown(); err != nil {
+		t.Fatal(err)
+	}
+	awaitTestSnapshot(t, r, func(s Snapshot) bool { return !s.Daemon.Connected })
+}
+
 // TestRealPipeINV12INV13 exercises the compiled macOS SyncD daemon over a real
 // authenticated Unix domain socket: peer verification, capabilities, durable
 // pause across restart, reconnect, and explicit shutdown.

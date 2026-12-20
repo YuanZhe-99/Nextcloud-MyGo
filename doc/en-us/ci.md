@@ -39,6 +39,11 @@ otherwise ad-hoc `-`), builds and checks `Nextcloud MyGo.app` and `Nextcloud-MyG
 (`tools/package-macos.sh`, `tools/pkg check -os darwin -arch ARM64`), and deletes the temporary
 keychain in an `always()` cleanup step.
 
+Ordinary macOS CI also builds an ad hoc signed disk image without release credentials. It checks
+the image and ARM64 bundle, then starts the bundled SyncD against disposable profiles for permission
+recovery and paired Unix socket tests. Each test must report a pass. This job leaves the image on
+the runner and does not publish an update.
+
 ## Steps of `build.yml`
 
 1. Go: `gofmt`, `go vet`, `go test ./...` with the default cgo setting and with `CGO_ENABLED=0`,

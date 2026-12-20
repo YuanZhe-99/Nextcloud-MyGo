@@ -28,7 +28,10 @@ const (
 // or switches is a signal its control edits; the rest is App's state.
 type setupState struct {
 	active bool
-	step   int
+	// interrupted keeps a previously shown first run mounted if a new
+	// bootstrap temporarily has no lists. It never starts setup by itself.
+	interrupted bool
+	step        int
 	// addOnly: folders for an account that exists; setup ends after
 	// step 3.
 	addOnly   bool
@@ -115,7 +118,7 @@ var folderModes = []syncd.FolderMode{syncd.FolderOnDemand, syncd.FolderFull}
 // while it runs, and always while SyncD reports no account (an unknown
 // list is not an empty one).
 func (a *App) setupShown() bool {
-	return a.setup.active || (stateKnown(a.snap) && len(a.snap.Accounts) == 0)
+	return a.setup.active || a.setup.interrupted || (stateKnown(a.snap) && len(a.snap.Accounts) == 0)
 }
 
 // startSetup begins setup at its first step.
@@ -136,8 +139,9 @@ func (a *App) startAddFolders(accountID string) {
 
 // setupPhase is which setup and step the window shows.
 type setupPhase struct {
-	server *ui.Signal[string]
-	step   int
+	server  *ui.Signal[string]
+	step    int
+	waiting bool
 }
 
 // setupView is setup in the main window (design/SetupWelcome.html …
@@ -155,7 +159,13 @@ func (a *App) setupView() {
 				a.region(func() any { return fmt.Sprint(a.setup.step, a.prefs.Language) }, a.setupHead)
 				ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.MinHeight(0), s.Padding(12, 56, 20, 56), s.Align(s.Center)).Children(func() {
 					ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.MaxWidth(600), s.Gap(16)).Children(func() {
-						show(a, func() setupPhase { return setupPhase{a.setup.server, a.setup.step} }, func(ph setupPhase) {
+						show(a, func() setupPhase {
+							return setupPhase{a.setup.server, a.setup.step, a.setup.step != stepServer && !a.snap.Daemon.Connected}
+						}, func(ph setupPhase) {
+							if ph.waiting {
+								a.statusView()
+								return
+							}
 							switch ph.step {
 							case stepSignIn:
 								a.setupSignIn()
@@ -234,9 +244,10 @@ func (a *App) setupServer() {
 	a.region(func() any {
 		return fmt.Sprint(a.snap.Daemon.Connected, a.snap.Daemon.Capabilities["login"], a.canAddAccount())
 	}, func() {
+		if !a.snap.Daemon.Connected {
+			return
+		}
 		switch {
-		case !a.snap.Daemon.Connected:
-			muted(L.DaemonDisconnected(), fontBody).Style(s.Wrap(true))
 		case !a.snap.Daemon.Capabilities["login"]:
 			muted(L.LoginUnavailable(), fontBody).Style(s.Wrap(true))
 		case !a.canAddAccount():
@@ -249,9 +260,20 @@ func (a *App) setupServer() {
 			Error(follow(a, func() string { return a.setup.failed }))
 		muted(L.ServerAddressHint(), fontSmall).Style(s.Wrap(true))
 	})
-	ui.Row().Style(s.Gap(10), s.MaxWidth(480), s.Padding(12, 14), s.Radius(radiusCard), s.Background(p.subtle)).Children(func() {
-		ui.Icon(icLock).Style(s.FontSize(18), s.TextColor(p.muted))
-		muted(L.SignInNote(), 13).Style(s.Wrap(true), s.Grow(1), s.MinWidth(0))
+	// Change only the note. Rebuilding the server field would take the caret
+	// from the person typing whenever the connection changes.
+	show(a, a.serviceMessage, func(m serviceMessage) {
+		if m.title != "" {
+			notice(true, icCloudOff, p.warnBg, p.warnBorder, p.warn, m.title, m.hint, func() {
+				a.retryButton("setup-connect", m.action)
+				a.diagnosticsButton("setup-diag")
+			})
+			return
+		}
+		ui.Row().Style(s.Gap(10), s.MaxWidth(480), s.Padding(12, 14), s.Radius(radiusCard), s.Background(p.subtle)).Children(func() {
+			ui.Icon(icLock).Style(s.FontSize(18), s.TextColor(p.muted))
+			muted(L.SignInNote(), 13).Style(s.Wrap(true), s.Grow(1), s.MinWidth(0))
+		})
 	})
 	show(a, func() bool { return len(a.snap.Accounts) > 0 }, func(canLeave bool) {
 		var back func()
@@ -307,7 +329,9 @@ func (a *App) beginLogin() {
 		})
 		return nil
 	}, func(err error) {
-		if err != nil {
+		if errors.Is(err, syncd.ErrDisconnected) || errors.Is(err, syncd.ErrStateUnavailable) {
+			a.setup.failed = ""
+		} else if err != nil {
 			a.setup.failed = L.AddressInvalid()
 			if t := reasonText(syncd.ReasonOf(err)); t != "" {
 				a.setup.failed = t

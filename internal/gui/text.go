@@ -359,6 +359,12 @@ func pendingReview(s syncd.Snapshot, folderID string) (syncd.Decision, bool) {
 // is hollow (waiting on something outside the app). Only a supported full
 // sync is ever green.
 func folderWord(f syncd.Folder, s syncd.Snapshot, p *palette) (string, style.Color, bool) {
+	if !s.Daemon.StateAvailable {
+		return L.FolderUnknown(), p.muted, true
+	}
+	if !s.Daemon.Connected {
+		return L.FolderOffline(), p.muted, true
+	}
 	switch f.State {
 	case syncd.FolderSyncing:
 		return L.FolderSyncing(), p.accentText, false
@@ -398,6 +404,9 @@ func folderWord(f syncd.Folder, s syncd.Snapshot, p *palette) (string, style.Col
 
 // folderDetail is the second line under a folder's state, or "".
 func folderDetail(f syncd.Folder, s syncd.Snapshot) string {
+	if !s.Daemon.Connected {
+		return ""
+	}
 	switch f.State {
 	case syncd.FolderSyncing:
 		var base string

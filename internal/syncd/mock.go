@@ -745,6 +745,12 @@ func (m *Mock) Shutdown() error { return nil }
 // StartAgain: the Mock never stops.
 func (m *Mock) StartAgain() {}
 
+// ConnectionStatus has no transport information in demo mode.
+func (m *Mock) ConnectionStatus() ConnectionStatus { return ConnectionStatus{} }
+
+// RetryConnection leaves the in-memory session unchanged.
+func (m *Mock) RetryConnection() error { return nil }
+
 // Diagnostics reports the sample folders with no transfers.
 func (m *Mock) Diagnostics(context.Context) (RuntimeDiagnostics, error) {
 	s := m.Snapshot()

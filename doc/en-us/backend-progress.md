@@ -4,8 +4,9 @@
 
 Read this section first; everything below it is the dated record, newest first.
 
-The backend is **not complete** and no milestone has passed its exit criteria. Product 0.1.4,
-protocol 1.13, Control schema 13, Desktop v35.0.5 with twenty-three recorded patches.
+The working tree uses product version 0.3.0, protocol 1.13, Control schema 13 and Desktop v35.0.6
+with 22 recorded patches. Upstream now reads both date limits in UTC, so patch 0006 was retired.
+See [acceptance](acceptance.md) for open cases. Historical results below refer to their original builds.
 
 B09/B10 automatic verification retries approved addresses after transient failures. Only a current
 check of the UID, capabilities, home and all mapped roots can publish `approved` → `verified` in

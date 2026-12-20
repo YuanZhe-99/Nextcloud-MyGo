@@ -404,6 +404,9 @@ func (a *App) happeningNow() {
 // liveFolders are the folders happeningNow shows.
 func (a *App) liveFolders() []liveFolder {
 	sn := a.snap
+	if !sn.Daemon.Connected {
+		return nil
+	}
 	var live []liveFolder
 	for _, f := range sn.Folders {
 		if folderActive(f) || (f.Queued && f.State == syncd.FolderUpToDate) {

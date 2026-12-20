@@ -58,11 +58,17 @@ func dialPipe(ctx context.Context, profile, executable string) (io.ReadWriteClos
 	// Exclude FILE_CREATE_PIPE_INSTANCE from access, and prevent server impersonation beyond identity queries.
 	h, err := windows.CreateFile(path, 0x0012019b, 0, nil, windows.OPEN_EXISTING,
 		windows.FILE_FLAG_OVERLAPPED|windows.SECURITY_SQOS_PRESENT|windows.SECURITY_IDENTIFICATION, 0)
+	if err == windows.ERROR_PIPE_BUSY {
+		return nil, ErrBusy
+	}
 	if err != nil {
 		return nil, err
 	}
 	if err := verifyPipeServer(h, executable); err != nil {
 		windows.CloseHandle(h)
+		if os.IsNotExist(err) {
+			return nil, ErrRefused
+		}
 		return nil, err
 	}
 	return os.NewFile(uintptr(h), name), nil
@@ -132,14 +138,11 @@ func verifyPipeServer(pipe windows.Handle, executable string) error {
 }
 
 // startDaemon launches only the paired executable; it never installs startup or Shell integration.
-func startDaemon(profile, executable string) error {
+func startDaemon(profile, executable string) (*exec.Cmd, error) {
 	if !filepath.IsAbs(executable) {
-		return ErrRefused
+		return nil, ErrRefused
 	}
 	command := exec.Command(executable, "--profile", profile)
 	command.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
-	if err := command.Start(); err != nil {
-		return err
-	}
-	return command.Process.Release()
+	return command, command.Start()
 }

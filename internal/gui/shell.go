@@ -6,6 +6,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/YuanZhe-99/MyGo-UI/chrome"
 	"github.com/YuanZhe-99/Nextcloud-MyGo/internal/syncd"
 	L "github.com/YuanZhe-99/Nextcloud-MyGo/locales"
 )
@@ -31,10 +32,16 @@ func (a *App) screen() screen {
 	return screenMain
 }
 
-// navShape is how the navigation is laid out.
-type navShape struct {
-	layout string
-	rail   bool
+// navigationLayout maps the saved navigation preference to the shared shell.
+// Switching to tabs keeps the sidebar's folded state for the next switch back.
+func (a *App) navigationLayout() chrome.Layout {
+	if a.prefs.NavLayout == navTabs {
+		return chrome.TopTabs
+	}
+	if a.prefs.SidebarRail {
+		return chrome.Rail
+	}
+	return chrome.Sidebar
 }
 
 // view is the main window (doc/en-us/gui.md, "Window"), as Kyokai and
@@ -62,23 +69,9 @@ func (a *App) view() {
 				a.statusView()
 			})
 		default:
-			show(a, func() navShape { return navShape{a.prefs.NavLayout, a.prefs.SidebarRail} }, func(n navShape) {
-				if n.layout == navTabs {
-					ui.Column().Key("shell-top").Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch)).Children(func() {
-						a.topBar()
-						ui.Column().Key("main").Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0), s.Padding(0, paneMargin, paneMargin, paneMargin)).Children(a.pane)
-					})
-					return
-				}
-				ui.Row().Key("shell").Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch)).Children(func() {
-					if n.rail {
-						a.rail()
-					} else {
-						a.sidebar()
-					}
-					ui.Column().Key("main").Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0), s.Padding(paneMargin, paneMargin, paneMargin, 0),
-						s.PaddingTop(func() float32 { return paneTop(titleRoom()) })).Children(a.pane)
-				})
+			chrome.DesktopShell(chrome.Shell{
+				Layout: follow(a, a.navigationLayout), Sidebar: a.sidebar, Rail: a.rail, TopTabs: a.topBar,
+				Page: a.pane, Margin: paneMargin, PaneTop: func() float32 { return paneTop(titleRoom()) },
 			})
 		}
 	})
@@ -147,9 +140,8 @@ type paneHead struct {
 	actions    func()
 }
 
-// paneIsTitleBar tells whether the pane's header is the window's title
-// bar: beside the sidebar or its rail, not under the top tabs.
-func (a *App) paneIsTitleBar() bool { return a.prefs.NavLayout != navTabs }
+// paneIsTitleBar keeps the caption in the pane whenever the top tabs are absent.
+func (a *App) paneIsTitleBar() bool { return a.screen() != screenMain || a.prefs.NavLayout != navTabs }
 
 // paneHeader is the pane's header, 44 points: what leads, the title and
 // its line drag the window, as does the empty room after them (a double
@@ -217,11 +209,11 @@ func (a *App) sidebar() {
 			return 10
 		})).Children(func() {
 		ui.Row().Key("sb-top").Style(
-			s.Height(func() float32 { h, _, _ := titleBarMetrics(titleRoom(), sbTopH, paneButton); return h }),
+			s.Height(func() float32 { h, _, _ := chrome.TitleBarMetrics(titleRoom(), sbTopH, paneButton); return h }),
 			s.NoShrink(true), s.Gap(4), s.Align(s.Center),
 			s.Padding(func() s.Edges {
 				tb := titleRoom()
-				_, top, bottom := titleBarMetrics(tb, sbTopH, paneButton)
+				_, top, bottom := chrome.TitleBarMetrics(tb, sbTopH, paneButton)
 				left := float32(2)
 				if tb.Left > 0 {
 					left = max(tb.Left+8-12, 0)
@@ -397,7 +389,7 @@ func (a *App) openAccount(id string) {
 func (a *App) addButton(key string) {
 	iconButton(key, icPlus, L.AddMenu(), false).PopoverMenuButton(func(m *ui.Menu) {
 		can := a.canAddAccount()
-		item := m.Item(L.ActionAddAccount()).Disabled(!can)
+		item := m.Item(L.ActionAddAccount()).Disabled(!can || !a.snap.Daemon.Connected)
 		if !can {
 			item.Tooltip(L.OneAccountOnly())
 		}
@@ -528,11 +520,11 @@ func (a *App) rail() {
 func (a *App) topBar() {
 	p := pal()
 	ui.Row().Key("topbar").Style(
-		s.Height(func() float32 { h, _, _ := titleBarMetrics(titleRoom(), topBarH, 30); return h }),
+		s.Height(func() float32 { h, _, _ := chrome.TitleBarMetrics(titleRoom(), topBarH, winButtonH); return h }),
 		s.Width(s.Fill), s.NoShrink(true), s.Gap(4), s.Align(s.Center),
 		s.Padding(func() s.Edges {
 			tb := titleRoom()
-			_, top, bottom := titleBarMetrics(tb, topBarH, 30)
+			_, top, bottom := chrome.TitleBarMetrics(tb, topBarH, winButtonH)
 			left := float32(10)
 			if tb.Left > 0 {
 				left = tb.Left + 8
@@ -585,74 +577,26 @@ func (a *App) topBar() {
 	})
 }
 
-// banner is the notice a page shows under its header: sample data, or
-// SyncD not connected.
-type banner int
-
-const (
-	bannerNone banner = iota
-	bannerDemo
-	bannerDisconnected
-)
-
-// banner is the notice the pane shows under its header.
-func (a *App) banner() banner {
-	switch {
-	case a.snap.Daemon.Demo:
-		return bannerDemo
-	case !a.snap.Daemon.Connected:
-		return bannerDisconnected
-	}
-	return bannerNone
-}
-
 // banners are the notices about SyncD under the pane's header: the last
 // known lists are never shown as current (PLAN.md §13.6).
 func (a *App) banners() {
 	p := pal()
-	a.region(func() any { return a.banner() }, func() {
-		switch a.banner() {
-		case bannerDemo:
+	show(a, func() bool { return a.snap.Daemon.Demo && a.snap.Daemon.Connected }, func(demo bool) {
+		if demo {
 			ui.Row().Style(s.Width(s.Fill), s.Padding(0, 24, 8, 24), s.NoShrink(true)).Children(func() {
 				notice(false, icInfo, p.subtle, p.border, p.muted, L.DemoBanner(), "", nil)
 			})
-		case bannerDisconnected:
-			ui.Row().Style(s.Width(s.Fill), s.Padding(0, 24, 8, 24), s.NoShrink(true)).Role(ui.RoleStatus).Children(func() {
-				notice(false, icCloudOff, p.warnBg, p.warnBorder, p.warn, L.DisconnectedBanner(), "", nil)
-			})
 		}
 	})
-}
-
-// statusView stands for the pages while SyncD's state is not known: still
-// connecting, or running without its state (a recovery start). Nothing is
-// shown as empty or healthy meanwhile (INV-15).
-func (a *App) statusView() {
-	p := pal()
-	ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Padding(32)).Children(func() {
-		ui.Column().Style(s.MaxWidth(520), s.Gap(14), s.Padding(24), s.Radius(radiusCard), s.Background(p.subtle), s.BorderWidth(1), s.BorderColor(p.border)).Role(ui.RoleStatus).Children(func() {
-			a.region(func() any { return a.snap.Daemon.StartupState }, func() {
-				d := a.snap.Daemon
-				if d.StartupState == "" {
-					ui.Row().Style(s.Gap(12)).Children(func() {
-						ui.Spinner().Style(s.Width(20), s.Height(20))
-						ui.Text(L.DaemonDisconnected()).Style(s.FontSize(fontSection), s.FontWeight(s.Bold))
-					})
-					muted(L.DaemonConnectingHint(), 13).Style(s.Wrap(true))
-					return
-				}
-				ui.Row().Style(s.Gap(12)).Children(func() {
-					roundTile(icWarn, 36, p.warnBg, p.warn, s.Color{})
-					ui.Text(L.StateUnavailableTitle()).Style(s.FontSize(fontSection), s.FontWeight(s.Bold), s.Grow(1), s.MinWidth(0))
+	show(a, a.serviceMessage, func(m serviceMessage) {
+		if m.title != "" {
+			ui.Row().Style(s.Width(s.Fill), s.Padding(0, 24, 8, 24), s.NoShrink(true)).Role(ui.RoleStatus).Children(func() {
+				notice(false, icCloudOff, p.warnBg, p.warnBorder, p.warn, m.title, L.DisconnectedBanner()+" "+m.hint, func() {
+					a.retryButton("banner-retry", m.action)
+					a.diagnosticsButton("banner-diag")
 				})
-				muted(startupWord(d.StartupState), 13).Style(s.Wrap(true))
-				muted(L.StateUnavailableBody(), 13).Style(s.Wrap(true))
 			})
-			ui.Row().Style(s.Gap(10)).Children(func() {
-				button("st-diag", L.PageDiagnostics(), icLog).OnClick(a.act(func() { a.openSettings(spDiagnostics) }))
-				button("st-settings", L.NavSettings(), icGear).OnClick(a.act(func() { a.openSettings(spGeneral) }))
-			})
-		})
+		}
 	})
 }
 

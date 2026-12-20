@@ -1,5 +1,13 @@
 # Version history
 
+## 0.3.0
+
+Desktop v35.0.6 includes the UTC date boundary correction. Retired patch 0006 and kept 22 patches, with no new patch. Updated MyGo to v1.0.0-beta.14 and adopted MyGo-UI v0.1.0. Go 1.27.5, test servers 35.0.4 and 34.0.7, protocol 1.13 and Control schema 13 were checked and unchanged.
+
+The desktop client distinguishes missing, blocked, busy, unpaired and prematurely exited services. A retry can rediscover the endpoint or restart an authenticated diagnostic session. A running healthy service keeps its accounts, folders and pauses. No elevation or profile reset is required.
+
+If an in-app update cannot confirm shutdown, the client skips installation and resumes monitoring. An explicit stop stays in effect. On macOS, full-file sync remains available on Apple Silicon. On-demand files require Windows.
+
 ## 0.2.1
 
 macOS Dock hiding when closed, high-DPI menu bar / tray icon with sync status indicators, and independent logo and badge color settings.

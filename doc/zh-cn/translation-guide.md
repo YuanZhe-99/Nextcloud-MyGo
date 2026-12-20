@@ -113,6 +113,10 @@ Nextcloud-MyGo、MyGo、Qt、Microsoft），以及协议与 API 名称（WebDAV�
 | Dock icon (macOS) | 程序坞图标 |
 | menu bar icon (macOS) | 菜单栏图标 |
 | status indicator (tray badge) | 状态标识 |
+| paired executable | 配对程序 |
+| retry startup | 重试启动 |
+| reconnect | 重新连接 |
+| diagnostic mode | 诊断模式 |
 
 ## 6. 审阅清单
 

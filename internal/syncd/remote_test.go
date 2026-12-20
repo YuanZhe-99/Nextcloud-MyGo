@@ -8,6 +8,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"os/exec"
 	"reflect"
 	"sync"
 	"testing"
@@ -712,8 +713,20 @@ func bootstrapTestPeer(t *testing.T, conn net.Conn, p projection) bool {
 // Side effects: cleanup cancels the Remote and joins every owned peer goroutine.
 func startTestRemote(t *testing.T, serve func(net.Conn, int)) *Remote {
 	t.Helper()
+	return startTestClient(t, false, serve)
+}
+
+// startTestClient exposes the desktop and installer recovery policies on identical pipes.
+func startTestClient(t *testing.T, desktop bool, serve func(net.Conn, int)) *Remote {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	r := &Remote{ctx: ctx, cancel: cancel, pending: map[string]chan rpcReply{}, listeners: map[uint64]func(){}}
+	r := &Remote{ctx: ctx, cancel: cancel, pending: map[string]chan rpcReply{}, listeners: map[uint64]func(){}, retry: make(chan struct{}, 1)}
+	if desktop {
+		r.launch = func() (*exec.Cmd, error) {
+			t.Error("attempted to launch with a live test peer")
+			return nil, ErrRefused
+		}
+	}
 	var peers sync.WaitGroup
 	attempt := 0
 	r.dial = func(ctx context.Context) (io.ReadWriteCloser, error) {

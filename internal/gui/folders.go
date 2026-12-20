@@ -107,14 +107,14 @@ type accountTiles struct {
 	folders               int
 	foldersSub            string
 	checked, signIn, keep string
-	signedIn              bool
+	signedIn, live        bool
 }
 
 // accountTilesOf is an account's figures from the snapshot.
 func (a *App) accountTilesOf(id string) accountTiles {
 	sn := a.snap
 	acc, _ := sn.Account(id)
-	t := accountTiles{address: L.NoAddressInUse(), checked: "–", signedIn: !needsSignIn(sn, acc), keep: credentialStore()}
+	t := accountTiles{address: L.NoAddressInUse(), checked: "–", live: sn.Daemon.Connected}
 	if e, n, ok := activeEndpoint(sn, id); ok && sn.Daemon.Connected {
 		t.address, t.addressOK = e.Name, true
 		t.addressSub = L.PolicyFixed()
@@ -142,10 +142,14 @@ func (a *App) accountTilesOf(id string) accountTiles {
 	case full > 0:
 		t.foldersSub = L.CountFullFiles(full)
 	}
+	if !t.live {
+		t.address, t.signIn = L.StateUnknown(), L.StateUnknown()
+		return t
+	}
 	if stateKnown(sn) && !sn.Daemon.CheckedAt.IsZero() {
 		t.checked = ago(sn.Daemon.CheckedAt, time.Now())
 	}
-	t.signIn = L.SignedIn()
+	t.signIn, t.signedIn, t.keep = L.SignedIn(), !needsSignIn(sn, acc), credentialStore()
 	if !t.signedIn {
 		t.signIn, _ = authWords(acc)
 	}
@@ -180,7 +184,7 @@ func accountTilesView(t accountTiles) {
 		tileCard(L.TileSignIn(), func() {
 			if t.signedIn {
 				ui.Icon(icCheckRound).Style(s.Width(16), s.Height(16), s.TextColor(p.success))
-			} else {
+			} else if t.live {
 				ui.Icon(icKey).Style(s.Width(16), s.Height(16), s.TextColor(p.warn))
 			}
 			ui.Text(t.signIn).Style(s.FontSize(fontSection), s.FontWeight(s.Bold), s.Ellipsis("…"), s.MaxLines(1))
@@ -343,7 +347,7 @@ func (a *App) folderRow(id string) {
 		switch {
 		case f.State == syncd.FolderNeedsReview:
 			tileBg, tileFg = p.warnBg, p.warn
-		case folderActive(f):
+		case l.live && folderActive(f):
 			tileBg, tileFg = p.tint, p.accentText
 		case l.col == p.success:
 			tileBg, tileFg = p.successBg, p.success
@@ -368,7 +372,7 @@ func (a *App) folderRow(id string) {
 					})
 				}
 			})
-			stateChip(l.word, l.detail, l.col, l.hollow, folderActive(f))
+			stateChip(l.word, l.detail, l.col, l.hollow, l.live && folderActive(f))
 			a.folderButtons(l)
 		})
 	})

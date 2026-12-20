@@ -4,6 +4,10 @@ The acceptance matrix `PLAN.md` §20.6 asks for. Every row's status comes only f
 recorded in the concept docs; no run recorded means `not run`. It is updated with each result and
 is not a release claim.
 
+The [per-user recovery checks](platform-notes.md#per-user-service-recovery--2026-12-19) add
+Windows ARM64 evidence for INV-11, INV-12 and INV-15. The R09 cross-user and cross-session gaps
+remain open.
+
 ## Reading the tables
 
 | Status | Meaning |
@@ -14,11 +18,11 @@ is not a release claim.
 | `not run` | No run is recorded |
 | `limitation` | Not shown for 0.1.0 and not claimed: the reason is under [Known limitations for 0.1.0](#known-limitations-for-010) |
 
-Abbreviations: **ARM64** is native Windows 11 ARM64; **x64e** is x64 binaries under emulation on
-the same ARM64 host, which counts as x64 evidence by the user's decision; **35.0.2** is the latest
-Nextcloud server release, the one every case ran against (the server tier also passed once against
-34.0.5, the previous major, [development](development.md#test-tiers)). **Server tier** is
-`tools/test-all.ps1 -Tier server` on ARM64 against a disposable 35.0.2 container; **real pipe** is a
+**ARM64** is native Windows 11 ARM64. **x64e** runs the x64 binaries under emulation on that host,
+which counts as x64 evidence by the user's decision. The original matrix used server 35.0.2 and
+also checked 34.0.5. For 0.3.0, the [36 server scenarios](platform-notes.md#per-user-service-recovery--2026-12-19)
+passed separately on 35.0.4 and 34.0.7. The other historical rows keep their original scope.
+**Server tier** runs `tools/test-all.ps1 -Tier server` against a disposable instance. **Real pipe** is a
 Go test against the compiled daemon over its Named Pipe. Evidence links name the document that records
 the run. Cases the plan numbers only as a list (§20.5) get `P` numbers here in plan order.
 

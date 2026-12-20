@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "status": "m0-audit-in-progress-not-a-verified-build",
-  "checkedAt": "2026-12-13",
+  "checkedAt": "2026-12-19",
   "release020MacOS": {
     "date": "2026-12-12",
     "product": "0.2.0",
@@ -207,8 +207,8 @@
   },
   "nextcloudDesktop": {
     "repository": "https://github.com/nextcloud/desktop",
-    "tag": "v35.0.5",
-    "commit": "ff17eae15133515d7bf9031f47cc6be271b140ca",
+    "tag": "v35.0.6",
+    "commit": "24f5fe9fa587905ce19f46b54b1f6a61615c384c",
     "path": "third_party/nextcloud",
     "snapshotFormat": "git-submodule",
     "patches": [
@@ -236,11 +236,6 @@
         "path": "patches/nextcloud/0005-own-local-discovery-workers.patch",
         "sha256": "a79bfc50f68f13a5cd30b51774b9c83ddeb2bed383028c53f1a7615e5bdbdddb",
         "reason": "Join discovery-phase local workers before their borrowed VFS is destroyed; ARM64 timeout regression passed 20/20 after reproducing the pre-fix crash."
-      },
-      {
-        "path": "patches/nextcloud/0006-preserve-utc-date-boundaries.patch",
-        "sha256": "f880e3a3a30c5db4ac560a2becbaeaf0aabaf5c0fc7c9ac000d50536e6e792fb",
-        "reason": "Decode UTC date-boundary milliseconds as UTC; existing DateFieldBackend regression fails in negative UTC offsets before this fix."
       },
       {
         "path": "patches/nextcloud/0007-find-configured-cli-in-provisioning-test.patch",
@@ -330,7 +325,7 @@
     ]
   },
   "go": "1.27.5",
-  "mygo": "v1.0.0-beta.13",
+  "mygo": "v1.0.0-beta.14",
   "observedToolchain": {
     "hostArchitecture": "arm64",
     "visualStudio": "18.11.12306.390",
