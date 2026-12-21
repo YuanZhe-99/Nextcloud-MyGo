@@ -5,6 +5,7 @@ package syncd
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -97,11 +98,15 @@ func dialPipe(ctx context.Context, profile, executable string) (io.ReadWriteClos
 	if err != nil {
 		return nil, err
 	}
-	if sockInfo.Mode()&os.ModeSocket == 0 || sockInfo.Mode()&os.ModeSymlink != 0 {
+	sockStat, ok := sockInfo.Sys().(*syscall.Stat_t)
+	if !ok || sockStat.Uid != uint32(os.Geteuid()) || sockInfo.Mode().Type() != os.ModeSocket {
 		return nil, ErrRefused
 	}
 	var dialer net.Dialer
 	conn, err := dialer.DialContext(ctx, "unix", path)
+	if errors.Is(err, unix.ECONNREFUSED) {
+		return nil, socketLaunchError(path)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -115,6 +120,32 @@ func dialPipe(ctx context.Context, profile, executable string) (io.ReadWriteClos
 		return nil, err
 	}
 	return uc, nil
+}
+
+// socketLaunchError allows bounded relaunch after a listener disappears (INV-01/11).
+// A full accept queue can also refuse a connection. Probe SyncD's exclusive
+// lock without creating or removing files. Only SyncD may reclaim the path,
+// after taking both locks and checking the listener again.
+func socketLaunchError(path string) error {
+	fd, err := unix.Open(path+".lock", unix.O_RDONLY|unix.O_CLOEXEC|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
+	if err != nil {
+		return err
+	}
+	defer unix.Close(fd)
+	var st unix.Stat_t
+	if err := unix.Fstat(fd, &st); err != nil {
+		return err
+	}
+	if st.Mode&unix.S_IFMT != unix.S_IFREG || st.Uid != uint32(os.Geteuid()) {
+		return ErrRefused
+	}
+	if err := unix.Flock(fd, unix.LOCK_SH|unix.LOCK_NB); err != nil {
+		if errors.Is(err, unix.EWOULDBLOCK) {
+			return ErrBusy
+		}
+		return err
+	}
+	return os.ErrNotExist
 }
 
 // verifyPipeServer checks that the Unix socket listener runs as the current

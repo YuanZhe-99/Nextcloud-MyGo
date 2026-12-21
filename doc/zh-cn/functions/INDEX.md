@@ -6,7 +6,7 @@
 |---|---|---|
 | `cmd/nextcloud-mygo` | 桌面图形界面入口、单实例互斥、托盘与 macOS 程序坞生命周期、配对 SyncD 守护监管、macOS `-apply-update` 应用包替换及演示模式入口 | `main` |
 | `internal/version` | 单一产品版本号常量与语义化版本顺序比较函数 | `Version`, `Older` |
-| `internal/syncd` | 基于认证 Win32 命名管道与 macOS Unix 域套接字的 JSON-RPC 2.0 客户端、有界 SyncD 启动与诊断恢复、快照投影、幂等操作等待及确定性演示后端 `Mock` | `Client`, `Remote`, `ConnectRemote`, `dialPipe`, `ConnectionStatus`, `Snapshot`, `Availability`, `Conversion`, `Mock` |
+| `internal/syncd` | 基于认证 Win32 命名管道与 macOS Unix 域套接字的 JSON-RPC 2.0 客户端、残留套接字恢复、有界 SyncD 启动、诊断、快照投影、幂等操作等待及确定性演示后端 `Mock` | `Client`, `Remote`, `ConnectRemote`, `dialPipe`, `socketLaunchError`, `ConnectionStatus`, `Snapshot`, `Availability`, `Conversion`, `Mock` |
 | `internal/gui` | 基于 MyGo 1.0 响应式区域的桌面视图、无边框窗口外壳、侧边栏/窄栏/顶部标签、首次启动图文向导、账户/目录/网络/活动面板、设置面板、托盘浮出面板与状态角标及应用内更新交接 | `App`, `App.view`, `App.region`, `App.act`, `App.do`, `serviceMessage`, `statusView`, `setupServer`, `accountPane`, `networkTab`, `diagnosticsPage`, `buildTrayIconSet`, `handOver` |
 | `internal/release` | 安装包清单校验、Ed25519 签名更新包生成与验签、Windows `setup -update` 交接启动以及 macOS `.app` 应用包原子替换 | `Manifest`, `Parse`, `Verify`, `SignUpdateFor`, `CheckUpdateFor`, `Update.DownloadFor`, `StartSetup`, `ApplyMacUpdate` |
 | `internal/testprofile` | 真实守护进程集成测试的临时配置档案清理与 Windows 重启管理器文件锁诊断辅助库 | `Remove` |

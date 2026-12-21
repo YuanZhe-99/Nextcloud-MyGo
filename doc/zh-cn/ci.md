@@ -13,6 +13,8 @@ GitHub Actions 工作流定义在 `.github/workflows/` 目录下，在 **Windows
 - **Windows（`windows-latest` x64 与 `windows-11-arm` ARM64）**：每种架构均在各自对应的原生硬件上使用 Visual Studio 2026 C++ / CMake 工具链（`Visual Studio 18 2026`）编译并运行测试，绝不交叉编译或通过仿真产出一个架构的发布包。在 `windows-11-arm` 上，仅构建期借用宿主 Qt SDK 的代码生成工具（`moc`、`rcc`），而最终分发包中的每一个可执行文件与 DLL 均经 `tools/pkg check` 验证为纯原生 `ARM64`。在未运行 Cloud Files 微过滤器（`CldFlt`）的 Windows Server 运行器镜像上，`SyncDOnDemandContracts` 会打印过滤器诊断信息并以 CTest 退出码 `77` 明确标记在线注册子用例为跳过（[on-demand.md](on-demand.md#验证)）。
 - **macOS（`macos-latest` Apple Silicon `arm64`）**：自动补齐构建工具（`cmake`、`ninja`、`pkgconf`、`sevenzip`），严格指定 `MACOSX_DEPLOYMENT_TARGET=14.4` 引导编译 Qt `6.12.0`、vcpkg（`arm64-osx-dynamic`）与各原生库，同时显式屏蔽 `/opt/homebrew` 与 `/usr/local` 搜索路径并关闭 KArchive 的宿主机可选编解码器，彻底杜绝未记录的宿主机 Homebrew 动态库混入应用包。常规 CI 运行也会构建一份临时签名的 `.dmg`，通过 `tools/pkg check -os darwin -arch ARM64` 检查，并在清空 `QT_PLUGIN_PATH` 的纯净环境下直接启动打包好的 `Nextcloud MyGo.app` 完成配对 Unix 套接字与配置目录权限恢复测试。
 
+macOS 应用包测试在暂停同步后强制结束独立测试配置下的 SyncD，确认套接字残留，再由桌面客户端重新启动服务。CI 要求恢复后仍保持暂停，明确停止后释放套接字和配置档案锁。另一项测试确认锁被占用时不会启动新服务。
+
 ## `build.yml` 执行步骤
 
 1. **Go、界面、本地化与文档门禁**：依次运行 `gofmt -l`、`go vet ./...`、`go test ./...`、`CGO_ENABLED=0 go test ./...`、`go tool mygo vet .`、`go tool mygo i18n check` 与 `go run ./tools/checkdocs`。

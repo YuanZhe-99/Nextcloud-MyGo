@@ -1,5 +1,11 @@
 # Version history
 
+## 0.3.1
+
+- On macOS, Nextcloud MyGo can start the sync service again if an interrupted shutdown left its local socket behind. Recovery works at sign-in and when reopening the app, without administrator access. Paused sync stays paused.
+- If the app cannot confirm a stop, it keeps the window available and reports the uncertainty.
+- Checked, unchanged — Go 1.27.5, MyGo v1.0.0-beta.14, MyGo-UI v0.1.0, Nextcloud Desktop v35.0.6 (22 patches), Nextcloud Server 35.0.4 and 34.0.7, protocol 1.13 and Control schema 13.
+
 ## 0.3.0
 
 Per-user service connection recovery, update handover resilience, and upstream upgrades.

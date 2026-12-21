@@ -73,6 +73,8 @@ Opened via the gear button as a searchable modal sheet (`forms.SettingsSheet`, `
 
 ## Tray and closing
 
+If the service is disconnected, the app cannot send a stop request. If a stop fails or the reply is lost, the interface stays open and reports that it could not confirm the stop.
+
 - **High-DPI icon & status badges** (`internal/gui/trayicon.go`): Renders crisp solid-alpha Nextcloud three-ring icons (`80×64` on macOS for a `22.5×18 pt` menu-bar slot; `64×64` on Windows) with bottom-right cutout status badges — checkmark (up to date), 8-frame clockwise spinner (active sync only; zero timer wakeups while idle), warning triangle (needs attention), pause bars (paused), or dimmed disconnected cross (offline/unknown, `INV-15`). Tracks OS taskbar/menu-bar theme changes live (`OnAppearanceChange`).
 - **Flyout & context menu**: Left-clicking opens a themed flyout pane summarizing state, pending user actions, folder shortcuts, **Open**, **Pause / Resume**, **Check now**, **Settings**, **Close window only**, and **Quit and stop syncing**; right-clicking opens the native OS menu with identical actions.
 - **Window lifecycle & macOS Dock**: Closing the window keeps SyncD syncing in the background (hiding to the tray when configured). **Quit and stop syncing** sends `daemon.shutdown` and disables automatic daemon relaunch until the next app launch. On macOS, closing to the menu bar (or starting hidden at login) hides the Dock icon when enabled and restores it automatically whenever the main window opens (`tray.SetDockVisible`, `OnActivate`).

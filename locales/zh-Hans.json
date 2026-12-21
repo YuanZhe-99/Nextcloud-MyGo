@@ -416,7 +416,7 @@
   "StateUnavailableBody": "服务恢复读取后，你的账号和目录就会重新显示。",
   "StateUnavailableTitle": "暂时无法读取同步信息",
   "StateUnknown": "状态未知",
-  "StopFailed": "后台同步没有停止，仍在运行。",
+  "StopFailed": "无法确认后台同步是否已停止。请查看“诊断”。",
   "SwitchFaster": "它响应更快。",
   "SyncdNotConnected": "未连接",
   "SyncdWithoutState": "在没有其状态的情况下运行",

@@ -90,6 +90,7 @@ Write clear, natural sentences aimed at users and external developers rather tha
 | runner (CI) | 运行器 |
 | application bundle (`.app`) | 应用包（`.app`） |
 | disk image (`.dmg`) | 磁盘映像（`.dmg`） |
+| stale socket | 残留套接字 |
 | Keychain (macOS) | 钥匙串 |
 | Windows Credential Manager | Windows 凭据管理器 |
 | Apple Development certificate | Apple Development 证书 |

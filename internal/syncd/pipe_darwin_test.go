@@ -17,6 +17,8 @@ import (
 	"testing"
 	"time"
 
+	"golang.org/x/sys/unix"
+
 	"github.com/YuanZhe-99/Nextcloud-MyGo/internal/testprofile"
 	"github.com/YuanZhe-99/Nextcloud-MyGo/internal/version"
 )
@@ -347,8 +349,62 @@ func TestRealPipeHostileAndSquatter(t *testing.T) {
 	}
 }
 
-// TestRealPipeCrashBackoffActivates proves an unclean exit enters monotonic
-// backoff and then advances to normal state on the live Unix socket.
+// TestSocketOwnershipINV01 checks a refused connection with and without an
+// active owner. The UI must leave the socket and the lock file in place.
+func TestSocketOwnershipINV01(t *testing.T) {
+	home, err := os.MkdirTemp("/tmp", "nc-ipc-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(home)
+	t.Setenv("HOME", home)
+	path, err := pipeName("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	ln, err := net.ListenUnix("unix", &net.UnixAddr{Net: "unix", Name: path})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ln.SetUnlinkOnClose(false)
+	if err := ln.Close(); err != nil {
+		t.Fatal(err)
+	}
+	lock, err := os.OpenFile(path+".lock", os.O_CREATE|os.O_EXCL|os.O_RDWR, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Close()
+	for _, tc := range []struct {
+		op   int
+		want error
+	}{{unix.LOCK_EX | unix.LOCK_NB, ErrBusy}, {unix.LOCK_UN, os.ErrNotExist}} {
+		if err := unix.Flock(int(lock.Fd()), tc.op); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := dialPipe(t.Context(), "", ""); !errors.Is(err, tc.want) {
+			t.Fatalf("dial got %v, want %v", err, tc.want)
+		}
+		if info, err := os.Lstat(path); err != nil || info.Mode().Type() != os.ModeSocket {
+			t.Fatal("client removed or replaced socket", err)
+		}
+	}
+	if err := os.Rename(path+".lock", path+".saved"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(path+".saved", path+".lock"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := dialPipe(t.Context(), "", ""); err == nil || errors.Is(err, os.ErrNotExist) {
+		t.Fatal("symlink authorized launch")
+	}
+}
+
+// TestRealPipeCrashBackoffActivates exercises the desktop launcher after an
+// unclean exit with a stale socket. Recovery must preserve pause (R02, INV-14).
 func TestRealPipeCrashBackoffActivates(t *testing.T) {
 	exe := os.Getenv("SYNCD_TEST_EXE")
 	if exe == "" {
@@ -359,6 +415,10 @@ func TestRealPipeCrashBackoffActivates(t *testing.T) {
 		t.Fatal(err)
 	}
 	profile := "ipc-backoff-" + operationKey()
+	path, err := pipeName(profile)
+	if err != nil {
+		t.Fatal(err)
+	}
 	dir := profileDir(t, profile)
 	t.Cleanup(func() { testprofile.Remove(t, dir, exe) })
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
@@ -370,24 +430,41 @@ func TestRealPipeCrashBackoffActivates(t *testing.T) {
 		t.Fatal(err)
 	}
 	r1 := ConnectRemote(ctx, profile, exe)
+	defer r1.Close()
 	awaitConnected(t, r1, func(Snapshot) bool { return true })
-	r1.Close()
-	_ = first.Process.Kill()
-	_ = first.Wait()
-
-	// Second run starts in backoff (~2 s) and advances to normal automatically.
-	second := exec.CommandContext(ctx, exe, "--profile", profile)
-	if err := second.Start(); err != nil {
+	if err := r1.PauseAll(); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = second.Process.Kill(); _ = second.Wait() })
-	r2 := ConnectRemote(ctx, profile, exe)
-	t.Cleanup(r2.Close)
-	awaitConnected(t, r2, func(s Snapshot) bool { return s.Daemon.StateAvailable && s.Daemon.StartupState == StartupNormal })
+	awaitConnected(t, r1, func(s Snapshot) bool { return s.Daemon.AllPaused })
+	r1.Close()
+	if err := first.Process.Kill(); err != nil {
+		t.Fatal(err)
+	}
+	_ = first.Wait()
+
+	if info, err := os.Lstat(path); err != nil || info.Mode().Type() != os.ModeSocket {
+		t.Fatal("missing stale socket after process kill", err)
+	}
+	// A fresh UI must discover the stale endpoint and start the paired binary itself.
+	r2 := NewRemote(ctx, profile, exe)
+	defer r2.Close()
+	awaitConnected(t, r2, func(s Snapshot) bool { return s.Daemon.AllPaused && s.Daemon.StartupState == StartupNormal })
 	if err := r2.Shutdown(); err != nil {
 		t.Fatalf("Shutdown after backoff: %v", err)
 	}
-	if err := second.Wait(); err != nil {
-		t.Fatalf("clean exit after backoff: %v", err)
+	awaitTestSnapshot(t, r2, func(s Snapshot) bool { return !s.Daemon.Connected })
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		if _, err := os.Lstat(filepath.Join(dir, "daemon.lock")); errors.Is(err, os.ErrNotExist) {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("service retained profile after shutdown")
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
+	if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("service left socket after clean shutdown", err)
+	}
+	_ = os.Remove(path + ".lock")
 }

@@ -16,7 +16,7 @@
 - **协议握手与原子引导（Bootstrap）**：每次连接必须先调用 `session.hello` 协商主版本号（`major = 1`），再调用 `state.bootstrap`。`state.bootstrap` 原子返回当前进程 `bootId`、单调递增的十进制事件序号 `seq`、十进制配置修订号 `revision` 及完整初始 `snapshot`，并同时将该连接注册为状态推送订阅者。`events.resume` 始终返回 `RESYNC_REQUIRED` 引导客户端重新执行完整 bootstrap，从而使控制数据库 outbox 只需保留最近 `100` 条事件而不会无限膨胀。
 - **零磁盘写入的实时传输进度推送**：持久化的配置与生命周期变更写入 SQLite 并推送 `event` 通知；而在同步传输或按需文件下载进行期间，`EngineRuntime` 每隔约 500 ms 仅通过递增内存序号 `Control::transientSequence()` 推送实时进度（`daemon.checkedAt`、`folder.phase`、`filesDone`、`transferredBytes`、`bytesPerSecond`、`queued`、`hydrating`），全程不产生任何 SQLite outbox 磁盘写入。
 - **进程监管与故障恢复**：
-  - `Remote` 仅在本机管道/套接字不存在时才会启动一次配对的 `nextcloud-mygo-syncd`——若遇到权限被拒、连接正被占用或对端程序身份不匹配则绝不盲目拉起新进程。Windows 安装器与测试探针使用的 `ConnectRemote` 则仅连接已有实例，从不启动新进程。
+  - 本地端点不存在时，`Remote` 可启动配对的 `nextcloud-mygo-syncd`。在 macOS 上，进程退出后可能留下套接字。收到 `ECONNREFUSED` 时，客户端核对所有者并以非阻塞方式检查套接字锁。锁被占用、访问被拒或身份不符时不会启动服务。只有 SyncD 取得配置档案锁和套接字锁并再次检查监听状态后才能移除残留套接字。`ConnectRemote` 从不启动 SyncD。
   - 只读 RPC（`session.hello`、`state.bootstrap`、`operations.get`、`diagnostics.snapshot`）在控制线程执行嵌套元数据检查期间依然保持即时响应。握手完成后的单次调用若发生超时（`40 s`）或调用方主动取消上下文，客户端保持底层共享管道不断开，并按请求 ID 自动丢弃迟到的回复。
   - 断线重连采用快速退避（`100 ms → 250 ms → 500 ms → 1 s`），子守护进程重拉起采用有界退避（`2 s → 5 s → 15 s → 60 s`）。SyncD 退出码 `3` 表示本地配置档案访问被拒，退出码 `4` 表示已有另一个活动写入进程持有该档案。
   - 关闭图形界面不会关闭 SyncD。显式调用 `daemon.shutdown` 后会停止自动拉起监管，直至应用内更新中止回退时显式调用 `Remote.StartAgain`。

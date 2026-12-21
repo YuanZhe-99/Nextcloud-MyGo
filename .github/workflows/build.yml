@@ -372,7 +372,9 @@ jobs:
           go run ./tools/pkg check -os darwin -arch ARM64 "$app"
           export SYNCD_TEST_EXE="$app/Contents/MacOS/nextcloud-mygo-syncd"
           log="$RUNNER_TEMP/bundled-syncd.log"
-          go test -count=1 -v -run '^TestReal(ProfilePermissionINV11|PipeINV12INV13)$' ./internal/syncd | tee "$log"
+          go test -count=1 -v -run '^Test(Real(ProfilePermissionINV11|PipeINV12INV13|PipeCrashBackoffActivates)|SocketOwnershipINV01)$' ./internal/syncd | tee "$log"
+          grep -q '^--- PASS: TestSocketOwnershipINV01 ' "$log"
+          grep -q '^--- PASS: TestRealPipeCrashBackoffActivates ' "$log"
           grep -q '^--- PASS: TestRealProfilePermissionINV11 ' "$log"
           grep -q '^--- PASS: TestRealPipeINV12INV13 ' "$log"
 

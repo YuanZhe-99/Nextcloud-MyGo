@@ -423,7 +423,7 @@
   "StateUnavailableBody": "Your accounts and folders will appear when the service can read them again.",
   "StateUnavailableTitle": "Sync information is unavailable",
   "StateUnknown": "Status unknown",
-  "StopFailed": "Background sync did not stop; it keeps running.",
+  "StopFailed": "Could not confirm whether background sync stopped. Check Diagnostics.",
   "SwitchFaster": "It answers faster.",
   "SyncdNotConnected": "not connected",
   "SyncdWithoutState": "running without its state",

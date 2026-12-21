@@ -5026,13 +5026,13 @@ func (msgs Messages) StateUnknown() string {
 	return Catalog.Format(msgs.locale, "StateUnknown", nil)
 }
 
-// StopFailed says "Background sync did not stop; it keeps running."
+// StopFailed says "Could not confirm whether background sync stopped. Check Diagnostics."
 // in the language the app shows.
 func StopFailed() string {
 	return Catalog.Say("StopFailed", nil)
 }
 
-// StopFailed says "Background sync did not stop; it keeps running."
+// StopFailed says "Could not confirm whether background sync stopped. Check Diagnostics."
 // in the language of msgs.
 func (msgs Messages) StopFailed() string {
 	return Catalog.Format(msgs.locale, "StopFailed", nil)
