@@ -4,13 +4,13 @@ Nextcloud MyGo 持续跟踪 Nextcloud Desktop、Nextcloud Server、Go 与 MyGo �
 
 ## Nextcloud Desktop
 
-`third_party/nextcloud` 保持与上游未修改的正式发布标签（当前为 `v35.0.6`）一致。SyncD 在进程内直接链接 `libsync` 与 `csync`（Windows 上另链接 `nextcloudsync_vfs_cfapi`），不构建也不分发上游的 Qt Widgets/QML 桌面图形客户端：
+`third_party/nextcloud` 保持与上游未修改的正式发布标签（当前为 `v35.0.7`）一致。SyncD 在进程内直接链接 `libsync` 与 `csync`（Windows 上另链接 `nextcloudsync_vfs_cfapi`），不构建也不分发上游的 Qt Widgets/QML 桌面图形客户端。
 
 | 上游契约 | 在 Nextcloud MyGo 中的架构影响 |
 |---|---|
 | `BUILD_GUI=OFF` 会跳过上游 GUI 可执行文件及 CTest 测试目标，但 `src/libsync` 依然链接 Qt `Core`、`Network`、`Sql`、`Xml`、`WebSockets`、`Gui`、`Svg`、`Widgets`、`Core5Compat` 以及 `Qt6Keychain`、`KF6Archive`、`OpenSSL`、`libp11`、`SQLite` 和 `zlib` | 引擎构建（`-Mode engine`）与完整上游测试构建（`-Mode tests`，Windows 下配合 `QT_QUICK_CONTROLS_STYLE=Universal`）采用独立构建树分别编译与验证；所有实际链接的 Qt 与原生动态库均按目标平台精确收集并执行架构纯度检查。 |
 | `SyncEngine` 通过全局 `s_anySyncRunning` 强制全进程单周期串行，且 `finalize()` 在延迟销毁（`deleteLater`）尚未排空前即发出 `finished` 信号 | `Scheduler` 在跨账户层面严格串行调度每次 `SyncEngine` 周期（`INV-01`），`EngineAdapter` 则在收到信号后显式销毁引擎并排空所有延迟销毁的发现与网络任务，随后才释放 journal 或宣告静止（`INV-05`）。 |
-| 上游默认 `SyncJournalDb` 命名、`Account` 与 `HttpCredentials` 均从服务器 URL 派生数据库文件名和钥匙串键名 | SyncD 传入显式且与服务器地址无关的 `.sync_<id>.db` 路径，使用基于 UUID 的系统凭据库引用保存密码，并通过退役旧 `Account` epoch 并挂载全新实例来切换地址，绝不直接调用 `Account::setUrl()`（`INV-02`、`INV-06`）。 |
+| 上游默认 `SyncJournalDb` 命名、`Account` 与 `HttpCredentials` 均从服务器 URL 派生数据库文件名和钥匙串键名 | SyncD 显式传入 `journals/<folder-id>.sqlite` 路径，使用基于 UUID 的系统凭据库引用保存密码，切换地址时退役旧 `Account` epoch 并挂载全新实例（`INV-02`、`INV-06`）。 |
 | `Account::create()` 会通过 `ClientSideEncryption::_account` 与 `OcsUserStatusConnector` 形成强引用环，且 `setCapabilities()` 会重新拉起在线状态与推送服务 | 补丁 `0012` 与 `0015` 使无界面账户在创建和更新能力集时始终不启动用户状态、推送及客户端状态服务；`EngineAdapter` 在拆卸时清理未使用的 `ClientSideEncryption` 回环引用，确保退役账户与 `QNetworkAccessManager` 确定性归零释放。 |
 | `aboutToPropagate` 无内置中止分支，命令行模式下 `handleMassDeletion` 会跳过批量删除提示，且 `promptUserBeforePropagation`（传入 `true` 表示取消）采用延迟销毁 | 补丁 `0010` 在构造 `OwncloudPropagator` 前响应预传播中止请求；SyncD 在此基础上为所有目录统一实施绑定摘要的一次性批量删除确认门控（`INV-13`）。 |
 | `SyncJournalDb::commitInternal` 仅打印 SQLite 提交失败日志而未跨 `close()` 保留错误状态，且 `SqlDatabase::openHelper` 在完整性校验失败时可能自动删库重建 | 补丁 `0011` 暴露跨关闭/重开粘性保留的 `hasCommitError()` 状态；补丁 `0013` 针对同步 journal 禁用自动重建，确保损坏的 journal 原字节保留并失败关闭（`INV-02`）。 |
@@ -20,7 +20,7 @@ Nextcloud MyGo 持续跟踪 Nextcloud Desktop、Nextcloud Server、Go 与 MyGo �
 
 ### 已记录补丁清单
 
-`build-lock.json` 按应用顺序记录并校验 `patches/nextcloud/` 中的 22 个活动补丁（原补丁 `0006` 在上游 `v35.0.6` 合入 UTC 日期边界修复后已正式退役）：
+`build-lock.json` 按应用顺序记录 `patches/nextcloud/` 中的 23 个活动补丁，并校验其 SHA-256。
 
 | 补丁编号 | 用途说明 |
 |---|---|
@@ -32,6 +32,7 @@ Nextcloud MyGo 持续跟踪 Nextcloud Desktop、Nextcloud Server、Go 与 MyGo �
 | `0017` | 支持单独构建不含资源管理器外壳扩展 DLL 的 Windows `BUILD_CFAPI_VFS` 插件，引入与地址无关的 `syncRootAccountId`，省略未注册的 COM 处理类 CLSID，并暴露 `refuseNewRequests` / `hasRequestsInFlight` 切换静止门控。 |
 | `0018`–`0019` | 网络故障下的数据安全：替换已有服务器文件时强制使用 `chunking-v2` 分块上传以防原地截断（`0018`），以及在 `MOVE` 未获应答或网关错误时保留用户的本地重命名（`0019`）。 |
 | `0020`–`0023` | Windows Cloud Files 与服务器 ETag 精确性：跨单周期引擎实例传递 `_restartedSyncAfterDiscovery`（`0020`）、要求同时具备云重解析标签与 `FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS` 才判定为未下载占位文件以保护 NTFS 稀疏文件（`0021`）、在相同同秒 ETag 下通过服务器大小变化识别远端更新（`0022`），以及修复按需列目录写入 `FileIdentity` 时的缓冲区越界读取（`0023`）。 |
+| `0024` | 服务器数据指纹相同时跳过重写，成功且只读的周期保留 journal 中的 `last_sync`。首次记录时间、journal 有实际变更或周期失败时仍沿用上游写入逻辑。 |
 
 ### 现代云文件框架
 

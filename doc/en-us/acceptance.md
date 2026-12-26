@@ -61,7 +61,7 @@ This matrix defines Nextcloud MyGo's product verification cases across file sync
 | `N18` | `HTTP 429` (`Retry-After`) enforces an account-wide monotonic throttle across all origins and daemon restarts without triggering failover | `switching -Case tls-auth`, `SyncDConstraintTests` | `verified` | — |
 | `N19` | Adding a new folder invalidates alternate readiness until the alternate verifies the new folder's remote root | `switching -Case new-folder` | `verified` | — |
 | `N20` | Replacing a mapped remote folder on the server with a new folder of the same path halts writes (`ENDPOINT_IDENTITY_MISMATCH`) | `switching -Case root-change` | `verified` | — |
-| `N21` | Round-trip primary → alternate → primary switches retain identical `.sync_*.db` journal files with zero redundant content transfers | `tools/test-login.ps1`, `syncd_engine_acceptance` | `verified` | — |
+| `N21` | Round-trip primary → alternate → primary switches reuse the same folder journals with zero redundant content transfers | `tools/test-login.ps1`, `syncd_engine_acceptance` | `verified` | — |
 | `N22` | Bursts of network-change notifications against an open circuit issue at most one rate-limited half-open recovery probe | `switching -Case tls-circuit`, `SyncDSwitchingContracts` | `verified` | — |
 | `N23` | Metered-connection / strict VPN interface exclusion | — | `unsupported` | Outside current scope |
 
@@ -80,13 +80,13 @@ This matrix defines Nextcloud MyGo's product verification cases across file sync
 | `R09` | Impostor pipe/socket processes, unexpected daemon paths, read-only profile permissions, and remote network pipe clients are rejected cleanly | `TestRealPipeImpostorR09`, `TestRealProfilePermissionINV11`, `recovery*_test.go` | `partial` | Cross-user logon session spoofing not automated |
 | `R10` | Retrying an `operationKey` after lost reply, reconnect, or daemon restart returns the original receipt without re-executing the mutation | `TestRealPipeReplayR10R11R14` | `verified` | — |
 | `R11` | Reusing an `operationKey` with altered parameters fails with `OPERATION_KEY_CONFLICT` without mutating state | `TestRealPipeReplayR10R11R14` | `verified` | — |
-| `R12` | State mutations occurring concurrently with `state.bootstrap` arrive with strictly monotonic `seq` numbers without gaps or regression | `TestRealPipeConcurrentSourceR12`, `TestRealPipeFramingR08R12` | `verified` | — |
+| `R12` | Durable mutations during `state.bootstrap` advance `seq`. Live progress at the same cursor reaches subscribers, and older events cannot overwrite it. | `TestRealPipeConcurrentSourceR12`, `TestRealPipeFramingR08R12`, `TestIdleProgressR12` | `verified` | — |
 | `R13` | Unresponsive clients exceeding the 4 MiB output queue are evicted without stalling SyncD; `events.resume` triggers `RESYNC_REQUIRED` bootstrap | `TestRealPipeSlowClientR13` | `verified` | — |
 | `R14` | Incompatible protocol major versions and pre-`session.hello` commands fail with `PROTOCOL_MISMATCH` | `TestRealPipeReplayR10R11R14` | `verified` | — |
 | `R15` | Process suspend/resume across a network transition fails dead sockets, preserves local files, switches at quiescence, and completes transfers once | `sleep-resume` (35 s `NtSuspendProcess`), `SyncDEndpointPolicyTests` | `verified (simulated)` | Simulated via process suspension + connection reset rather than physical S3/Modern Standby |
 | `R16` | Signed update verification rejects tampered/downgrade/wrong-arch archives and interrupted downloads, and swaps versions only after `daemon.prepareUpdate` | `internal/release` tests, `tools/package-smoke.ps1 -UpdateDir` | `verified` | — |
 | `R17` | Opening a Control DB from a newer schema version enters `databaseUnavailable` without modifying a single byte; installers refuse downgrades | `TestRealNewerControlSchemaR17`, `SyncDStartupContracts`, `packaging/windows/setup` tests | `verified` | — |
-| `R18` | Detection of out-of-band manual restoration of an older `.sync_*.db` journal file | — | `unsupported` | SyncD never backs up or overwrites sync journals |
+| `R18` | Detection of out-of-band manual restoration of an older folder journal | — | `unsupported` | SyncD never backs up or overwrites sync journals |
 | `R19` | Per-user install, safe-point upgrade, Cloud Files sync-root release on uninstall, optional user-data wipe, and official-client coexistence | `tools/package-smoke.ps1`, `packaging/windows/setup` tests | `verified` | — |
 | `R20` | Pure native binary and dependency closure verification on Windows ARM64, Windows x64, and macOS ARM64 | `tools/pkg check` (CI & release gate on all 3 targets) | `verified` | — |
 | `R21` | Sustained multi-account stability under continuous file edits, chunked uploads, network outages/flaps, credential renewals, daemon restarts, and UI reconnects | `tools/test-soak.ps1 -Minutes 60` (24× timer acceleration ≈ 24 h schedule; bounded memory/handle/DB slopes) | `verified (simulated)` | 1-hour 24× accelerated soak |
@@ -127,5 +127,5 @@ Current product and verification boundaries are summarized in [platform-notes.md
 
 - **Strict VPN egress & metered networks (`N07`, `N23`)**: Not advertised; endpoint selection uses verified origin reachability, `kind` priority, and latency rather than OS interface binding.
 - **macOS on-demand files**: `virtualFiles` is `false` on macOS (full-file sync only; File Provider integration remains future work).
-- **End-to-end encrypted folders (`S18`, `S21`) & manual journal rollbacks (`R18`)**: E2EE server folders are disabled in folder selection, and out-of-band manual replacement of `.sync_*.db` files is outside SyncD's storage boundary.
+- **End-to-end encrypted folders (`S18`, `S21`) and manual journal rollbacks (`R18`)**. Folder selection excludes E2EE server folders. SyncD cannot detect manual replacement of `journals/<folder-id>.sqlite` with an earlier copy.
 - **Physical machine sleep (`R15`) & wall-clock 24 h soak (`R21`)**: Automated via deterministic 35 s process suspension with connection resets (`sleep-resume`) and 1-hour 24× timer-accelerated soak runs (`tools/test-soak.ps1`).

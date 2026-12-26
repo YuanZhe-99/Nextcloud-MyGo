@@ -4,7 +4,7 @@ SyncD 在控制线程上直接以进程内方式嵌入上游 Nextcloud Desktop �
 
 ## 归属
 
-- **无界面进程内适配器（`EngineAdapter`）**：SyncD 在控制线程上为每个挂载的同步目录创建一个 `EngineAdapter`（`INV-10`），传入显式的 `.sync_<id>.db` 路径与带尾部斜杠的本地根目录路径（上游 `sync-exclude.lst` 依赖尾部斜杠才能匹配并忽略中断下载留下的 `.<文件名>.~<id>` 临时文件）。账户始终以无界面模式创建（`Account::create(false)`，补丁 `0012` 与 `0015`），从而禁用交互式用户在线状态服务、WebSocket 推送、客户端状态上报与服务器主题下发；同时在拆卸阶段显式清除未使用的 `ClientSideEncryption::_account` 强引用回环，确保已退役的 `Account`、`QNetworkAccessManager` 与 `QNetworkReply` 实例确定性地归零析构。
+- **无界面进程内适配器（`EngineAdapter`）**。SyncD 在控制线程上为每个挂载的同步目录创建一个 `EngineAdapter`（`INV-10`），传入配置目录下的 `journals/<folder-id>.sqlite` 路径与带尾部斜杠的本地根目录路径。上游 `sync-exclude.lst` 依赖尾部斜杠才能匹配并忽略中断下载留下的 `.<文件名>.~<id>` 临时文件。无界面账户（`Account::create(false)`，补丁 `0012` 与 `0015`）禁用交互式用户在线状态服务、WebSocket 推送、客户端状态上报与服务器主题下发。拆卸时清除未使用的 `ClientSideEncryption::_account` 强引用，确保已退役的 `Account`、`QNetworkAccessManager` 与 `QNetworkReply` 实例能够销毁。
 - **按 Epoch 加载能力集与限源校验（`INV-03`）**：每次在新的绑定 epoch 启动 `libsync` 前，`EngineAdapter` 从当前已批准源拉取一次 OCS 能力元数据，校验 OCS 信封格式与 WebDAV `chunking` 声明，仅注入与文件同步直接相关的能力分组。凭据直接从系统原生凭据库的稳定引用读取（完全绕开上游基于服务器 URL 拼接钥匙串键名的路径），禁用自动重定向，保持稳定的 HTTP/1.1 传输，并由 `OriginBoundAccessManager` 在附加 `Authorization` 头之前严格核验精确的已批准 HTTPS origin 与安装路径前缀。
 - **网络与电源状态监听（`NetworkMonitor`、`EndpointPolicy`）**：操作系统的网卡/地址/路由变化与 DNS 更新通知（Windows 上的 `NotifyIpInterfaceChange` + `WM_POWERBROADCAST`；macOS 上的 `SCDynamicStore` + `IOKit` 休眠唤醒）统一投递至控制线程，立即作废旧健康证据，并在 `2–10 s` 防抖后触发绑定网络代次的只读健康探测序列（无凭据 `status.php` 探测限时 `8 s`，随后的带凭据用户信息核验限时 `15 s` `metadataDeadline`，每账户最多并发 `2` 路、全局最多 `4` 路）。健康探测绝不读写用户文件，在每一步带凭据请求前都会重新核查源授权与冻结的目录根，且仅输出切换提议，绝不绕过 `SwitchCoordinator` 静止边界。
 - **持久化切换状态机（`SwitchState`、`SwitchCoordinator`）**：
@@ -22,7 +22,7 @@ SyncD 在控制线程上直接以进程内方式嵌入上游 Nextcloud Desktop �
 - **外部存储挂载点消失保护（`INV-07`）**：当 Nextcloud `files_external` 外部存储的底层目录不可达时，服务器会在目录列表中省略该挂载点或返回空目录。一旦某次同步周期的本地待删集合将移除 journal 中记录的挂载点（权限含 `M`）或其下全部基线文件，SyncD 会在传播前以 `DISCOVERY_INCOMPLETE`（`emptiesMount`）中止该周期并等待重试，绝不误删本地副本。
 - **跨源断点续传与应答丢失恢复（`INV-08`、`INV-09`）**：
   - `RequestLifetime` 精确统计在途与滞留的 `QNetworkReply`，将任何未收到确认应答即销毁或断开的变更类 WebDAV 请求记为“未确认写入”；SyncD 绝不盲目重放未确认写入，而是在下一周期通过完整远端发现对账恢复。
-  - 在跨源重新绑定前，`resume_context.*` 以只读方式校验 `.sync_*.db`（拒绝路径穿越、Win32 尾部点号/空格组件及通配符），仅放行带非空 ETag 的相对路径下载续传行（由补丁 `0014` 保证正常完成后及时清理）、带非空校验和的单次 `PUT` 待确认行（`transferid = 0, chunk = 0`）以及带非空校验和的 `chunking-v2` 分块会话行（`transferid != 0, chunk = 0`，由补丁 `0016` 证明跨源可安全续传与接纳）。若存在绑定特定 URL 的 `PollInfo` 或旧版 `v1` 分块索引，则以 `RESUME_CONTEXT_UNSUPPORTED` 安全阻断跨源切换，绝不修改或删除 journal。
+  - 在跨源重新绑定前，`resume_context.*` 以只读方式校验目录 journal（拒绝路径穿越、Win32 尾部点号/空格组件及通配符），仅放行带非空 ETag 的相对路径下载续传行（由补丁 `0014` 保证正常完成后及时清理）、带非空校验和的单次 `PUT` 待确认行（`transferid = 0, chunk = 0`）以及带非空校验和的 `chunking-v2` 分块会话行（`transferid != 0, chunk = 0`，由补丁 `0016` 证明跨源可安全续传与接纳）。若存在绑定特定 URL 的 `PollInfo` 或旧版 `v1` 分块索引，则以 `RESUME_CONTEXT_UNSUPPORTED` 安全阻断跨源切换，绝不修改或删除 journal。
 - **同步 Journal 完整性与提交核验（`INV-02`）**：补丁 `0011` 使 SQLite 提交失败标志（`hasCommitError()`）在 journal 关闭与重开后依然粘性可见，确保提交失败如实报告 `JOURNAL_ERROR` 而不会被误判为安全静止。补丁 `0013` 针对同步 journal 禁用 SQLite 完整性校验失败后的自动删库重建，原字节保留损坏现场。若向 `control.sqlite` 写入周期完成事务本身失败，SyncD 会在拆卸引擎后关闭准入并干净退出，绝不继续对外提供陈旧的内存状态。
 
 ### 按需目录中的本地删除
@@ -39,6 +39,7 @@ SyncD 在控制线程上直接以进程内方式嵌入上游 Nextcloud Desktop �
 
 ## 调度
 
+- **空载轮询**仍会校验本地目录树和 DAV 命名空间并执行上游发现，单凭根 ETag 相同无法排除本地修改。补丁 `0024` 先比较服务器数据指纹再决定是否替换，并检查 SQLite 连接在发现与传播期间的行变更计数。成功且 journal 无变更的周期保留已有时间戳。提交、关闭和错误检查照常执行。目录无变化时，最近成功检查时间只在内存中更新。状态变化、活动记录、冲突变化、删除提案和切换对账仍通过控制数据库事务持久化。
 - **确定性串行调度器（`Scheduler`）**：完全运行在调用方注入的单调时钟之上，为每个目录维护独立的脏数据代次（dirty/captured generations）、阻塞原因位图、本地变更防抖窗口以及账户/目录轮转队列，防止高频变更目录饿死其他目录或账户（`INV-01`）。唯有被捕获代次顺利完成才会清除对应待同步标记；解除某一项暂停或阻塞绝不会顺带清除其他独立的阻塞原因。
 - **瞬态退避重试与硬性安全锁存分离**：网络传输错误、本地目录暂不可达以及服务器端约束——包括 `REMOTE_QUOTA_EXCEEDED`（空间已满时仍视为已完成新 epoch 对账以便不卡死地址切换，同时按退避周期继续尝试）、`REMOTE_LOCKED`（`423`）以及 `SERVER_THROTTLED`（`429`，作为账户级单调截止时间持久化在 `control.sqlite` 中，跨重启与跨源严格生效）——均保留待同步工作并按有界指数退避自动重试（常规轮询 `60 s ± 20%`，每日一次全量审计，失败退避上限 `300 s`）。当账户切换绑定至新地址时，自动清零在旧失效地址上累积的目录重试等待延迟，同时保留账户级限流与安全阻塞。硬性安全阻塞（`TLS_ERROR`、`ENDPOINT_IDENTITY_MISMATCH`、`AUTH_REQUIRED`、`CREDENTIALS_LOCKED`、`JOURNAL_ERROR`、`FOLDER_ROOT_CHANGED`、`UNSUPPORTED_FOLDER_MODE`）各自独立锁存；凭据重新认证仅能清除 `AUTH_REQUIRED` 与 `CREDENTIALS_LOCKED`。
 - **递归文件系统监听（`RootWatcher`）**：Windows 采用重叠 I/O 子树 `ReadDirectoryChangesW`，macOS 采用 `FSEvents`。文件变更回调仅在控制线程标记脏代次（实际差异始终以引擎发现阶段为准），缓冲区溢出时自动请求全树审计，销毁前先取消并彻底排空底层监听句柄。

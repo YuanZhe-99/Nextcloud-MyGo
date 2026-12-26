@@ -4,6 +4,7 @@
 #include "network_monitor.h"
 #include <QDeadlineTimer>
 #include <QElapsedTimer>
+#include <QHash>
 #include <QJsonObject>
 #include <QSqlDatabase>
 #include <QString>
@@ -82,9 +83,9 @@ public:
   /// failure.
   bool cleanShutdownReady() const { return shutdownReady_ && !storageFailed_; }
 #ifdef SYNCD_WITH_ENGINE
-  /// cycleFinished commits a torn-down engine's result and proposal together
-  /// (INV-10/11). Side effects: closes admission and requests exit if durable
-  /// completion fails.
+  /// cycleFinished publishes idle checks in memory and commits changed results,
+  /// decisions and switch reconciliation together (INV-06/10/12/15).
+  /// Side effects: closes admission and requests exit on storage failure.
   void cycleFinished(const QString &folder,
                      const EngineAdapter::Result &result);
 #endif
@@ -343,11 +344,8 @@ private:
   /// accountChange wraps an account/operation update with its revision and
   /// outbox transaction.
   void accountChange(const std::function<void()> &change);
-  /// publishEvent appends the projection at seq_ to the outbox inside the
-  /// caller's transaction and drops the rows older than the latest 100.
-  /// Notes: `events.resume` always asks for a fresh bootstrap, so no older row
-  /// is read again; unbounded, every state change kept a full projection and
-  /// the Control database grew about 2 MB a minute in the soak (2026-11-13).
+  /// publishEvent appends the full projection at seq_ inside the caller's
+  /// transaction, packing large snapshots and retaining the latest 100.
   void publishEvent(QSqlQuery &q);
   /// recoverAccounts removes interrupted account creations/removals without
   /// forgetting vault entries.
@@ -484,6 +482,8 @@ private:
   bool selfChecked_ = false;
   QStringList selfCheckReasons_;
 #ifdef SYNCD_WITH_ENGINE
+  // A successful idle check is display state. Recovery always rediscovers.
+  QHash<QString, QString> idleChecks_;
   std::unique_ptr<EngineRuntime> runtime_;
 #endif
 };

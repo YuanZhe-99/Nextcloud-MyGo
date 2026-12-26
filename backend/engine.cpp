@@ -859,7 +859,8 @@ void EngineAdapter::start() {
       });
   QObject::connect(
       s.engine.get(), &OCC::SyncEngine::finished, this,
-      [this, restartedBefore = s.restartedAfterDiscovery](bool success) {
+      [this, restartedBefore = s.restartedAfterDiscovery,
+       changesBefore = s.journal->changeCount()](bool success) {
         // Upstream sets the flag only where it restarts a cycle whose
         // discovery completed; nothing else failed such a cycle.
         state_->restartedAfterDiscovery =
@@ -932,6 +933,8 @@ void EngineAdapter::start() {
         result.deletedLocal = state_->deletedLocal;
         result.renamedRemote = state_->renamedRemote;
         result.renamedLocal = state_->renamedLocal;
+        result.journalChanged = changesBefore < 0 ||
+                                state_->journal->changeCount() != changesBefore;
         // finalize clears its propagator after emitting finished. Never destroy
         // from inside that signal.
         QTimer::singleShot(0, this, [this, result]() mutable {

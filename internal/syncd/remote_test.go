@@ -605,6 +605,42 @@ func TestDiagnosticsBoundary(t *testing.T) {
 	}
 }
 
+// TestIdleProgressR12 accepts live checks at one durable cursor and rejects a
+// late event from an older cursor without losing the latest successful check.
+func TestIdleProgressR12(t *testing.T) {
+	r := &Remote{listeners: make(map[uint64]func())}
+	p := projection{Boot: "idle", Seq: "8", Revision: "3", Snapshot: Snapshot{
+		Daemon:  Daemon{StateAvailable: true, StartupState: StartupNormal},
+		Folders: []Folder{{ID: "folder", State: FolderUpToDate}},
+	}}
+	if err := r.apply(p, true); err != nil {
+		t.Fatal(err)
+	}
+	var events []Snapshot
+	unsubscribe := r.Subscribe(func() { events = append(events, r.Snapshot()) })
+	defer unsubscribe()
+	p.Snapshot.Folders = []Folder{{ID: "folder", State: FolderSyncing, Phase: PhaseChecking}}
+	if err := r.apply(p, false); err != nil {
+		t.Fatal(err)
+	}
+	at := time.Unix(1700000000, 0).UTC()
+	p.Snapshot.Daemon.CheckedAt = at
+	p.Snapshot.Folders = []Folder{{ID: "folder", State: FolderUpToDate, LastSync: at}}
+	if err := r.apply(p, false); err != nil {
+		t.Fatal(err)
+	}
+	p.Seq, p.Snapshot = "7", Snapshot{}
+	if err := r.apply(p, false); err != nil {
+		t.Fatal(err)
+	}
+	if len(events) != 2 || len(events[0].Folders) != 1 || len(events[1].Folders) != 1 ||
+		events[0].Folders[0].Phase != PhaseChecking ||
+		events[1].Folders[0].State != FolderUpToDate || !events[1].Folders[0].LastSync.Equal(at) ||
+		!r.Snapshot().Daemon.CheckedAt.Equal(at) {
+		t.Fatalf("idle progress lost at the subscription boundary: %+v", events)
+	}
+}
+
 // TestBootstrapEventOrdering protects the atomic subscription boundary when replies and events arrive together (§13.6).
 func TestBootstrapEventOrdering(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)

@@ -70,6 +70,9 @@ public:
     /// ran; OnDemandRoot::holds). It is no failure: success and reason stay
     /// false and empty, followUp is set.
     bool restarted = false;
+    /// journalChanged includes metadata and directory-only work that produces
+    /// no file counts in Activity (INV-02).
+    bool journalChanged = false;
   };
   /// Requests counts creation, active/retained replies, live managers and
   /// unconfirmed writes without recording paths, headers, credentials or

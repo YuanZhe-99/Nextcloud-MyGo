@@ -1,0 +1,100 @@
+diff --git a/src/common/syncjournaldb.h b/src/common/syncjournaldb.h
+--- a/src/common/syncjournaldb.h
++++ b/src/common/syncjournaldb.h
+@@ -232,2 +232,5 @@ public:
++    /// Returns the row change count on the current connection, or -1 when closed.
++    [[nodiscard]] qint64 changeCount();
++
+     /** Returns whether the db is currently opened. */
+     bool isOpen();
+diff --git a/src/common/syncjournaldb.cpp b/src/common/syncjournaldb.cpp
+--- a/src/common/syncjournaldb.cpp
++++ b/src/common/syncjournaldb.cpp
+@@ -718,3 +718,9 @@ bool SyncJournalDb::hasCommitError()
++qint64 SyncJournalDb::changeCount()
++{
++    QMutexLocker locker(&_mutex);
++    return _db.isOpen() ? sqlite3_total_changes64(_db.sqliteDb()) : -1;
++}
++
+ void SyncJournalDb::close()
+ {
+     QMutexLocker locker(&_mutex);
+@@ -2694,5 +2700,5 @@ void SyncJournalDb::setDataFingerprint(const QByteArray &dataFingerprint)
+ void SyncJournalDb::setDataFingerprint(const QByteArray &dataFingerprint)
+ {
+     QMutexLocker locker(&_mutex);
+-    if (!checkConnect()) {
++    if (!checkConnect() || this->dataFingerprint() == dataFingerprint) {
+         return;
+diff --git a/src/libsync/syncengine.h b/src/libsync/syncengine.h
+--- a/src/libsync/syncengine.h
++++ b/src/libsync/syncengine.h
+@@ -343,4 +343,5 @@ private:
+     bool _rootFileIdReceived = false;
+     SyncJournalDb *_journal;
++    qint64 _journalChangesAtStart = -1;
+     std::unique_ptr<DiscoveryPhase> _discoveryPhase;
+     QSharedPointer<OwncloudPropagator> _propagator;
+diff --git a/src/libsync/syncengine.cpp b/src/libsync/syncengine.cpp
+--- a/src/libsync/syncengine.cpp
++++ b/src/libsync/syncengine.cpp
+@@ -106,5 +106,9 @@ SyncEngine::SyncEngine(const AccountPtr &account,
+     connect(&_clearTouchedFilesTimer, &QTimer::timeout, this, &SyncEngine::slotClearTouchedFiles);
+-    connect(this, &SyncEngine::finished, [this](bool /* finished */) {
+-        _journal->keyValueStoreSet("last_sync", QDateTime::currentSecsSinceEpoch());
++    connect(this, &SyncEngine::finished, [this](bool success) {
++        // Discovery only passes this timestamp to child jobs. Do not dirty an idle journal.
++        if (!success || _journal->changeCount() != _journalChangesAtStart
++            || !_journal->keyValueStoreGetInt("last_sync", 0)) {
++            _journal->keyValueStoreSet("last_sync", QDateTime::currentSecsSinceEpoch());
++        }
+     });
+ }
+@@ -600,3 +604,4 @@ void SyncEngine::startSync()
++    _journalChangesAtStart = _journal->changeCount();
+     // Functionality like selective sync might have set up etag storage
+     // filtering via schedulePathForRemoteDiscovery(). This *is* the next sync, so
+     // undo the filter to allow this sync to retrieve and store the correct etags.
+diff --git a/test/testsyncengine.cpp b/test/testsyncengine.cpp
+--- a/test/testsyncengine.cpp
++++ b/test/testsyncengine.cpp
+@@ -142,3 +142,38 @@ private Q_SLOTS:
++    /// idleJournalWrites measures WAL bytes across repeated discoveries and a real change (INV-02).
++    void idleJournalWrites()
++    {
++        FakeFolder folder{FileInfo::A12_B12_C12_S12()};
++        auto &journal = folder.syncJournal();
++        QVERIFY(folder.syncOnce());
++        journal.keyValueStoreSet(u"last_sync"_s, 1);
++        journal.close();
++        const QString wal = journal.databaseFilePath() + u"-wal"_s;
++        qint64 bytes = 0;
++        constexpr int polls = 10;
++        for (auto i = 0; i < polls; ++i) {
++            QVERIFY(folder.syncOnce());
++            bytes += QFileInfo(wal).size();
++            journal.close();
++            QVERIFY(!journal.hasCommitError());
++        }
++        qInfo() << "Idle polls" << polls << "WAL bytes" << bytes;
++        QCOMPARE(bytes, 0);
++        QCOMPARE(journal.keyValueStoreGetInt(u"last_sync"_s, 0), 1);
++        folder.remoteModifier().insert(u"A/changed"_s);
++        QVERIFY(folder.syncOnce());
++        QCOMPARE(folder.currentLocalState(), folder.currentRemoteState());
++        QVERIFY(journal.keyValueStoreGetInt(u"last_sync"_s, 0) > 1);
++        journal.setDataFingerprint("original");
++        journal.close();
++        journal.setDataFingerprint("original");
++        QCOMPARE(QFileInfo(wal).size(), 0);
++        journal.setDataFingerprint("restored");
++        journal.close();
++        QCOMPARE(journal.dataFingerprint(), QByteArray("restored"));
++        journal.setDataFingerprint({});
++        QVERIFY(journal.dataFingerprint().isEmpty());
++    }
++
+     void testFileDownload() {
+         FakeFolder fakeFolder{FileInfo::A12_B12_C12_S12()};
+         ItemCompletedSpy completeSpy(fakeFolder);

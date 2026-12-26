@@ -114,6 +114,7 @@ go tool mygo generate
 
 ## Testing principles
 
+- `syncd_network_tests --idle` exercises 180 successful folder checks, probes and subscribed reads with three folders. It measures SQLite row changes and WAL bytes after the fixture checkpoint. `SyncEngineTest idleJournalWrites` measures ten full discoveries and checks that a subsequent server change still syncs. The disposable server's `data-safety` journal case and Windows Cloud Files suite check unchanged journal bytes and modification times across real cycles.
 - Write table-driven tests protecting product invariants (`INV-01`–`INV-15`), security boundaries, IPC schemas, and recovery state machines, naming the invariant or [acceptance matrix](acceptance.md) case each test covers.
 - Run all time-dependent logic (scheduling, endpoint scoring, debounce, circuit recovery, Retry-After throttling) on a controllable clock, and include a regression test for every bug fix.
 - Do not write brittle tests asserting exact UI prose strings (`go tool mygo i18n check` validates catalogs) or unexported internal details, and never substitute an HTTP mock for a real Nextcloud Server when verifying WebDAV, locking, or chunked-upload semantics.

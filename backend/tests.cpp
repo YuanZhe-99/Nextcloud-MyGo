@@ -170,10 +170,67 @@ void testOutboxBounded() {
       require(q.value(0).toInt() == 100 &&
                   q.value(1).toLongLong() == qint64(c.sequence()),
               "the outbox grew past its bound or lost the latest event");
+      // With no reader holding a snapshot, repeated small mutations should
+      // recycle a WAL well before the default thousand-page checkpoint.
+      require(q.exec("PRAGMA page_size") && q.next(), "WAL page size unknown");
+      const auto frameSize = q.value(0).toLongLong() + 24;
+      const auto size = QFileInfo(dir.filePath("control.sqlite-wal")).size();
+      require(size > 0 && size <= 32 + 256 * frameSize,
+              "small durable events grew an oversized WAL");
     }
     observer.close();
   }
   QSqlDatabase::removeDatabase(connection);
+}
+
+/// testOutboxStorage exercises startup on 100 legacy 26 KiB snapshots. The
+/// bytes survive packing, the reclaimed pages shrink and a second boot leaves
+/// the packed events intact (R21, INV-12).
+void testOutboxStorage() {
+  QTemporaryDir dir;
+  require(dir.isValid(), "outbox storage directory missing");
+  const auto path = dir.filePath("control.sqlite");
+  const auto connection = QUuid::createUuid().toString();
+  const auto payload = QByteArray("{\"snapshot\":{\"fixture\":\"") +
+                       QByteArray(26000, 'a') + "\"}}";
+  {
+    Control initial(path);
+    auto db = QSqlDatabase::addDatabase("QSQLITE", connection);
+    db.setDatabaseName(path);
+    require(db.open(), "legacy outbox database missing");
+    QSqlQuery q(db);
+    q.prepare("WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM "
+              "n WHERE i<100) INSERT INTO outbox SELECT i,? FROM n");
+    q.addBindValue(payload);
+    require(q.exec() && q.exec("UPDATE settings SET seq=100"),
+            "legacy outbox unavailable");
+  }
+  QSqlDatabase::removeDatabase(connection);
+  const auto before = QFileInfo(path).size();
+  for (int boot = 0; boot < 2; ++boot) {
+    {
+      Control reopened(path);
+      require(reopened.sequence() == 100, "compaction advanced the cursor");
+      auto db = QSqlDatabase::addDatabase("QSQLITE", connection);
+      db.setDatabaseName(path);
+      require(db.open(), "packed outbox database missing");
+      QSqlQuery q(db);
+      require(q.exec("SELECT seq,payload FROM outbox ORDER BY seq"),
+              "packed outbox unreadable");
+      int count = 0;
+      while (q.next()) {
+        const auto blob = q.value(1).toByteArray();
+        require(q.value(0).toInt() == ++count && blob.startsWith("qz:") &&
+                    qUncompress(blob.mid(3)) == payload,
+                "compaction lost an event");
+      }
+      require(count == 100, "compaction lost event history");
+    }
+    QSqlDatabase::removeDatabase(connection);
+    const auto after = QFileInfo(path).size();
+    std::printf("Control bytes before=%lld after=%lld\n", before, after);
+    require(after < before / 2, "large free list survived compaction");
+  }
 }
 /// testSwitch proves trust, all-folder quiescence, revalidation and stale-epoch
 /// rejection (INV-03/04/05/06).
@@ -927,6 +984,7 @@ int main(int argc, char **argv) {
     testProtocolVersion();
     testPersistence();
     testOutboxBounded();
+    testOutboxStorage();
     testSwitch();
     testDecisionEnvelope();
     testFolderMode();

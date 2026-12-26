@@ -27,6 +27,8 @@ Write clear, natural sentences aimed at users and external developers rather tha
 | sync root | 同步根 |
 | folder (sync mapping) | 目录（同步映射） |
 | journal (`SyncJournalDb`) | journal（同步数据库） |
+| idle poll | 空载轮询 |
+| WAL checkpoint | WAL 检查点 |
 | SyncD | SyncD（后台同步服务进程） |
 | Control DB (`control.sqlite`) | 控制数据库（Control DB） |
 | crash ledger | 崩溃账本 |

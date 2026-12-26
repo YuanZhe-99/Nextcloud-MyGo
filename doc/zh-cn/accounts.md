@@ -6,7 +6,7 @@ SyncD 在控制线程上统一管理账户创建、浏览器登录认证、凭�
 
 - **操作系统原生凭据库**：SyncD 仅在内存中保存 Login Flow v2 轮询令牌，签发的应用密码仅写入 Windows 上的 **Windows 凭据管理器**（`backend/credentials_windows.cpp`）或 macOS 上的 **钥匙串服务**（`kSecClassGenericPassword`，服务名 `Nextcloud-MyGo`，`backend/credentials_darwin.cpp`）。
 - **崩溃安全的账户创建**：启动登录流程时，先在 `control.sqlite` 中预留状态为 `creating` 的持久化账户记录及其 UUID 与派生凭据引用，随后才允许写入机密。只有当认证用户 UID 与 WebDAV 主目录集合身份（`oc:id`）双双核验通过后，账户才会原子切换为 `ready`。若 SyncD 在 `creating` 阶段重启，启动恢复会自动清理预留的凭据槽位（若底层凭据库清理失败则立即中止启动，绝不遗忘孤立机密）。
-- **崩溃安全的重新认证与凭据轮换**：对已有账户执行重新认证（`accounts.reauthenticate`）会完整保留原有账户 UUID、已批准的服务器源、同步目录映射、本地同步根身份、`.sync_*.db` 同步 journal 以及用户的暂停设置：
+- **崩溃安全的重新认证与凭据轮换**。对已有账户执行重新认证（`accounts.reauthenticate`）会完整保留原有账户 UUID、已批准的服务器源、同步目录映射、本地同步根身份、`journals/<folder-id>.sqlite` 以及用户的暂停设置。
   1. 在正式凭据槽位之外额外预留两个派生的原生凭据库槽位：`candidate`（候选新凭据）与 `previous`（旧凭据备份）。
   2. 候选凭据必须验证通过与原账户完全一致的用户 UID、WebDAV 主目录根以及每一个已映射目录根后，才允许进入安装阶段。
   3. 关闭该账户的引擎准入并排空在途同步周期与 Cloud Files 按需下载后，先将旧凭据备份至 `previous` 槽位并在数据库中提交 `prepared` 阶段。若进程在 `prepared` 阶段崩溃，重启后会确定性地从备份恢复旧凭据（清理备份前先提交 `discarding`，若原本无凭据则恢复为空而非凭空捏造）；一旦提交 `installed` 阶段，重启后即保留已验证的新凭据，绝不猜测中断瞬间哪次写入获胜。

@@ -12,6 +12,7 @@
 #include <QDir>
 #include <QEventLoop>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QSqlQuery>
@@ -24,6 +25,40 @@
 /// NetworkTestAccess checks frozen publication and durable policy without
 /// introducing runtime bypass flags.
 struct NetworkTestAccess {
+#ifdef SYNCD_WITH_ENGINE
+  /// idlePoll delivers a healthy probe and the same callbacks as one empty
+  /// discovery, without waiting for a wall-clock timer (INV-06/10/15).
+  static void idlePoll(Control &c, const QString &folder, qint64 now) {
+    if (!c.network_) {
+      c.network_ = std::make_unique<Control::NetworkState>();
+      c.network_->clock.start();
+      c.refreshNetwork("account");
+      auto &state = c.network_->accounts.at("account");
+      auto &node = state.nodes.at("endpoint");
+      node.verified = true;
+      node.config.namespaceVerified = node.config.tlsValid = true;
+      state.policy.configure("endpoint", node.config);
+    }
+    auto &policy = c.network_->accounts.at("account").policy;
+    const auto ticket = policy.beginProbe("endpoint", now);
+    if (!ticket)
+      throw std::runtime_error("idle probe not admitted");
+    c.networkOutcome("account", *ticket, {}, 5);
+    c.runtime_->started(folder);
+    EngineAdapter::Result result;
+    result.success = true;
+    result.conflicts = "[]";
+    c.runtime_->cycle(folder, result);
+  }
+
+  /// changes reads SQLite's cumulative row count on the actual writer.
+  static qint64 changes(Control &c) {
+    QSqlQuery q(c.db_);
+    if (!q.exec("SELECT total_changes()") || !q.next())
+      throw std::runtime_error("idle change counter unavailable");
+    return q.value(0).toLongLong();
+  }
+#endif
   /// probeOrder covers bounded scheduling and the N16/17 credential boundary.
   static bool probeOrder() {
     Control::NetworkAccount state;
@@ -167,6 +202,15 @@ struct NetworkTestAccess {
     if (!probe || !state.policy.health(endpoint, 60000).halfOpen)
       throw std::runtime_error("recovery fixture circuit did not half-open");
     c.networkOutcome(account, *probe, reason, 5);
+    if (!reason.isEmpty()) {
+      const auto before = c.sequence();
+      const auto repeat = state.policy.beginProbe(endpoint, 70000);
+      if (!repeat)
+        throw std::runtime_error("repeat probe was not admitted");
+      c.networkOutcome(account, *repeat, reason, 5);
+      if (c.shutdownRequested() || c.sequence() != before)
+        throw std::runtime_error("repeated offline probe wrote a new event");
+    }
     return state.networkBlocked;
   }
   /// priority loads the account's trusted addresses through the production
@@ -253,6 +297,95 @@ void sql(QSqlDatabase db, const QString &text) {
   QSqlQuery q(db);
   require(q.exec(text), "policy fixture SQL failed");
 }
+/// idleWrites measures an hour of callbacks for three stable folders, including
+/// the wire-format empty conflict list and subscribed reads (R12/R21, INV-12).
+void idleWrites() {
+#ifdef SYNCD_WITH_ENGINE
+  QTemporaryDir root;
+  require(root.isValid(), "idle profile unavailable");
+  const auto path = root.filePath("control.sqlite"), connection = uuid();
+  Control c(path);
+  {
+    auto db = QSqlDatabase::addDatabase("QSQLITE", connection);
+    db.setDatabaseName(path);
+    require(db.open(), "idle observer unavailable");
+    sql(db, "INSERT INTO accounts(id,session_id,operation_id,endpoint_id,"
+            "base_url,credential_ref,state) VALUES('account','session','op',"
+            "'endpoint','https://cloud.example.invalid/','unused','ready')");
+    for (int i = 0; i < 3; ++i)
+      sql(db, QStringLiteral("INSERT INTO folders(id,account_id,local_path,"
+                             "remote_path,local_identity,remote_identity,"
+                             "journal_path,status,last_sync) VALUES('%1',"
+                             "'account','local%1','/remote%1','local%1',"
+                             "'remote%1','journal%1','upToDate',"
+                             "'2000-01-01T00:00:00.000Z')")
+                  .arg(i));
+    // Include the projected activity history in each event, as a busy
+    // profile would after the initial sync.
+    sql(db, "WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM "
+            "n WHERE i<100) INSERT INTO activity(account_id,folder_id,at,kind,"
+            "count,from_id,to_id,reason) SELECT 'account',i%3,"
+            "'2000-01-01T00:00:00.000Z','uploaded',i,'','','' FROM n");
+    sql(db, "PRAGMA wal_checkpoint(TRUNCATE)");
+    db.close();
+  }
+  QSqlDatabase::removeDatabase(connection);
+  const auto before = NetworkTestAccess::changes(c), seq = c.sequence();
+  const auto progress = c.transientSequence();
+  const auto revision = c.projection().value("revision");
+  constexpr int polls = 180;
+  for (int i = 0; i < polls; ++i) {
+    NetworkTestAccess::idlePoll(c, QString::number(i % 3), i * 20000);
+    require(call(c, "state.bootstrap").contains("result") &&
+                call(c, "diagnostics.snapshot").contains("result"),
+            "idle read failed");
+  }
+  const auto writes = NetworkTestAccess::changes(c) - before;
+  const auto bytes = QFileInfo(path + "-wal").size();
+  std::printf("Idle polls=%d changed rows=%lld WAL bytes=%lld\n", polls, writes,
+              bytes);
+  require(!c.shutdownRequested() && writes == 0 && bytes == 0 &&
+              c.sequence() == seq &&
+              c.projection().value("revision") == revision,
+          "idle checks wrote Control state");
+  const auto snapshot = c.projection().value("snapshot").toObject();
+  const auto checked = snapshot.value("daemon").toObject().value("checkedAt");
+  require(c.transientSequence() >= progress + 2 * polls &&
+              checked.toString() > "2000-01-01T00:00:00.000Z" &&
+              snapshot.value("folders").toArray().last().toObject().value(
+                  "lastSync") == checked,
+          "idle success lost the live check time or notification");
+
+  EngineAdapter::Result done;
+  done.success = true;
+  done.conflicts = R"([["copy","original"]])";
+  c.cycleFinished("0", done);
+  require(c.sequence() == seq + 1, "new conflict missed on a healthy folder");
+  const auto withConflict = NetworkTestAccess::changes(c);
+  c.cycleFinished("0", done);
+  require(NetworkTestAccess::changes(c) == withConflict,
+          "unchanged conflict dirtied the outbox");
+  done.conflicts = "[]";
+  c.cycleFinished("0", done);
+  require(c.sequence() == seq + 2, "resolved conflict not persisted");
+  done.uploaded = 1;
+  c.cycleFinished("0", done);
+  require(c.sequence() == seq + 3, "real upload missed on a healthy folder");
+  c.cycleFinished("0", {false, false, "SYNC_FAILED"});
+  require(c.sequence() == seq + 4, "error lost after idle checks");
+  c.cycleFinished("0", {true});
+  require(c.sequence() == seq + 5, "successful recovery lost after an error");
+  done.uploaded = 0;
+  done.journalChanged = true;
+  c.cycleFinished("0", done);
+  require(c.sequence() == seq + 6, "metadata-only update was treated as idle");
+  require(NetworkTestAccess::halfOpen(c, "account", "endpoint",
+                                      "NETWORK_UNAVAILABLE") &&
+              c.sequence() == seq + 7,
+          "first offline probe failed to persist the transition");
+#endif
+}
+
 /// policies proves pending/fixed separation, stale evidence rejection and
 /// restart durability (INV-06/12/13/14).
 void policies(bool stale) {
@@ -877,6 +1010,14 @@ void nativeResume() {
 int main(int argc, char **argv) {
   QCoreApplication app(argc, argv);
   try {
+    if (app.arguments().contains("--idle")) {
+#ifdef SYNCD_WITH_ENGINE
+      idleWrites();
+      return 0;
+#else
+      throw std::runtime_error("idle checks require an engine build");
+#endif
+    }
     if (app.arguments().contains("--constraints")) {
       requestConstraints();
       return 0;
@@ -885,6 +1026,7 @@ int main(int argc, char **argv) {
       hardBusinessFailures();
       return 0;
     }
+    idleWrites();
     policies(false);
     policies(true);
     independentFailures();

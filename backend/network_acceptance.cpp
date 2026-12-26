@@ -789,7 +789,8 @@ void networkAcceptance(const QString &scenario) {
         const auto bound = NetworkTestAccess::binding(c, id);
         return std::make_pair(bound.endpoint, bound.epoch);
       },
-      [&](const QString &id) { return NetworkTestAccess::stable(c, id); }};
+      [&](const QString &id) { return NetworkTestAccess::stable(c, id); },
+      [&](const QString &id) { NetworkTestAccess::wake(c, id, false); }};
   // The soak's controls; its restarted half finds its accounts in its own
   // state file.
   const auto soakControls = [&](const QString &account, const QString &primary,

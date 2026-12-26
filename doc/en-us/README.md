@@ -34,9 +34,9 @@ Go, MyGo, and Nextcloud follow their latest stable releases rather than staying 
 | Component | Policy | Current Verified Baseline | Source of Truth |
 |---|---|---|---|
 | Go | Latest stable release | 1.27.5 | `go.mod` |
-| MyGo | Latest tag | v1.0.0-beta.14 | `go.mod` |
+| MyGo | Latest tag | v1.0.0-beta.16 | `go.mod` |
 | MyGo-UI | Published tag | v0.1.0 | `go.mod` |
-| Nextcloud Desktop (`libsync`) | Latest stable release tag | v35.0.6 (22 patches) | `third_party/nextcloud`, `build-lock.json` |
+| Nextcloud Desktop (`libsync`) | Latest stable release tag | v35.0.7 (23 patches) | `third_party/nextcloud`, `build-lock.json` |
 | Nextcloud Server (test baseline) | Latest stable + previous major | 35.0.4 / 34.0.7 | `build-lock.json`, `tools/test-server.ps1` |
 | Qt / QtKeychain | Recorded native prefix | 6.12.0 / 0.14.0 | `build-lock.json` |
 | OpenSSL / SQLite / zlib | Recorded vcpkg ports | 3.6.5 / 3.54.1 / 1.3.2 | `build-lock.json` |

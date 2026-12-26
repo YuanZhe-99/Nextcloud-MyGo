@@ -9,6 +9,7 @@
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QMap>
 #include <QSqlError>
 #include <QSqlQuery>
 #include <QUuid>
@@ -72,9 +73,17 @@ QJsonArray Control::folderProjection() const {
   while (q.next()) {
     const auto id = q.value(0).toString();
     auto status = q.value(5).toString();
+    auto reason = q.value(6).toString();
+    auto lastSync = q.value(10).toString();
     bool running = false;
 #ifdef SYNCD_WITH_ENGINE
     running = runtime_ && runtime_->running(id);
+    if (running && status != "waitingSignIn" &&
+        !(status == "offline" && !reason.isEmpty())) {
+      status = QStringLiteral("syncing");
+      reason.clear();
+    }
+    lastSync = idleChecks_.value(id, lastSync);
 #endif
     // A running cycle stays syncing while it cancels; a restarted cycle's
     // folder waiting for its follow-up is paused like any idle one.
@@ -122,7 +131,7 @@ QJsonArray Control::folderProjection() const {
         {"remotePath", q.value(3).toString()},
         {"userPaused", q.value(4).toBool()},
         {"state", status},
-        {"reasonCode", q.value(6).toString()},
+        {"reasonCode", reason},
         {"mode", q.value(7).toString()},
         {"phase", phase},
         {"filesDone", qint64(filesDone)},
@@ -134,7 +143,6 @@ QJsonArray Control::folderProjection() const {
         {"conversionReason",
          conversion == "pending" ? q.value(9).toString() : QString{}},
         {"availability", availability}};
-    const auto lastSync = q.value(10).toString();
     if (!lastSync.isEmpty())
       entry.insert("lastSync", lastSync);
     result.append(entry);
@@ -402,14 +410,9 @@ void Control::restoreFolders() {
       QTimer::singleShot(5000, &networkTasks_, [this] { shutdown_ = true; });
     }
   };
-  runtime_->started = [this](const QString &id) {
-    accountChange([&] {
-      QSqlQuery q(db_);
-      q.prepare("UPDATE folders SET status='syncing',reason='' WHERE id=?");
-      q.addBindValue(id);
-      execute(q);
-    });
-  };
+  // Admission is already visible through runtime_->running(). Recovery resets
+  // every previously healthy folder to offline before attaching its root.
+  runtime_->started = [this](const QString &) { publishProgress(); };
   runtime_->progressed = [this] { publishProgress(); };
   runtime_->cycle = [this](const QString &id,
                            const EngineAdapter::Result &result) {
@@ -468,7 +471,8 @@ void Control::cycleFinished(const QString &id,
   try {
     QSqlQuery binding(db_);
     binding.prepare(
-        "SELECT COALESCE(b.epoch,0),COALESCE(s.phase,''),f.account_id FROM "
+        "SELECT COALESCE(b.epoch,0),COALESCE(s.phase,''),f.account_id,"
+        "f.status,f.reason,f.last_sync FROM "
         "folders f LEFT "
         "JOIN endpoint_bindings b ON b.account_id=f.account_id LEFT JOIN "
         "switch_intents s ON s.account_id=f.account_id WHERE f.id=?");
@@ -483,6 +487,11 @@ void Control::cycleFinished(const QString &id,
         binding.value(1).toString() == "blocked")
       return;
     const auto account = binding.value(2).toString();
+    const bool stable = binding.value(1).toString().isEmpty() &&
+                        binding.value(3) == "upToDate" &&
+                        binding.value(4).toString().isEmpty() &&
+                        !binding.value(5).toString().isEmpty();
+    binding.finish();
     QSqlQuery renewal(db_);
     renewal.prepare("SELECT phase FROM reauthentication WHERE account_id=?");
     renewal.addBindValue(account);
@@ -492,11 +501,48 @@ void Control::cycleFinished(const QString &id,
          renewal.value(0) == "discarding"))
       return;
     renewal.finish();
-    binding.finish();
+
+    // An omitted list carries no evidence. An explicit [] closes all notices.
+    // Match by copy, including dismissed notices, as in the unique index.
+    QMap<QString, QString> added;
+    QStringList gone;
+    if (!result.conflicts.isEmpty()) {
+      for (const auto entry :
+           QJsonDocument::fromJson(result.conflicts).array()) {
+        const auto pair = entry.toArray();
+        added.insert(pair.at(0).toString(), pair.at(1).toString());
+      }
+      QSqlQuery existing(db_);
+      existing.prepare("SELECT copy FROM conflicts WHERE folder_id=?");
+      existing.addBindValue(id);
+      execute(existing);
+      while (existing.next()) {
+        const auto copy = existing.value(0).toString();
+        if (!added.remove(copy))
+          gone.append(copy);
+      }
+      if (existing.lastError().isValid())
+        throw std::runtime_error("INTERNAL_ERROR");
+    }
+    const auto checked =
+        QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
+    if (stable && result.success && result.reason.isEmpty() &&
+        !result.restarted && !result.journalChanged &&
+        result.proposalDigest.isEmpty() && !result.uploaded &&
+        !result.downloaded && !result.deletedRemote && !result.deletedLocal &&
+        !result.renamedRemote && !result.renamedLocal && added.isEmpty() &&
+        gone.isEmpty()) {
+      idleChecks_.insert(id, checked);
+      publishProgress();
+      endpointResult(account, true, result.reason, result.epoch,
+                     result.networkGeneration);
+      return;
+    }
+    const auto lastSync = result.success ? checked : idleChecks_.value(id);
     accountChange([&] {
       QSqlQuery q(db_);
-      q.prepare("UPDATE folders SET status=?,reason=?,last_sync=CASE WHEN ? "
-                "THEN ? ELSE last_sync END WHERE id=?");
+      q.prepare("UPDATE folders SET status=?,reason=?,last_sync=COALESCE(?,"
+                "last_sync) WHERE id=?");
       // A restarted cycle is no error: its follow-up is already queued.
       q.addBindValue(result.success     ? "upToDate"
                      : result.restarted ? "syncing"
@@ -507,11 +553,10 @@ void Control::cycleFinished(const QString &id,
       // reason.
       q.addBindValue(result.reason.isNull() ? QStringLiteral("")
                                             : result.reason);
-      q.addBindValue(result.success);
-      q.addBindValue(
-          QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs));
+      q.addBindValue(lastSync);
       q.addBindValue(id);
       execute(q);
+      idleChecks_.remove(id);
       recordActivity(account, id, "uploaded", result.uploaded);
       recordActivity(account, id, "downloaded", result.downloaded);
       recordActivity(account, id, "deletedRemote", result.deletedRemote);
@@ -536,36 +581,20 @@ void Control::cycleFinished(const QString &id,
                            : QString::fromUtf8(result.groups));
         execute(q);
       }
-      // Conflict copies: new ones become notices; gone ones are forgotten,
-      // and a closed notice stays closed while its copy exists (1.9).
-      if (!result.conflicts.isEmpty()) {
-        QStringList copies;
-        for (const auto &entry :
-             QJsonDocument::fromJson(result.conflicts).array()) {
-          const auto pair = entry.toArray();
-          copies.append(pair.at(0).toString());
-          q.prepare("INSERT OR IGNORE INTO conflicts(id,folder_id,file,copy) "
-                    "VALUES(?,?,?,?)");
-          q.addBindValue(QUuid::createUuid().toString(QUuid::WithoutBraces));
-          q.addBindValue(id);
-          q.addBindValue(pair.at(1).toString());
-          q.addBindValue(pair.at(0).toString());
-          execute(q);
-        }
-        q.prepare("SELECT copy FROM conflicts WHERE folder_id=?");
+      for (auto it = added.cbegin(); it != added.cend(); ++it) {
+        q.prepare("INSERT INTO conflicts(id,folder_id,file,copy) "
+                  "VALUES(?,?,?,?)");
+        q.addBindValue(QUuid::createUuid().toString(QUuid::WithoutBraces));
         q.addBindValue(id);
+        q.addBindValue(it.value());
+        q.addBindValue(it.key());
         execute(q);
-        QStringList gone;
-        while (q.next())
-          if (!copies.contains(q.value(0).toString()))
-            gone.append(q.value(0).toString());
-        q.finish();
-        for (const auto &copy : gone) {
-          q.prepare("DELETE FROM conflicts WHERE folder_id=? AND copy=?");
-          q.addBindValue(id);
-          q.addBindValue(copy);
-          execute(q);
-        }
+      }
+      for (const auto &copy : gone) {
+        q.prepare("DELETE FROM conflicts WHERE folder_id=? AND copy=?");
+        q.addBindValue(id);
+        q.addBindValue(copy);
+        execute(q);
       }
       // A cycle that reached the server at the new epoch and was refused only
       // by its full quota reconciled the root: the address and credential
@@ -916,6 +945,7 @@ QJsonObject Control::folderMutation(const QString &method,
       throw;
     }
   } else if (method == "folders.remove") {
+    idleChecks_.remove(id);
     runtime_->remove(id);
   } else if (availability) {
     // A conversion runs as at a start: the idle runtime goes and the folder
@@ -1127,6 +1157,10 @@ void Control::releaseAccount(const QString &account, const QString &operation,
       u.addBindValue(account);
       execute(u);
     });
+#ifdef SYNCD_WITH_ENGINE
+    for (const auto &folder : folders)
+      idleChecks_.remove(folder[0]);
+#endif
     std::erase_if(inspections_, [&](const auto &item) {
       return item.second.account == account;
     });

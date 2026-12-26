@@ -19,10 +19,12 @@ Nextcloud MyGo 在控制元数据、各目录同步 journal、应用凭据、界
 | 存储 / 边界 | 路径位置 | 归属与安全规则 |
 |---|---|---|
 | **控制数据库**（`control.sqlite`） | Windows：`%LOCALAPPDATA%\Nextcloud-MyGo\syncd\<profile-hash>\`<br>macOS：`~/Library/Application Support/Nextcloud-MyGo/syncd/<profile-hash>/` | 由 SyncD 控制线程独占读写（schema `13`，WAL + `FULL` 同步持久化）。保存账户、已批准源、端点策略、切换意图与 epoch、目录映射、服务器限流截止时间、幂等操作回执、有界活动摘要及最近 100 条事件 outbox。绝不存储密码或令牌。 |
-| **同步数据库**（`SyncJournalDb`） | 每个同步根目录内显式指定的、与服务器地址无关的 `.sync_<id>.db` | 由 SyncD 控制线程上的 `libsync` 独占写入——跨进程租约（`RootLease`）保证每个同步根最多只有一个写入者。journal 文件名和身份由稳定的目录 ID 决定，不随活动服务器 URL 改变；遇到错误绝不通过删除、重建或手工篡改 journal 来掩盖。 |
+| **同步数据库**（`SyncJournalDb`） | SyncD 配置目录下与控制数据库相邻的 `journals/<folder-id>.sqlite` | 由 SyncD 控制线程上的 `libsync` 独占写入，跨进程租约（`RootLease`）保证每个同步根最多只有一个写入者。切换地址时目录 ID 保持不变。遇到错误绝不通过删除、重建或手工篡改 journal 来掩盖。 |
 | **系统原生凭据库** | Windows 凭据管理器 / macOS 钥匙串（服务名 `Nextcloud-MyGo`） | 仅由 SyncD 通过稳定的 UUID 派生凭据引用读写（重新认证期间额外预留候选与备份槽位），绝不跨越 IPC、日志或诊断支持包。 |
 | **本机 IPC 通道** | Windows：`\\.\pipe\Nextcloud-MyGo-<user-sid>-<profile-hash>-v1`<br>macOS：`~/Library/Caches/Nextcloud-MyGo/<profile-hash>-v1.sock` | 4 字节长度前缀 JSON-RPC 2.0（`protocol/` 版本 `1.13`），严格限制为当前用户与登录会话，并执行对端可执行文件路径配对校验（[ipc.md](ipc.md)）。 |
 | **界面偏好文件**（`gui.json`） | Windows：`%APPDATA%\Nextcloud-MyGo\`<br>macOS：`~/Library/Application Support/Nextcloud-MyGo/` | 由 `internal/gui` 原子写入。仅保存显示偏好（语言、外观、导航布局、托盘图标与角标颜色、关闭与程序坞行为、更新检查开关、已关闭的按需转换提示 ID），不保存同步状态。 |
+
+控制数据库在 WAL 达到 128 页时请求自动检查点。SQLite 复用 WAL 时最多保留 1 MiB，活动事务或读者可能使它暂时超过该值。最近 100 条持久化事件保留完整快照。对至少 4 KiB 且压缩后能节省空间的 outbox 内容，使用 `qz:` 前缀加 Qt `qCompress` 数据，其余保留紧凑 JSON。启动时压缩已有的大型 JSON 行，若空闲页至少占控制数据库的一半且达到 1 MiB，可在开放同步前通过 `VACUUM` 回收空间。同步 journal 不做定时整理。
 
 ## 账户 Epoch 与安全时机切换模型
 
@@ -40,7 +42,7 @@ Nextcloud MyGo 在控制元数据、各目录同步 journal、应用凭据、界
 | 编号 | 不变量契约 | 守护组件 |
 |---|---|---|
 | `INV-01` | **单一 journal 写入者与复用上游引擎**：任意时刻全进程最多运行一个 `SyncEngine` 同步周期，且每个本地同步根及其祖先/子孙路径跨进程最多被一个 SyncD 映射持有。 | `Scheduler`、`EngineRuntime`、`RootLease`（`backend/`） |
-| `INV-02` | **与端点无关的身份及神圣不可篡改的 journal**：账户 ID、凭据库键名、Windows Cloud Files 同步根 ID 及 `.sync_*.db` 路径绝不依赖当前服务器 URL；损坏的 journal 原字节保留并失败关闭，绝不自动重建或强制全量重同步。 | `Control`、`EngineAdapter`、补丁 `0011`、`0013`、`0017` |
+| `INV-02` | **与端点无关的身份及 journal 保护**。账户 ID、凭据库键名、Windows Cloud Files 同步根 ID 及 journal 路径绝不依赖当前服务器 URL。损坏的 journal 原字节保留并失败关闭，绝不自动重建或强制全量重同步。 | `Control`、`EngineAdapter`、补丁 `0011`、`0013`、`0017`、`0024` |
 | `INV-03` | **严格限源的凭据发送**：凭据仅通过已验证的 HTTPS 发送至用户显式批准的精确 origin 与安装路径前缀——绝不跨主机/端口/协议重定向转发，绝不进入 IPC、日志、诊断包或 SQLite。 | `OriginBoundAccessManager`、`LoginFlow`、`diagnosticsProjection` |
 | `INV-04` | **命名空间证明与硬性安全隔离**：可达不等于可信；端点必须通过用户 UID 及所有已映射 WebDAV `oc:id` 根核验，任何 TLS、重定向或身份异常均立即持久隔离，直至用户显式复核。 | `namespace.*`、`control_endpoints.cpp`、`EndpointPolicy` |
 | `INV-05` | **静止边界整账户切换**：地址切换与凭据热重载仅在该账户全部同步周期、网络响应及 Cloud Files 按需下载排空且 journal 提交成功后执行。 | `SwitchCoordinator`、`EngineRuntime::quiesceAccount`、`OnDemandRoot` |

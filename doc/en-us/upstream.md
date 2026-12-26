@@ -4,13 +4,13 @@ Nextcloud MyGo tracks the latest stable releases of Nextcloud Desktop, Nextcloud
 
 ## Nextcloud Desktop
 
-`third_party/nextcloud` tracks the unmodified upstream release tag (`v35.0.6`). SyncD links `libsync` and `csync` directly in-process (plus `nextcloudsync_vfs_cfapi` on Windows) without building or shipping upstream's Qt Widgets/QML desktop GUI:
+`third_party/nextcloud` tracks the unmodified upstream release tag (`v35.0.7`). SyncD links `libsync` and `csync` directly in-process (plus `nextcloudsync_vfs_cfapi` on Windows) without building or shipping upstream's Qt Widgets/QML desktop GUI.
 
 | Upstream Contract | Architectural Consequence in Nextcloud MyGo |
 |---|---|
 | `BUILD_GUI=OFF` skips upstream GUI executables and CTest targets, while `src/libsync` still links Qt `Core`, `Network`, `Sql`, `Xml`, `WebSockets`, `Gui`, `Svg`, `Widgets`, `Core5Compat`, `Qt6Keychain`, `KF6Archive`, `OpenSSL`, `libp11`, `SQLite`, and `zlib` | Engine builds (`-Mode engine`) and full upstream test builds (`-Mode tests`, with `QT_QUICK_CONTROLS_STYLE=Universal` on Windows) are configured and verified as distinct build trees; all required Qt and native libraries are staged and architecture-checked per platform. |
 | `SyncEngine` enforces process-wide `s_anySyncRunning` serialization and emits `finished` in `finalize()` before deferred `deleteLater` cleanup completes | `Scheduler` runs one `SyncEngine` cycle at a time across accounts (`INV-01`), and `EngineAdapter` explicitly destroys the engine and drains deferred discovery/reply destruction before releasing the journal or reporting quiescence (`INV-05`). |
-| Stock `SyncJournalDb` naming, `Account`, and `HttpCredentials` derive filenames and keychain entries from the server URL | SyncD passes explicit endpoint-independent `.sync_<id>.db` paths, stores credentials under UUID-based OS vault keys, and switches addresses by retiring the old `Account` epoch and binding a fresh one rather than calling `Account::setUrl()` (`INV-02`, `INV-06`). |
+| Stock `SyncJournalDb` naming, `Account`, and `HttpCredentials` derive filenames and keychain entries from the server URL | SyncD passes explicit `journals/<folder-id>.sqlite` paths, stores credentials under UUID-based OS vault keys, and switches addresses by retiring the old `Account` epoch and binding a fresh one (`INV-02`, `INV-06`). |
 | `Account::create()` retains strong reference cycles through `ClientSideEncryption::_account` and `OcsUserStatusConnector`, and `setCapabilities()` re-triggers interactive status/push services | Patches `0012` and `0015` keep headless accounts free of user-status, push, and client-status services, and `EngineAdapter` clears the unused `ClientSideEncryption` reference on teardown so retired accounts and `QNetworkAccessManager` objects destroy deterministically. |
 | `aboutToPropagate` has no built-in abort branch, `handleMassDeletion` bypasses prompts in CLI mode, and `promptUserBeforePropagation` (`cancelSyncOrContinue(true)` cancels) uses deferred deletion | Patch `0010` honors pre-propagation aborts before `OwncloudPropagator` construction, and SyncD implements its own digest-bound, one-use bulk-deletion gate across all folders (`INV-13`). |
 | `SyncJournalDb::commitInternal` logs failed SQLite commits without surfacing sticky status across `close()`, and `SqlDatabase::openHelper` can recreate corrupt databases | Patch `0011` exposes sticky `hasCommitError()` state across close/reopen, and patch `0013` disables automatic recreation for sync journals so corrupt journals fail closed byte-for-byte (`INV-02`). |
@@ -20,7 +20,7 @@ Nextcloud MyGo tracks the latest stable releases of Nextcloud Desktop, Nextcloud
 
 ### Recorded patch inventory
 
-`build-lock.json` lists the 22 active patches in `patches/nextcloud/` in application order with SHA-256 verification (patch `0006` for UTC date boundaries was retired after upstream merged the fix in `v35.0.6`):
+`build-lock.json` lists the 23 active patches in `patches/nextcloud/` in application order with SHA-256 verification.
 
 | Patch(es) | Purpose |
 |---|---|
@@ -32,6 +32,7 @@ Nextcloud MyGo tracks the latest stable releases of Nextcloud Desktop, Nextcloud
 | `0017` | Build standalone Windows `BUILD_CFAPI_VFS` plugin without Explorer shell-extension DLLs, use endpoint-independent `syncRootAccountId`, omit unregistered COM handler CLSIDs, and expose `refuseNewRequests` / `hasRequestsInFlight` switch gates. |
 | `0018`–`0019` | Data safety under network faults: force `chunking-v2` uploads when replacing existing server files (`0018`), and preserve local renames across unanswered/gateway-error `MOVE` requests (`0019`). |
 | `0020`–`0023` | Windows Cloud Files & server ETag correctness: carry `_restartedSyncAfterDiscovery` across per-cycle engines (`0020`), require `FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS` + cloud reparse tag so NTFS sparse files sync normally (`0021`), detect server size changes under identical same-second ETags (`0022`), and fix out-of-bounds `FileIdentity` length in on-demand directory listings (`0023`). |
+| `0024` | Skip identical server data fingerprints and avoid advancing the journal's `last_sync` on successful read-only cycles. The first timestamp, journal mutations and failed cycles retain the upstream write path. |
 
 ### Modern cloud-file frameworks
 

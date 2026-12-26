@@ -1,5 +1,12 @@
 # Version history
 
+## 0.3.2
+
+- Nextcloud MyGo writes less to disk while folders are up to date. Background checks still run on the same schedule. The interface shows the latest successful check without saving a new database event for every idle poll.
+- SyncD compresses large event snapshots and reclaims unused space in the control database when enough space is available. Your files, sync history, pauses and pending decisions are preserved. No manual database cleanup is needed.
+- Updated Nextcloud Desktop to v35.0.7 (23 patches). Patch `0024` avoids rewriting unchanged server fingerprints and journal timestamps after successful read-only checks. Updated MyGo to v1.0.0-beta.16.
+- Checked, unchanged — Go 1.27.5, MyGo-UI v0.1.0, Nextcloud Server 35.0.4 and 34.0.7, protocol 1.13 and Control schema 13.
+
 ## 0.3.1
 
 - On macOS, Nextcloud MyGo can start the sync service again if an interrupted shutdown left its local socket behind. Recovery works at sign-in and when reopening the app, without administrator access. Paused sync stays paused.

@@ -25,6 +25,7 @@
 #include <algorithm>
 #include <QCoreApplication>
 #include <QCryptographicHash>
+#include <QDateTime>
 #include <QDeadlineTimer>
 #include <QDir>
 #include <QElapsedTimer>
@@ -914,6 +915,22 @@ int main(int argc, char **argv) {
             "remote directory was populated before anyone opened it");
     require(OnDemandRoot::ownershipError(root, identity).isEmpty(),
             "sync root is not registered as this folder's");
+
+    step("idle Cloud Files cycles leave the journal untouched (INV-02)");
+    require(child.command("cycle", 60000) == "CYCLE ok",
+            "placeholder reconciliation failed");
+    const auto journalPath = work + "/journal.sqlite";
+    const auto beforeIdle = sha(journalPath);
+    const auto modified = QFileInfo(journalPath).lastModified();
+    require(!beforeIdle.isEmpty() && modified.isValid(), "idle journal missing");
+    for (int i = 0; i < 3; ++i) {
+      require(child.command("cycle", 60000) == "CYCLE ok",
+              "idle discovery failed");
+      require(sha(journalPath) == beforeIdle &&
+                  QFileInfo(journalPath).lastModified() == modified &&
+                  QFileInfo(journalPath + "-wal").size() == 0,
+              "idle Cloud Files cycle rewrote the journal");
+    }
 
     step("opening a placeholder hydrates it");
     {

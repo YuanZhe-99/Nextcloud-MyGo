@@ -45,6 +45,11 @@ QJsonObject Control::diagnosticsProjection() const {
     item.insert("userPaused", q.value(4).toBool());
 #ifdef SYNCD_WITH_ENGINE
     if (runtime_->contains(folder)) {
+      if (runtime_->running(folder) &&
+          !(q.value(2) == "offline" && !q.value(3).toString().isEmpty())) {
+        item.insert("state", "syncing");
+        item.insert("reasonCode", "");
+      }
       const auto counts = runtime_->requests(folder);
       QJsonArray blockers;
       for (const auto &reason : runtime_->blockers(folder))

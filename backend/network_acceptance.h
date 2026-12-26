@@ -114,6 +114,8 @@ struct AcceptanceCalls {
   std::function<std::pair<QString, qint64>(const QString &)> binding;
   /// stable is true once no switch of the account is in progress.
   std::function<bool(const QString &)> stable;
+  /// poll queues a normal remote poll without creating a manual RPC receipt.
+  std::function<void(const QString &)> poll;
 };
 /// multiAccountAcceptance runs two accounts with two folders each on one
 /// daemon against the disposable server (PLAN §2.1, R05): the same user twice

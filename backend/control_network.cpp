@@ -574,16 +574,32 @@ void Control::networkOutcome(const QString &account,
     // endpoint is recovery evidence: it must not fail the freshly verified
     // switch that activated it.
     if (ticket.endpoint == state.active && health.failed && !reason.isEmpty()) {
+      const bool alreadyBlocked = state.networkBlocked;
       state.networkBlocked = true;
       runtime_->quiesceAccount(account, true);
-      accountChange([&] {
-        QSqlQuery q(db_);
-        q.prepare(
-            "UPDATE folders SET status='offline',reason=? WHERE account_id=?");
-        q.addBindValue(reason);
-        q.addBindValue(account);
-        execute(q);
-      });
+      // Repeated failures still feed the circuit breaker and switch logic.
+      // A cancellation may have changed a folder since the previous probe.
+      QSqlQuery changed(db_);
+      changed.prepare("SELECT EXISTS(SELECT 1 FROM folders WHERE account_id=? "
+                      "AND (status!='offline' OR reason!=?))");
+      changed.addBindValue(account);
+      changed.addBindValue(reason);
+      execute(changed);
+      if (!changed.next())
+        throw std::runtime_error("INTERNAL_ERROR");
+      const bool needsUpdate = changed.value(0).toBool();
+      changed.finish();
+      if (!alreadyBlocked || needsUpdate) {
+        accountChange([&] {
+          QSqlQuery q(db_);
+          q.prepare("UPDATE folders SET status='offline',reason=? WHERE "
+                    "account_id=? AND (status!='offline' OR reason!=?)");
+          q.addBindValue(reason);
+          q.addBindValue(account);
+          q.addBindValue(reason);
+          execute(q);
+        });
+      }
       const auto epoch = SwitchState(db_).binding(account).epoch;
       QTimer::singleShot(
           0, &networkTasks_,

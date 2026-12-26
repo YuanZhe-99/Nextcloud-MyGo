@@ -61,7 +61,7 @@
 | `N18` | `HTTP 429`（`Retry-After`）施加跨所有源与跨进程重启的账户级单调限流，且不触发误故障转移 | `switching -Case tls-auth`、`SyncDConstraintTests` | `verified` | — |
 | `N19` | 新增同步目录后，备用地址在完成对该新目录远端根的核验前不得参与自动或手动切换 | `switching -Case new-folder` | `verified` | — |
 | `N20` | 服务器端已映射目录被替换为同名新目录（`oc:id` 改变）时立即停止写入（`ENDPOINT_IDENTITY_MISMATCH`） | `switching -Case root-change` | `verified` | — |
-| `N21` | 主地址 → 备用地址 → 主地址往返切换全程复用同一份原生 `.sync_*.db` 文件，且无多余内容重传 | `tools/test-login.ps1`、`syncd_engine_acceptance` | `verified` | — |
+| `N21` | 主地址 → 备用地址 → 主地址往返切换全程复用同一份目录 journal，且无多余内容重传 | `tools/test-login.ps1`、`syncd_engine_acceptance` | `verified` | — |
 | `N22` | 断路器打开期间收到密集网络变更风暴时，仅按冷却间隔发出单次半开恢复探测 | `switching -Case tls-circuit`、`SyncDSwitchingContracts` | `verified` | — |
 | `N23` | 按流量计费网络自动避让 / 强制 VPN 接口过滤 | — | `unsupported` | 不在当前产品支持范围内 |
 
@@ -80,13 +80,13 @@
 | `R09` | 抢占同名管道/套接字的冒充进程、非配对守护进程路径、只读配置目录权限及远程网络管道连接均被安全拒绝与恢复 | `TestRealPipeImpostorR09`、`TestRealProfilePermissionINV11`、`recovery*_test.go` | `partial` | 跨系统用户登录会话冒充未在 CI 自动化 |
 | `R10` | 丢失回复、断线重连或守护进程重启后使用相同 `operationKey` 重试直接返回原回执，不重复执行变更 | `TestRealPipeReplayR10R11R14` | `verified` | — |
 | `R11` | 复用同一 `operationKey` 但改动请求参数时返回 `OPERATION_KEY_CONFLICT`，不修改任何状态或版本号 | `TestRealPipeReplayR10R11R14` | `verified` | — |
-| `R12` | 与 `state.bootstrap` 并发提交的状态变更通过严格单调递增的 `seq` 事件推送到达，无乱序或漏推 | `TestRealPipeConcurrentSourceR12`、`TestRealPipeFramingR08R12` | `verified` | — |
+| `R12` | 与 `state.bootstrap` 并发提交的持久变更推进 `seq`。同一游标下的实时进度也能送达订阅者，旧事件不能覆盖新状态。 | `TestRealPipeConcurrentSourceR12`、`TestRealPipeFramingR08R12`、`TestIdleProgressR12` | `verified` | — |
 | `R13` | 永不读取响应的慢客户端在超出 4 MiB 发送队列上限后被果断断开；`events.resume` 引导 `RESYNC_REQUIRED` 重新初始化 | `TestRealPipeSlowClientR13` | `verified` | — |
 | `R14` | 不兼容的主协议版本号以及在 `session.hello` 握手前发送的任何命令均返回 `PROTOCOL_MISMATCH` 且不执行任何操作 | `TestRealPipeReplayR10R11R14` | `verified` | — |
 | `R15` | 进程挂起与唤醒跨越网络切换时快速淘汰死连接、保留全部本地文件、在静止边界切换地址并单次完成剩余上传 | `sleep-resume`（`NtSuspendProcess` 挂起 35 s）、`SyncDEndpointPolicyTests` | `verified (simulated)` | 采用整进程挂起与连接重置仿真替代物理 S3/Modern Standby 休眠 |
 | `R16` | 签名更新校验拒绝篡改、降级、错架构归档与半途中断下载，且仅在 `daemon.prepareUpdate` 安全时机完成后切换版本 | `internal/release` 单元测试、`tools/package-smoke.ps1 -UpdateDir` | `verified` | — |
 | `R17` | 遇到更高 schema 版本的控制数据库时进入 `databaseUnavailable` 并原字节不动保留文件；安装器拒绝降级覆盖 | `TestRealNewerControlSchemaR17`、`SyncDStartupContracts`、`packaging/windows/setup` 测试 | `verified` | — |
-| `R18` | 检测用户在进程外部手工用旧版 `.sync_*.db` 文件覆盖当前同步 journal | — | `unsupported` | SyncD 不做 journal 备份或回滚覆盖 |
+| `R18` | 检测用户在进程外部手工用旧版目录 journal 覆盖当前文件 | — | `unsupported` | SyncD 不做 journal 备份或回滚覆盖 |
 | `R19` | 当前用户安装、安全时机升级、卸载前释放 Cloud Files 同步根、可选清理用户数据以及与官方客户端无干扰共存 | `tools/package-smoke.ps1`、`packaging/windows/setup` 测试 | `verified` | — |
 | `R20` | Windows ARM64、Windows x64 与 macOS ARM64 安装包全量原生二进制与动态库闭包校验 | `tools/pkg check`（三平台 CI 与发布门禁强制执行） | `verified` | — |
 | `R21` | 在持续文件增删改移、分块大文件上传、网络中断/抖动、凭据轮换、守护进程重启与界面频繁重连下的多账户长稳收敛 | `tools/test-soak.ps1 -Minutes 60`（24 倍时钟加速等效约 24 小时调度负载；验证内存/句柄/数据库斜率上限） | `verified (simulated)` | 1 小时 24 倍时钟加速浸泡测试 |
@@ -127,5 +127,5 @@ SyncD 仅在对应平台与构建形态经过完整验证时，才在 `session.h
 
 - **强制 VPN 网卡出口绑定与计费网络过滤（`N07`、`N23`）**：未对外宣告；端点选择基于已核验源的可达性、`kind` 优先级与实测延迟，不按操作系统网卡名称过滤。
 - **macOS 按需文件**：macOS 上 `virtualFiles` 为 `false`（仅提供完整本地文件同步；File Provider 扩展集成留作后续工作）。
-- **端到端加密目录（`S18`、`S21`）与手工回滚 journal（`R18`）**：目录选择向导不支持勾选 E2EE 加密目录；用户在进程外手工用旧版 `.sync_*.db` 覆盖当前同步数据库属于存储边界之外的操作。
+- **端到端加密目录（`S18`、`S21`）与手工回滚 journal（`R18`）**。目录选择向导不支持勾选 E2EE 加密目录。SyncD 无法检测用户在进程外手工用旧副本覆盖 `journals/<folder-id>.sqlite` 的行为。
 - **整机物理休眠（`R15`）与真实 24 小时挂机（`R21`）**：自动化回归分别通过确定性的 35 秒整进程挂起断连测试（`sleep-resume`）与 1 小时 24 倍时钟加速浸泡测试（`tools/test-soak.ps1`）持续覆盖。

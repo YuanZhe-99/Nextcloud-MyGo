@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -625,7 +626,10 @@ func TestRealPipeImpostorR09(t *testing.T) {
 	if err != nil {
 		t.Fatalf("impostor pipe: %v", err)
 	}
-	defer windows.CloseHandle(squatter)
+	// A parallel daemon test can acquire the same handle number as soon as
+	// this pipe is released. Cleanup must never close that new handle (R09/R12).
+	release := sync.OnceFunc(func() { windows.CloseHandle(squatter) })
+	defer release()
 	if _, err := dialPipe(ctx, profile, exe); !errors.Is(err, ErrRefused) {
 		t.Fatalf("client accepted a pipe served by another executable: %v", err)
 	}
@@ -640,7 +644,7 @@ func TestRealPipeImpostorR09(t *testing.T) {
 	case <-time.After(15 * time.Second):
 		t.Fatal("daemon kept running without its pipe name")
 	}
-	windows.CloseHandle(squatter)
+	release()
 
 	restarted := start()
 	local := dialRaw(t, ctx, profile, exe, true)

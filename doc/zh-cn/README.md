@@ -34,9 +34,9 @@ Go、MyGo 与 Nextcloud 始终跟踪各自最新的稳定发布版本，而非�
 | 组件 | 跟踪策略 | 当前已验证基线 | 权威定义位置 |
 |---|---|---|---|
 | Go | 最新稳定版 | 1.27.5 | `go.mod` |
-| MyGo | 最新标签 | v1.0.0-beta.14 | `go.mod` |
+| MyGo | 最新标签 | v1.0.0-beta.16 | `go.mod` |
 | MyGo-UI | 已发布标签 | v0.1.0 | `go.mod` |
-| Nextcloud Desktop（`libsync`） | 最新稳定版标签 | v35.0.6（22 个补丁） | `third_party/nextcloud`、`build-lock.json` |
+| Nextcloud Desktop（`libsync`） | 最新稳定版标签 | v35.0.7（23 个补丁） | `third_party/nextcloud`、`build-lock.json` |
 | Nextcloud Server（测试基线） | 最新稳定版 + 上一支持主版本 | 35.0.4 / 34.0.7 | `build-lock.json`、`tools/test-server.ps1` |
 | Qt / QtKeychain | 记录的原生前缀版本 | 6.12.0 / 0.14.0 | `build-lock.json` |
 | OpenSSL / SQLite / zlib | 记录的 vcpkg 端口版本 | 3.6.5 / 3.54.1 / 1.3.2 | `build-lock.json` |

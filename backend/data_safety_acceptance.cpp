@@ -9,6 +9,7 @@
 #include "login.h"
 #include "network_tunnel.h"
 #include <QCryptographicHash>
+#include <QDateTime>
 #include <QDeadlineTimer>
 #include <QDir>
 #include <QDirIterator>
@@ -27,6 +28,7 @@
 #include <QSaveFile>
 #include <QScopeGuard>
 #include <QTimer>
+#include <algorithm>
 #include <array>
 #include <cstdio>
 #include <stdexcept>
@@ -1379,6 +1381,53 @@ void dataSafetyAcceptance(Control &c, const QString &root,
              "owned restart baseline did not converge");
     QJsonObject record{{"folder", m.folder}, {"uid", m.uid},
                        {"remote", m.remote}, {"files", files}};
+    if (name == "journal") {
+      // Let the newly mapped root finish alternate-origin verification and
+      // post-upload reconciliation before measuring idle checks (INV-02/12).
+      waitUntil(
+          [&] {
+            const auto endpoints = c.projection()
+                                       .value("snapshot")
+                                       .toObject()
+                                       .value("endpoints")
+                                       .toArray();
+            return endpoints.size() == 2 &&
+                   std::all_of(endpoints.begin(), endpoints.end(),
+                               [](const auto &e) {
+                                 return e.toObject().value("verified") ==
+                                        "verified";
+                               });
+          },
+          "owned roots did not finish verification");
+      const auto poll = [&] {
+        const auto last = folder(c, m.folder).value("lastSync");
+        calls.poll(m.folder);
+        waitUntil(
+            [&] {
+              const auto f = folder(c, m.folder);
+              return f.value("state") == "upToDate" &&
+                     f.value("lastSync") != last && !f.value("queued").toBool();
+            },
+            "idle check did not complete");
+      };
+      poll();
+      const auto path = journalFile(root);
+      const auto before = localHash(path);
+      const auto modified = QFileInfo(path).lastModified();
+      const auto seq = c.sequence();
+      const auto wal = root + "/control.sqlite-wal";
+      const auto bytes = QFileInfo(wal).size();
+      require(!before.isEmpty() && modified.isValid(), "idle journal missing");
+      for (int i = 0; i < 3; ++i) {
+        poll();
+        require(c.sequence() == seq && QFileInfo(wal).size() == bytes,
+                "idle discovery committed a Control event");
+        require(localHash(path) == before &&
+                    QFileInfo(path).lastModified() == modified,
+                "idle discovery rewrote the journal");
+      }
+      std::puts("PASS three real idle polls kept Control and the journal stable");
+    }
     if (name == "discovery-kill") {
       // A local and a remote change wait for a cycle whose discovery the
       // relay holds: every server answer comes 4 s late.

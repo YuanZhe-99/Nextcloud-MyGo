@@ -205,7 +205,8 @@ type Daemon struct {
 	Demo bool `json:"demo"`
 	// AllPaused is the user's pause of every folder.
 	AllPaused bool `json:"allPaused"`
-	// CheckedAt is when the last full check of every folder ended.
+	// CheckedAt is the most recent successful check across folders. An idle
+	// check can advance it without changing the durable event cursor.
 	CheckedAt time.Time `json:"checkedAt"`
 	// StartupReport says what this start migrated from and whether its
 	// self-check passed (protocol 1.9), for the installer after an update.

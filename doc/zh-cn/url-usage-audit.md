@@ -4,7 +4,7 @@
 
 ## 范围
 
-下表所有源码路径均相对于 `third_party/nextcloud`（Nextcloud Desktop `v35.0.6`）。SyncD 在 `backend/`（`OriginBoundAccessManager`、`LoginFlow`、`EngineAdapter`、`RequestLifetime`、`resume_context.*`）中结合 `build-lock.json` 记录的最小化上游补丁共同实施以下安全边界（[upstream.md](upstream.md)）。
+下表所有源码路径均相对于 `third_party/nextcloud`（Nextcloud Desktop `v35.0.7`）。SyncD 在 `backend/`（`OriginBoundAccessManager`、`LoginFlow`、`EngineAdapter`、`RequestLifetime`、`resume_context.*`）中结合 `build-lock.json` 记录的最小化上游补丁共同实施以下安全边界（[upstream.md](upstream.md)）。
 
 ## 请求面
 
@@ -16,7 +16,7 @@
 | **远端 `MOVE`**（`src/libsync/propagateremotemove.cpp`） | 基于当前运行时 DAV 基地址与目标相对路径拼装 WebDAV `Destination` 头 | 已在根路径与子路径（`/nc/`）部署及 Unicode 文件名下完整验证；补丁 `0019` 保护网络中断时的本地重命名，丢失 `MOVE` 应答后通过 `oc:fileid` 重新发现对账恢复，绝不重复重放（`INV-08`）。 |
 | **分块上传 v2**（`src/libsync/propagateuploadng.cpp`） | 创建相对路径上传会话（`MKCOL`），逐块上传后发送带 `Destination` 的最终 `MOVE` | 补丁 `0018` 使覆盖已有文件的修改统一走 `chunking-v2` 以防服务器原地截断；分块 URL 始终相对于当前 epoch 的账户地址派生，中断的分块会话或丢失应答的最终 `MOVE` 可在新源上按分块列表与校验和无缝续传或接纳（补丁 `0016`，`INV-08`、`INV-09`）。 |
 | **直连下载优化**（`src/libsync/propagatedownload.cpp`） | 支持跳转到服务器下发的外部直连下载 URL 并附带可选 `Cookie` | 禁用跨源直连下载分支，确保所有文件传输严格限制在用户批准且经 TLS 验证的 Nextcloud 源之内（`INV-03`）。 |
-| **Journal 断点续传表**（`src/common/syncjournaldb.h`） | 持久化 `DownloadInfo`、`UploadInfo` 与 `PollInfo`（其中 `PollInfo` 含在发现阶段之前消费的特定端点 URL） | 跨源重绑定前由只读 `resume_context.*` 审计 `.sync_*.db`：放行带 ETag 的相对路径下载（补丁 `0014`）、带校验和的单次 `PUT` 及带校验和的 `chunking-v2` 会话；若存在 `PollInfo` URL 或旧版 `v1` 分块记录则以 `RESUME_CONTEXT_UNSUPPORTED` 安全阻断切换，绝不篡改或删除 journal（`INV-02`、`INV-09`）。 |
+| **Journal 断点续传表**（`src/common/syncjournaldb.h`） | 持久化 `DownloadInfo`、`UploadInfo` 与 `PollInfo`（其中 `PollInfo` 含在发现阶段之前消费的特定端点 URL） | 跨源重绑定前，`resume_context.*` 只读检查 `journals/<folder-id>.sqlite`。放行带 ETag 的相对路径下载（补丁 `0014`）、带校验和的单次 `PUT` 及带校验和的 `chunking-v2` 会话。若存在 `PollInfo` URL 或旧版 `v1` 分块记录则以 `RESUME_CONTEXT_UNSUPPORTED` 安全阻断切换，绝不篡改或删除 journal（`INV-02`、`INV-09`）。 |
 | **WebDAV `207 Multi-Status`**（`src/libsync/networkjobs.cpp`） | 解析 `href`、`oc:id`、`oc:fileid`、`ETag`、权限串及属性级 `propstat` 状态 | 命名空间核验（`backend/namespace.*`）比对包含实例标识的完整 `oc:id`，严格区分 `403`/`423`/`429` 约束与身份不匹配，拦截消失的 `files_external` 挂载点（`DISCOVERY_INCOMPLETE`），并捕获同秒不同大小的覆写（补丁 `0022`）。 |
 | **Login Flow v2 与 OCS 能力集** | 上游 GUI 将账户 URL、钥匙串键名、在线状态轮询与服务器主题配置耦合在一起 | SyncD 运行独立限源的 `LoginFlow`，使用 UUID 凭据引用存储应用密码，并在每个 epoch 以无界面模式仅安装与文件同步相关的 OCS 能力子集（补丁 `0012`、`0015`）。 |
 | **WebSocket 推送与签名分享链接** | 可选的 `pushNotifications` 长连接及浏览器分享/头像链接 | 在 SyncD 无界面账户运行时中保持禁用，杜绝后台长连接跨越端点 epoch 存活（`INV-06`），且服务器返回的任何链接绝不自动获得凭据发送授权。 |

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "status": "m0-audit-in-progress-not-a-verified-build",
-  "checkedAt": "2026-12-19",
+  "checkedAt": "2026-12-26",
   "release020MacOS": {
     "date": "2026-12-12",
     "product": "0.2.0",
@@ -207,8 +207,8 @@
   },
   "nextcloudDesktop": {
     "repository": "https://github.com/nextcloud/desktop",
-    "tag": "v35.0.6",
-    "commit": "24f5fe9fa587905ce19f46b54b1f6a61615c384c",
+    "tag": "v35.0.7",
+    "commit": "8d7865050dbf41e9aa67c02f3dd3a74674cf4623",
     "path": "third_party/nextcloud",
     "snapshotFormat": "git-submodule",
     "patches": [
@@ -321,11 +321,16 @@
         "path": "patches/nextcloud/0023-store-the-file-identity-of-listed-placeholders-exactly.patch",
         "sha256": "8afa6b5f072274f31c9aa2eeb2f9b702474a069acc946530c1309e64a2f9d70c",
         "reason": "cfApiSendPlaceholdersTransferInfo gave the Cloud Files listing the file ID's UTF-8 bytes with a length of (length + 1) * sizeof(wchar_t), reading past the QByteArray into the stored identity; it now stores exactly the UTF-8 bytes without a terminator, as createPlaceholderInfo and createPlaceholdersInfo do. testOnDemandListingStoresTheFileIdentity lists a folder on demand from another process and compares the stored identity with the file ID."
+      },
+      {
+        "path": "patches/nextcloud/0024-avoid-idle-journal-writes.patch",
+        "sha256": "763ff07605c5592a6cea6401b7a123dfc692e54faff5bb6874062cc887b65753",
+        "reason": "Skip identical data fingerprints and retain last_sync across successful discoveries with no changed journal rows. The first timestamp, failed cycles, real mutations and sticky commit checks are preserved. SyncEngineTest measures idle WAL bytes and checks a subsequent remote change."
       }
     ]
   },
   "go": "1.27.5",
-  "mygo": "v1.0.0-beta.14",
+  "mygo": "v1.0.0-beta.16",
   "observedToolchain": {
     "hostArchitecture": "arm64",
     "visualStudio": "18.11.12306.390",

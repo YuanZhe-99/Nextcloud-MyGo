@@ -14,7 +14,7 @@
 ## 会话与状态
 
 - **协议握手与原子引导（Bootstrap）**：每次连接必须先调用 `session.hello` 协商主版本号（`major = 1`），再调用 `state.bootstrap`。`state.bootstrap` 原子返回当前进程 `bootId`、单调递增的十进制事件序号 `seq`、十进制配置修订号 `revision` 及完整初始 `snapshot`，并同时将该连接注册为状态推送订阅者。`events.resume` 始终返回 `RESYNC_REQUIRED` 引导客户端重新执行完整 bootstrap，从而使控制数据库 outbox 只需保留最近 `100` 条事件而不会无限膨胀。
-- **零磁盘写入的实时传输进度推送**：持久化的配置与生命周期变更写入 SQLite 并推送 `event` 通知；而在同步传输或按需文件下载进行期间，`EngineRuntime` 每隔约 500 ms 仅通过递增内存序号 `Control::transientSequence()` 推送实时进度（`daemon.checkedAt`、`folder.phase`、`filesDone`、`transferredBytes`、`bytesPerSecond`、`queued`、`hydrating`），全程不产生任何 SQLite outbox 磁盘写入。
+- **实时进度**通过 `Control::transientSequence()` 推送周期开始、约每 500 ms 更新的进度、按需下载、队列变化和无变更的成功完成。这些快照可以共用同一组持久化 `seq` 与 `revision`。`folder.lastSync` 和 `daemon.checkedAt` 显示当前进程最近一次成功检查时间。重启后，在新检查成功前显示上次持久化的成功时间。守护进程在恢复前将此前健康的目录重置为离线。
 - **进程监管与故障恢复**：
   - 本地端点不存在时，`Remote` 可启动配对的 `nextcloud-mygo-syncd`。在 macOS 上，进程退出后可能留下套接字。收到 `ECONNREFUSED` 时，客户端核对所有者并以非阻塞方式检查套接字锁。锁被占用、访问被拒或身份不符时不会启动服务。只有 SyncD 取得配置档案锁和套接字锁并再次检查监听状态后才能移除残留套接字。`ConnectRemote` 从不启动 SyncD。
   - 只读 RPC（`session.hello`、`state.bootstrap`、`operations.get`、`diagnostics.snapshot`）在控制线程执行嵌套元数据检查期间依然保持即时响应。握手完成后的单次调用若发生超时（`40 s`）或调用方主动取消上下文，客户端保持底层共享管道不断开，并按请求 ID 自动丢弃迟到的回复。

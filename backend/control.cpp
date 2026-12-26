@@ -9,8 +9,11 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QScopedValueRollback>
+#include <QSqlError>
 #include <QSqlQuery>
+#include <QStorageInfo>
 #include <QUuid>
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
@@ -28,6 +31,66 @@ void execute(QSqlQuery &q) {
   if (!q.exec())
     throw std::runtime_error("Control database operation failed");
 }
+/// outboxPayload keeps small JSON snapshots readable and packs large ones
+/// losslessly. IPC always projects live state and never replays this BLOB.
+QByteArray outboxPayload(const QByteArray &json) {
+  if (json.size() >= 4096) {
+    const auto packed = qCompress(json);
+    if (!packed.isEmpty() && packed.size() + 3 < json.size())
+      return "qz:" + packed;
+  }
+  return json;
+}
+
+/// compactOutbox re-encodes large legacy JSON rows once before admission.
+/// Notes: leave all receipts, event identities and sync journals untouched.
+/// Only reclaim substantial free space, with room for SQLite's temporary copy.
+void compactOutbox(QSqlDatabase db) {
+  QSqlQuery q(db);
+  if (!q.exec("SELECT seq,payload FROM outbox WHERE length(payload)>=4096 "
+              "AND substr(payload,1,1)=x'7b' ORDER BY seq DESC LIMIT 100"))
+    throw std::runtime_error("Cannot inspect Control outbox");
+  QList<std::pair<qint64, QByteArray>> updates;
+  while (q.next()) {
+    const auto json = q.value(1).toByteArray();
+    const auto packed = outboxPayload(json);
+    if (packed.size() < json.size())
+      updates.emplaceBack(q.value(0).toLongLong(), packed);
+  }
+  if (q.lastError().isValid())
+    throw std::runtime_error("Cannot read Control outbox");
+  q.finish();
+  if (!updates.empty()) {
+    if (!db.transaction())
+      throw std::runtime_error("Cannot begin Control outbox compaction");
+    try {
+      q.prepare("UPDATE outbox SET payload=? WHERE seq=?");
+      for (const auto &[seq, payload] : updates) {
+        q.bindValue(0, payload);
+        q.bindValue(1, seq);
+        execute(q);
+      }
+      q.finish();
+      if (!db.commit())
+        throw std::runtime_error("Cannot commit Control outbox compaction");
+    } catch (...) {
+      db.rollback();
+      throw;
+    }
+  }
+  if (!q.exec(
+          "SELECT page_count * page_size, freelist_count * page_size "
+          "FROM pragma_page_count, pragma_page_size, pragma_freelist_count") ||
+      !q.next())
+    return;
+  const auto size = q.value(0).toLongLong(), free = q.value(1).toLongLong();
+  q.finish();
+  if (free >= 1024 * 1024 && free >= size / 2 &&
+      QStorageInfo(db.databaseName()).bytesAvailable() > 3 * size &&
+      !q.exec("VACUUM"))
+    qWarning("SyncD deferred reclaiming free Control pages");
+}
+
 /// addColumn adds one later-schema column unless the table already has it
 /// (schema 10: folders.mode; schema 11: endpoints.kind, decisions.groups,
 /// settings.daemon_version; schema 12: folders.conversion,
@@ -105,7 +168,9 @@ Control::Control(const QString &path, StartupMode mode, Startup *startup)
     QSqlQuery q(db_);
     for (const auto &sql :
          {"PRAGMA journal_mode=WAL", "PRAGMA synchronous=FULL",
-          "PRAGMA foreign_keys=ON", "PRAGMA busy_timeout=5000"}) {
+          "PRAGMA foreign_keys=ON", "PRAGMA busy_timeout=5000",
+          "PRAGMA wal_autocheckpoint=128",
+          "PRAGMA journal_size_limit=1048576"}) {
       if (!q.exec(sql))
         throw std::runtime_error("Cannot configure Control database");
     }
@@ -251,12 +316,15 @@ Control::Control(const QString &path, StartupMode mode, Startup *startup)
         !addColumn(q, "accounts", "main_kind",
                    "TEXT NOT NULL DEFAULT 'internet' CHECK(main_kind IN "
                    "('internet','home','vpn'))") ||
-        !SwitchState::createSchema(db_) || !q.exec("PRAGMA user_version=13")) {
+        !SwitchState::createSchema(db_) ||
+        (schema != schemaVersion && !q.exec("PRAGMA user_version=13"))) {
       db_.rollback();
       throw std::runtime_error("Schema version update failed");
     }
     if (!db_.commit())
       throw std::runtime_error("Control database migration commit failed");
+    if (schema > 0)
+      compactOutbox(db_);
     if (!q.exec("SELECT revision,seq,paused FROM settings WHERE id=1") ||
         !q.next())
       throw std::runtime_error("Control database settings missing");
@@ -270,11 +338,11 @@ Control::Control(const QString &path, StartupMode mode, Startup *startup)
       throw std::runtime_error("Control database settings missing");
     previousVersion_ = q.value(0).toString();
     q.finish();
-    q.prepare("UPDATE settings SET daemon_version=? WHERE id=1");
-    q.addBindValue(QStringLiteral(SYNCD_VERSION));
-    if (!q.exec())
-      throw std::runtime_error("Control database settings update failed");
-    q.finish();
+    if (previousVersion_ != QStringLiteral(SYNCD_VERSION)) {
+      q.prepare("UPDATE settings SET daemon_version=? WHERE id=1");
+      q.addBindValue(QStringLiteral(SYNCD_VERSION));
+      execute(q);
+    }
     restoreAccountConstraints();
     if (startup_)
       startup_->importDiagnosticStop(db_);
@@ -289,7 +357,8 @@ Control::Control(const QString &path, StartupMode mode, Startup *startup)
 void Control::publishEvent(QSqlQuery &q) {
   q.prepare("INSERT INTO outbox VALUES(?,?)");
   q.addBindValue(seq_);
-  q.addBindValue(QJsonDocument(projection()).toJson(QJsonDocument::Compact));
+  q.addBindValue(outboxPayload(
+      QJsonDocument(projection()).toJson(QJsonDocument::Compact)));
   execute(q);
   q.prepare("DELETE FROM outbox WHERE seq<=?");
   q.addBindValue(seq_ - 100);
@@ -413,16 +482,16 @@ QJsonObject Control::projection() const {
             {"seq", QString::number(seq_)},
             {"revision", QString::number(revision_)},
             {"snapshot", snapshot}};
+  const auto folders = folderProjection();
   {
     auto daemon = snapshot.value("daemon").toObject();
     daemon.insert("startupReport", startupReport());
-    QSqlQuery checked(db_);
-    if (checked.exec("SELECT MAX(last_sync) FROM folders WHERE last_sync!=''") &&
-        checked.next()) {
-      const auto at = checked.value(0).toString();
-      if (!at.isEmpty())
-        daemon.insert("checkedAt", at);
-    }
+    QString checked;
+    for (const auto &entry : folders)
+      checked =
+          std::max(checked, entry.toObject().value("lastSync").toString());
+    if (!checked.isEmpty())
+      daemon.insert("checkedAt", checked);
     snapshot.insert("daemon", daemon);
   }
   for (const auto &key : {"accounts", "folders", "endpoints", "networks",
@@ -635,7 +704,7 @@ QJsonObject Control::projection() const {
   }
   snapshot.insert("endpoints", endpoints);
   snapshot.insert("networks", networks);
-  snapshot.insert("folders", folderProjection());
+  snapshot.insert("folders", folders);
   snapshot.insert("decisions", decisionProjection());
   const auto activity = activityProjection();
   snapshot.insert("activity", activity);

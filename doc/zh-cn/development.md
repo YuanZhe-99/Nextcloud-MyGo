@@ -114,6 +114,7 @@ go tool mygo generate
 
 ## 测试原则
 
+- `syncd_network_tests --idle` 对三个目录执行 180 次成功检查，同时触发探活和订阅读取，测量测试库完成检查点后的 SQLite 行变更数与 WAL 字节数。`SyncEngineTest idleJournalWrites` 测量十次完整发现，并验证后续服务器变更仍能同步。临时服务器的 `data-safety` journal 用例与 Windows 云文件套件会检查真实周期内 journal 的字节内容和修改时间是否保持不变。
 - 优先编写表格驱动测试，严格守护产品不变量（`INV-01`–`INV-15`）、安全边界、IPC 协议模式与故障恢复状态机，并在测试注释中注明所覆盖的不变量或[验收矩阵](acceptance.md)用例编号。
 - 所有依赖时间的逻辑（串行调度、端点评分、防抖、断路器恢复、`Retry-After` 限流）均运行在可控注入时钟之上；每次修复缺陷必须同步补充回归测试。
 - 不编写绑定具体界面文案措辞（由 `go tool mygo i18n check` 统一校验词表）或私有内部状态细节的脆弱测试；涉及 WebDAV、文件锁或分块上传语义的验收绝不用 HTTP 模拟桩替代真实 Nextcloud Server。
