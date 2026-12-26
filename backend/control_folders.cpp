@@ -456,6 +456,7 @@ void Control::restoreFolders() {
       }
       recoverSwitches();
       resumeReauthentication();
+      reconcileNavigation();
       selfCheck();
     } catch (...) {
       qCritical("SyncD stopped because folder restoration could not complete");
@@ -981,7 +982,50 @@ QJsonObject Control::folderMutation(const QString &method,
     } else
       runtime_->block(id, "userPaused", method == "folders.pause");
   }
+  if (method == "folders.add" || method == "folders.remove" || availability)
+    reconcileNavigation();
   return receipt;
+#endif
+}
+
+bool Control::reconcileNavigation(bool force) {
+#ifdef SYNCD_WITH_ENGINE
+  if (force)
+    navigationManaged_ = true;
+  if (storageFailed_ || shutdown_ || !db_.isOpen() || !navigationManaged_ ||
+      (!stateAvailable_ && !force))
+    return false;
+  try {
+    QSqlQuery q(db_);
+    q.prepare("SELECT 1 FROM accounts WHERE state='removing' LIMIT 1");
+    execute(q);
+    const bool removing = q.next();
+    q.finish();
+    q.prepare("SELECT f.account_id,f.id,f.local_path,f.remote_path,f.mode FROM "
+              "folders f JOIN accounts a ON a.id=f.account_id WHERE "
+              "a.state='ready' ORDER BY f.id");
+    execute(q);
+    QList<OnDemandRoot::NavigationFolder> folders;
+    while (q.next()) {
+      const auto localPath = q.value(2).toString();
+      folders.append({q.value(0).toString(), q.value(1).toString(),
+                      QStringLiteral("Nextcloud MyGo - ") +
+                          QFileInfo(QDir::cleanPath(localPath)).fileName(),
+                      localPath, q.value(3).toString(),
+                      q.value(4).toString() == "onDemand"});
+    }
+    q.finish();
+    // Wait until in-flight account removal finishes unregistering its roots
+    // before pruning zero-account navigation entries.
+    if (removing && folders.isEmpty())
+      return false;
+    return OnDemandRoot::reconcileNavigation(profileKey_, directory_, folders);
+  } catch (...) {
+    return false;
+  }
+#else
+  Q_UNUSED(force);
+  return false;
 #endif
 }
 

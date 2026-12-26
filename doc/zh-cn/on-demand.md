@@ -20,7 +20,7 @@ SyncD 直接加载上游 Nextcloud Desktop 的 CFAPI VFS 插件（`src/libsync/v
 - **同步根标识**：写入 `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\SyncRootManager` 下的 `Nextcloud-MyGo!<用户 SID>!<账户 ID>!<目录 ID>`。
 - **提供程序与显示名称**：提供程序标识固定为 `Nextcloud-MyGo`（与官方客户端的 `Nextcloud!...` 完全隔离），显示名称为 `Nextcloud MyGo - <目录名>`。
 
-注册前，SyncD 会确认目标路径位于本机固定 NTFS 分区且既不是也未嵌套在任何其他 Cloud Files 同步根之内（否则拒绝并返回 `FOLDER_OWNED`），同时核实 `CldFlt` 服务已启动（在未启用 `CldFlt` 的精简版 Windows Server 上如实返回 `UNSUPPORTED_CAPABILITY` / `UNSUPPORTED_FOLDER_MODE`，绝不误报为 `FOLDER_OWNED`）。`RootLease(path, true)` 允许目录根自身的 Cloud Files 重解析标签及树内自有占位文件，继续拦截符号链接、目录联接点与第三方占位文件，并在预检扫描时跳过尚未填充的虚拟子目录以免触发自我回环列举。
+注册前，SyncD 会确认目标路径位于本机固定 NTFS 分区且既不是也未嵌套在任何其他 Cloud Files 同步根之内（否则拒绝并返回 `FOLDER_OWNED`），同时核实 `CldFlt` 服务已启动（在未启用 `CldFlt` 的精简版 Windows Server 上如实返回 `UNSUPPORTED_CAPABILITY` / `UNSUPPORTED_FOLDER_MODE`，绝不误报为 `FOLDER_OWNED`）。对于已在 `control.sqlite` 中配置且本地目录身份一致的按需目录，若系统更新清除了 `SyncRootManager` 注册表项而 NTFS 仍在该精确目录上保留 `Nextcloud-MyGo` 同步根标识（`SyncRootFileId`）且无其他 `SyncRootManager` 条目占用该路径，SyncD 会自动重建 `SyncRootManager` 注册项而不会误报 `FOLDER_OWNED`。`RootLease(path, true)` 允许目录根自身的 Cloud Files 重解析标签及树内自有占位文件，继续拦截符号链接、目录联接点与第三方占位文件，并在预检扫描时跳过尚未填充的虚拟子目录以免触发自我回环列举。
 
 ## 请求与切换边界
 
@@ -87,14 +87,14 @@ Windows 上已有的完整文件目录（无论是从早期完整文件数据库
 
 ## 导航窗格条目与图标
 
-位于同一父目录（默认为 `%USERPROFILE%\Nextcloud`）下的多个按需同步目录在 Windows 文件资源管理器左侧导航窗格共享同一个快捷入口（`OnDemandRoot::navigationTarget`），标题为 **Nextcloud MyGo**（若父目录名不是 `Nextcloud`，则显示为 `Nextcloud MyGo - <父目录名>`；直接映射整账户根目录 `/` 或直接位于磁盘根目录下的映射则拥有各自独立的入口）。
+同一父目录（默认为 `%USERPROFILE%\Nextcloud`）下属于已就绪账户的同步目录——同时涵盖**按需文件**与**完整文件**两种模式，且目标目录在磁盘上真实存在——在 Windows 文件资源管理器左侧导航窗格共享同一个快捷入口（`OnDemandRoot::navigationTarget`），标题为 **Nextcloud MyGo**（若父目录名不是 `Nextcloud`，则显示为 `Nextcloud MyGo - <父目录名>`；直接映射整账户根目录 `/` 或直接位于磁盘根目录下的映射则拥有各自独立的入口）。
 
-- **纯 `HKCU` 用户态注册**：基于目标路径大小写不敏感哈希生成确定性 CLSID（`OnDemandRoot::navigationClsid`），仅在 `HKCU` 下写入 `Software\Classes\CLSID\{clsid}`、`Explorer\Desktop\NameSpace\{clsid}` 与 `HideDesktopIcons\NewStartPanel`，进程内组件直接指向系统自带的 `shell32.dll`，绝不向 `explorer.exe` 注入任何第三方 DLL。
-- **与官方客户端隔离及引用计数清理**：所有注册表键均标注 `ApplicationName=Nextcloud-MyGo`（官方客户端为 `Nextcloud`），并写入各同步根的 `NamespaceCLSID`。SyncD 每次启动同步根时都会将图标路径更新为当前版本目录下的 `nextcloud-mygo-syncd.exe`（内置 `backend/platform/windows/syncd.ico` 作为 0 号图标资源，由 `tools/pkg check` 强制校验），并在最后一个引用该 `NamespaceCLSID` 的同步根注销时自动移除导航窗格条目。
+- **纯 `HKCU` 用户态注册**：基于目标路径大小写不敏感哈希生成确定性 CLSID（`OnDemandRoot::navigationClsid`），仅在 `HKCU` 下写入 `Software\Classes\CLSID\{clsid}`、`Software\Classes\Wow6432Node\CLSID\{clsid}`、`Explorer\Desktop\NameSpace\{clsid}` 与 `HideDesktopIcons\NewStartPanel`，进程内组件直接指向系统自带的 `shell32.dll`，绝不向 `explorer.exe` 注入任何第三方 DLL。
+- **隔离共存、Profile 归属与自动巡检自愈**：所有注册表键均标注 `ApplicationName=Nextcloud-MyGo`（官方客户端为 `Nextcloud`），在 `Explorer\Desktop\NameSpace\{clsid}\Profiles` 下记录所属 SyncD 配置档案路径，并与各按需同步根的 `NamespaceCLSID` 关联。`OnDemandRoot::reconcileNavigation` 会在启动、账户/目录变更、网络或系统休眠唤醒时以及每 `60 s` 巡检全部必需的 `HKCU` 键值（包括 `System.IsPinnedToNameSpaceTree`、`TargetFolderPath` 以及指向当前运行版本 `nextcloud-mygo-syncd.exe,0` 的 `DefaultIcon`，该可执行文件内置 `backend/platform/windows/syncd.ico` 作为 0 号图标资源并由 `tools/pkg check` 强制校验）与在用 `SyncRootManager` 外壳键值。条目完整时执行零写入；检测到缺失、取消固定或路径过期时自动重建并通过 `SHChangeNotify` 通知文件资源管理器刷新。当所有同步目录或账户被移除（包括启动时无任何账户）时，SyncD 会自动注销不再被使用的 `Nextcloud-MyGo` 导航入口并清理失效的 `SyncRootManager` 幽灵键，同时保留仍被其他存活配置档案使用的条目。
 
 ## 移除
 
-移除按需目录（`folders.remove` 或移除账户）时，SyncD 先卸载其引擎运行时，再建立不带按需下载回调的临时 Cloud Files 连接，通过目录句柄在不跟随联接点的前提下遍历子项：将已下载文件还原为普通本地文件，在本地删除仅在线占位文件（服务器副本完好保留），调用 `CfApiWrapper::unregisterSyncRoot` 注销同步根（绝不调用上游会误删共享外壳扩展类键的 `unregisterFolder`），并清理不再被任何同步根引用的 `Nextcloud-MyGo` 导航窗格注册表项。若任一子目录无法读取或某个占位文件正在被占用无法释放，SyncD 会保留同步根注册供后续重试，绝不将读取失败误判为空目录（`INV-07`）。卸载 Nextcloud MyGo 时会先对所有按需目录执行完整的释放流程，确认零残留后再移除程序文件（[packaging.md](packaging.md#卸载)）。
+移除按需目录（`folders.remove` 或移除账户）时，SyncD 先卸载其引擎运行时，再建立不带按需下载回调的临时 Cloud Files 连接，通过目录句柄在不跟随联接点的前提下遍历子项：将已下载文件还原为普通本地文件，在本地删除仅在线占位文件（服务器副本完好保留），调用 `CfApiWrapper::unregisterSyncRoot` 注销同步根（绝不调用上游会误删共享外壳扩展类键的 `unregisterFolder`），并清理不再被任何同步根引用的 `Nextcloud-MyGo` 导航窗格注册表项。若本地目录在已挂载固定磁盘上早已被手动删除（或其 NTFS 同步根标签已在外部被移除），SyncD 会直接删除失效的 `SyncRootManager` 注册表键并释放未被引用的导航入口，确保移除干净无残留。若现有子目录无法读取或某个占位文件正在被占用无法释放，SyncD 会保留同步根注册供后续重试，绝不将读取失败误判为空目录（`INV-07`）。卸载 Nextcloud MyGo 时会先对所有按需目录执行完整的释放流程，确认零残留后再移除程序文件（[packaging.md](packaging.md#卸载)）。
 
 ## 验证
 

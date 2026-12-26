@@ -141,7 +141,8 @@ QJsonObject capabilities(bool available = true) {
 
 Control::Control(const QString &path, StartupMode mode, Startup *startup)
     : startup_(startup),
-      boot_(QUuid::createUuid().toString(QUuid::WithoutBraces)) {
+      boot_(QUuid::createUuid().toString(QUuid::WithoutBraces)),
+      navigationManaged_(startup != nullptr) {
   directory_ = QFileInfo(path).absolutePath();
   profileKey_ = QString::fromLatin1(
       QCryptographicHash::hash(QFileInfo(path).absolutePath().toUtf8(),

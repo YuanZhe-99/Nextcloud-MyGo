@@ -375,7 +375,8 @@ void EngineAdapter::connectOnDemand() {
       OnDemandRoot::Identity{s.binding.accountId, s.binding.folderId,
                              "Nextcloud MyGo - " +
                                  QFileInfo(s.binding.localPath).fileName()},
-      s.binding.localPath, s.binding.remotePath, s.account, s.journal.get());
+      s.binding.localPath, s.binding.remotePath, s.account, s.journal.get(),
+      !s.binding.convertExisting);
 }
 
 void EngineAdapter::closeRequests() {

@@ -288,6 +288,8 @@ bool Control::loginChanged(LoginFlow &flow) {
     });
     if (failed && cancellation != cancellations_.end())
       cancellations_.erase(cancellation);
+    if (flow.status() == "succeeded")
+      reconcileNavigation();
     return true;
   } catch (...) {
     return false;
@@ -676,6 +678,7 @@ void Control::finishRemoval(const QString &account, const QString &operation,
     std::erase_if(logins_, [&](const auto &item) {
       return item.second->accountId == account;
     });
+    reconcileNavigation();
   } catch (...) {
     receipt.insert("state", "failed");
     receipt.insert("error", error("CREDENTIALS_LOCKED"));

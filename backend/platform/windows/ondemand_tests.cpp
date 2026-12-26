@@ -249,6 +249,44 @@ void navigationTargets() {
           "folders of one base folder do not share exactly one entry");
 }
 
+/// userDword reads one HKCU REG_DWORD value, or 0 when missing.
+DWORD userDword(const QString &key, const wchar_t *name) {
+  DWORD value = 0;
+  DWORD bytes = sizeof(value);
+  if (RegGetValueW(HKEY_CURRENT_USER, reinterpret_cast<LPCWSTR>(key.utf16()),
+                   name, RRF_RT_REG_DWORD, nullptr, &value,
+                   &bytes) != ERROR_SUCCESS)
+    return 0;
+  return value;
+}
+
+/// existingTaggedNamespaces lists pre-existing Nextcloud-MyGo Explorer
+/// navigation entries on the host so tests prove they never disturb live user
+/// entries.
+QStringList existingTaggedNamespaces() {
+  QStringList out;
+  HKEY handle = nullptr;
+  const auto parent = namespaceKey.chopped(1);
+  if (RegOpenKeyExW(HKEY_CURRENT_USER, reinterpret_cast<LPCWSTR>(parent.utf16()),
+                    0, KEY_ENUMERATE_SUB_KEYS, &handle) != ERROR_SUCCESS)
+    return out;
+  const auto close = qScopeGuard([&] { RegCloseKey(handle); });
+  wchar_t name[256];
+  for (DWORD i = 0;; ++i) {
+    DWORD length = DWORD(sizeof(name) / sizeof(name[0]));
+    const auto result = RegEnumKeyExW(handle, i, name, &length, nullptr,
+                                      nullptr, nullptr, nullptr);
+    if (result == ERROR_NO_MORE_ITEMS)
+      break;
+    if (result != ERROR_SUCCESS)
+      continue;
+    const auto clsid = QString::fromWCharArray(name, int(length));
+    if (userValue(namespaceKey + clsid, L"ApplicationName") == "Nextcloud-MyGo")
+      out.append(clsid);
+  }
+  return out;
+}
+
 /// navigationEntry checks a root's Explorer navigation pane entry: the sync
 /// root record names the shared entry, and the HKCU entry opens its target
 /// under its title.
@@ -257,6 +295,8 @@ void navigationEntry(const OnDemandRoot::Identity &identity,
   const auto clsid = OnDemandRoot::navigationClsid(root, remote);
   const auto target = OnDemandRoot::navigationTarget(root, remote);
   const auto title = OnDemandRoot::navigationTitle(target);
+  const auto wantIcon =
+      QDir::toNativeSeparators(QCoreApplication::applicationFilePath()) + ",0";
   wchar_t recorded[64]{};
   DWORD bytes = sizeof(recorded) - sizeof(wchar_t);
   require(RegGetValueW(HKEY_LOCAL_MACHINE,
@@ -268,6 +308,10 @@ void navigationEntry(const OnDemandRoot::Identity &identity,
   for (const auto &prefix : {classKey, classWow64Key}) {
     require(userValue(prefix + clsid, nullptr) == title,
             "navigation entry has no title");
+    require(userValue(prefix + clsid + R"(\DefaultIcon)", nullptr) == wantIcon,
+            "navigation entry icon does not point to running executable");
+    require(userDword(prefix + clsid, L"System.IsPinnedToNameSpaceTree") == 1,
+            "navigation entry is not pinned");
     require(userValue(prefix + clsid + R"(\Instance\InitPropertyBag)",
                       L"TargetFolderPath") == target,
             "navigation entry does not open its target");
@@ -1098,6 +1142,226 @@ int main(int argc, char **argv) {
               "last shared root not unregistered");
       noNavigationEntry(clsid);
     }
+    step("navigation auto-detection, rebuild, full-file support and zero-account cleanup");
+    {
+      const auto preexisting = existingTaggedNamespaces();
+      const auto base = QDir::cleanPath(fixture.filePath("navbase"));
+      const auto fullDir = base + "/FullFolder";
+      const auto profile1 = QDir::cleanPath(fixture.filePath("profile1"));
+      const auto profile2 = QDir::cleanPath(fixture.filePath("profile2"));
+      const QString key1 = "profilekey00000000000001";
+      const QString key2 = "profilekey00000000000002";
+      const auto clsid = OnDemandRoot::navigationClsid(fullDir, "/FullFolder");
+      const auto orphanClsid =
+          QUuid::createUuid().toString(QUuid::WithBraces);
+      const auto cleanupNav = qScopeGuard([&] {
+        forgetNavigationEntry(clsid);
+        forgetNavigationEntry(orphanClsid);
+      });
+      require(QDir().mkpath(fullDir) && QDir().mkpath(profile1) &&
+                  QDir().mkpath(profile2),
+              "navigation reconciliation fixtures missing");
+      for (const auto &dir : {profile1, profile2}) {
+        QFile db(dir + "/control.sqlite");
+        require(db.open(QIODevice::WriteOnly) && db.write("fixture") == 7,
+                "profile db fixture missing");
+      }
+      const auto target = OnDemandRoot::navigationTarget(fullDir, "/FullFolder");
+      const auto title = OnDemandRoot::navigationTitle(target);
+      const auto wantExe =
+          QDir::toNativeSeparators(QCoreApplication::applicationFilePath());
+      const auto wantIcon = wantExe + ",0";
+      const QList<OnDemandRoot::NavigationFolder> folders{
+          {identity.account,
+           QUuid::createUuid().toString(QUuid::WithoutBraces),
+           "Nextcloud MyGo - FullFolder", fullDir, "/FullFolder", false}};
+      const auto assertHealthy = [&] {
+        for (const auto &prefix : {classKey, classWow64Key}) {
+          require(userValue(prefix + clsid, nullptr) == title,
+                  "reconciled title missing");
+          require(userValue(prefix + clsid + R"(\DefaultIcon)", nullptr) ==
+                      wantIcon,
+                  "reconciled DefaultIcon wrong");
+          require(userDword(prefix + clsid,
+                            L"System.IsPinnedToNameSpaceTree") == 1,
+                  "reconciled entry unpinned");
+          require(userValue(prefix + clsid + R"(\Instance\InitPropertyBag)",
+                            L"TargetFolderPath") == target,
+                  "reconciled TargetFolderPath wrong");
+          require(userValue(prefix + clsid, L"ApplicationName") ==
+                      "Nextcloud-MyGo",
+                  "reconciled entry untagged");
+        }
+        require(userValue(namespaceKey + clsid, nullptr) == title &&
+                    userValue(namespaceKey + clsid, L"ApplicationName") ==
+                        "Nextcloud-MyGo",
+                "reconciled NameSpace key missing");
+        require(userDword(hiddenIconsKey,
+                          reinterpret_cast<const wchar_t *>(clsid.utf16())) ==
+                    1,
+                "reconciled desktop hide value missing");
+      };
+
+      require(OnDemandRoot::reconcileNavigation(key1, profile1, folders),
+              "full-file folder navigation entry was not created");
+      assertHealthy();
+      require(!OnDemandRoot::reconcileNavigation(key1, profile1, folders),
+              "healthy navigation entry triggered redundant rewrite");
+
+      // 1) Deleted Explorer\Desktop\NameSpace\{clsid}
+      require(RegDeleteTreeW(HKEY_CURRENT_USER,
+                             reinterpret_cast<LPCWSTR>(
+                                 (namespaceKey + clsid).utf16())) ==
+                  ERROR_SUCCESS,
+              "could not delete NameSpace fixture");
+      require(OnDemandRoot::reconcileNavigation(key1, profile1, folders),
+              "deleted NameSpace key was not detected and rebuilt");
+      assertHealthy();
+
+      // 2) Unpinned (System.IsPinnedToNameSpaceTree = 0)
+      const DWORD zero = 0;
+      require(RegSetKeyValueW(
+                  HKEY_CURRENT_USER,
+                  reinterpret_cast<LPCWSTR>((classKey + clsid).utf16()),
+                  L"System.IsPinnedToNameSpaceTree", REG_DWORD, &zero,
+                  sizeof(zero)) == ERROR_SUCCESS,
+              "could not unpin fixture");
+      require(OnDemandRoot::reconcileNavigation(key1, profile1, folders),
+              "unpinned navigation entry was not detected and rebuilt");
+      assertHealthy();
+
+      // 3) Stale old-version DefaultIcon
+      const wchar_t staleIcon[] =
+          LR"(C:\removed\versions\0.1.0\nextcloud-mygo-syncd.exe,0)";
+      require(RegSetKeyValueW(
+                  HKEY_CURRENT_USER,
+                  reinterpret_cast<LPCWSTR>(
+                      (classKey + clsid + R"(\DefaultIcon)").utf16()),
+                  nullptr, REG_SZ, staleIcon, sizeof(staleIcon)) ==
+                  ERROR_SUCCESS,
+              "could not write stale icon fixture");
+      require(OnDemandRoot::reconcileNavigation(key1, profile1, folders),
+              "stale DefaultIcon was not detected and rebuilt");
+      assertHealthy();
+
+      // 4) Missing TargetFolderPath in Wow6432Node view
+      require(RegDeleteKeyValueW(
+                  HKEY_CURRENT_USER,
+                  reinterpret_cast<LPCWSTR>(
+                      (classWow64Key + clsid + R"(\Instance\InitPropertyBag)")
+                          .utf16()),
+                  L"TargetFolderPath") == ERROR_SUCCESS,
+              "could not remove Wow6432Node TargetFolderPath fixture");
+      require(OnDemandRoot::reconcileNavigation(key1, profile1, folders),
+              "damaged Wow6432Node entry was not detected and rebuilt");
+      assertHealthy();
+
+      // Multi-profile ownership and zero-account unregistration:
+      require(OnDemandRoot::reconcileNavigation(key2, profile2, folders),
+              "second profile did not register ownership");
+      // Profile 1 drops to 0 accounts: entry stays while profile 2 lives.
+      require(!OnDemandRoot::reconcileNavigation(key1, profile1, {}),
+              "zero-account profile removed entry owned by another live profile");
+      assertHealthy();
+      // Plant an unowned legacy Nextcloud-MyGo entry and expire profile 2.
+      plantEntry(orphanClsid);
+      require(QFile::remove(profile2 + "/control.sqlite"),
+              "could not remove profile2 db fixture");
+      require(OnDemandRoot::reconcileNavigation(key1, profile1, {}),
+              "zero-account reconcile did not unregister unowned entries");
+      noNavigationEntry(clsid);
+      noNavigationEntry(orphanClsid);
+      require(!OnDemandRoot::reconcileNavigation(key1, profile1, {}),
+              "second zero-account reconcile reported changes");
+      for (const auto &live : preexisting)
+        require(hasUserKey(namespaceKey + live),
+                "reconcile removed a pre-existing live host navigation entry");
+    }
+
+    step("unregister cleans up SyncRootManager and navigation after local folder deletion");
+    {
+      const auto goneRoot = QDir::cleanPath(fixture.filePath("gone-root"));
+      const OnDemandRoot::Identity goneId{
+          identity.account, QUuid::createUuid().toString(QUuid::WithoutBraces),
+          "Nextcloud MyGo - gone-root"};
+      const auto clsid = OnDemandRoot::navigationClsid(goneRoot, "/");
+      const auto cleanupGone = qScopeGuard([&] {
+        RegDeleteTreeW(HKEY_LOCAL_MACHINE,
+                       reinterpret_cast<LPCWSTR>(syncRootKey(goneId).utf16()));
+        forgetNavigationEntry(clsid);
+      });
+      require(QDir().mkpath(goneRoot), "gone root fixture missing");
+      OCC::SyncJournalDb goneJournal(fixture.filePath("gone.db"));
+      {
+        OnDemandRoot connected(goneId, goneRoot, "/", account, &goneJournal);
+        require(hasKey(syncRootKey(goneId)), "gone root not registered");
+        navigationEntry(goneId, goneRoot, "/");
+      }
+      require(QDir(goneRoot).removeRecursively() && !QFileInfo::exists(goneRoot),
+              "could not delete local root before unregister");
+      require(OnDemandRoot::unregister(goneRoot, goneId).isEmpty(),
+              "unregister failed on deleted local folder");
+      require(!hasKey(syncRootKey(goneId)),
+              "deleted local folder left SyncRootManager key behind");
+      noNavigationEntry(clsid);
+    }
+
+    step("known on-demand folder self-heals after SyncRootManager key loss");
+    {
+      const auto healRoot = QDir::cleanPath(fixture.filePath("heal-root"));
+      const auto healSub = healRoot + "/sub";
+      const OnDemandRoot::Identity healId{
+          identity.account, QUuid::createUuid().toString(QUuid::WithoutBraces),
+          "Nextcloud MyGo - heal-root"};
+      auto otherId = healId;
+      otherId.folder = QUuid::createUuid().toString(QUuid::WithoutBraces);
+      const auto clsid = OnDemandRoot::navigationClsid(healRoot, "/");
+      const auto cleanupHeal = qScopeGuard([&] {
+        if (underSyncRoot(healRoot))
+          OnDemandRoot::unregister(healRoot, healId);
+        RegDeleteTreeW(HKEY_LOCAL_MACHINE,
+                       reinterpret_cast<LPCWSTR>(syncRootKey(healId).utf16()));
+        forgetNavigationEntry(clsid);
+      });
+      require(QDir().mkpath(healSub), "heal root fixture missing");
+      OCC::SyncJournalDb healJournal(fixture.filePath("heal.db"));
+      {
+        OnDemandRoot initial(healId, healRoot, "/", account, &healJournal);
+        require(hasKey(syncRootKey(healId)), "heal root not registered");
+      }
+      // Simulate a Windows OS upgrade wiping SyncRootManager while NTFS keeps
+      // the Nextcloud-MyGo Cloud Files sync-root tag on healRoot.
+      require(RegDeleteTreeW(
+                  HKEY_LOCAL_MACHINE,
+                  reinterpret_cast<LPCWSTR>(syncRootKey(healId).utf16())) ==
+                  ERROR_SUCCESS,
+              "could not wipe SyncRootManager fixture key");
+      forgetNavigationEntry(clsid);
+      require(!hasKey(syncRootKey(healId)) && underSyncRoot(healRoot),
+              "SyncRootManager wipe fixture did not leave NTFS root intact");
+      require(OnDemandRoot::ownershipError(healRoot, healId, false) ==
+                  "FOLDER_OWNED",
+              "new/converting check adopted an unregistered sync root");
+      require(OnDemandRoot::ownershipError(healSub, healId, true) ==
+                  "FOLDER_OWNED",
+              "nested child inside unregistered root was accepted");
+      require(OnDemandRoot::ownershipError(healRoot, healId, true).isEmpty(),
+              "known on-demand root was not recognized for self-healing");
+      {
+        OnDemandRoot healed(healId, healRoot, "/", account, &healJournal, true);
+        require(hasKey(syncRootKey(healId)),
+                "self-healing did not rebuild SyncRootManager key");
+        navigationEntry(healId, healRoot, "/");
+        require(OnDemandRoot::ownershipError(healRoot, otherId, true) ==
+                    "FOLDER_OWNED",
+                "another folder ID adopted a SyncRootManager-claimed root");
+      }
+      require(OnDemandRoot::unregister(healRoot, healId).isEmpty(),
+              "healed root could not be unregistered");
+      require(!hasKey(syncRootKey(healId)), "healed root left registry key");
+      noNavigationEntry(clsid);
+    }
+
     conversionCase(fixture.path(), account);
     std::fprintf(stderr, "PASS ondemand contracts %lld ms\n",
                  static_cast<long long>(total.elapsed()));

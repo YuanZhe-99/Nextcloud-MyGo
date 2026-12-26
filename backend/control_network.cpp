@@ -226,6 +226,12 @@ void Control::startNetwork() {
   QObject::connect(&network_->timer, &QTimer::timeout, &networkTasks_,
                    [this] { evaluateNetwork(); });
   network_->timer.start();
+  if (startup_) {
+    network_->navigationTimer.setInterval(60000);
+    QObject::connect(&network_->navigationTimer, &QTimer::timeout,
+                     &networkTasks_, [this] { reconcileNavigation(); });
+    network_->navigationTimer.start();
+  }
 #endif
 }
 
@@ -380,6 +386,7 @@ void Control::networkChanged(bool online) {
     for (auto &[id, node] : state.nodes)
       node.next = now;
   }
+  reconcileNavigation();
 }
 
 void Control::refreshNetwork(const QString &account) {

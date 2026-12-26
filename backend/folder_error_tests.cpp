@@ -146,6 +146,11 @@ struct NetworkTestAccess {
                 "RAISE(ABORT,'owned persistence fault'); END"))
       throw std::runtime_error("folder persistence fault unavailable");
   }
+  /// reconcileNavigation opts this fixture Control into Explorer navigation
+  /// management and runs one immediate reconciliation pass.
+  static bool reconcileNavigation(Control &control) {
+    return control.reconcileNavigation(true);
+  }
 };
 #endif
 
@@ -646,6 +651,119 @@ void conversionStates(const QString &name) {
   }
 #endif
 }
+/// navigationLifecycle exercises Control's Windows File Explorer navigation
+/// pane registration for a full-file folder, automatic rebuild after deletion,
+/// and automatic unregistration when the last account is removed.
+/// Side effects: creates and deletes one unique temporary HKCU CLSID under
+/// Explorer\Desktop\NameSpace and Software\Classes\CLSID, cleaned up via
+/// qScopeGuard on any exit.
+void navigationLifecycle() {
+#ifndef _WIN32
+  std::printf("SKIP navigation lifecycle: Windows-only\n");
+  return;
+#else
+  QTemporaryDir profile, base;
+  require(profile.isValid() && base.isValid(),
+          "navigation lifecycle fixture missing");
+  const auto work = QDir::cleanPath(base.filePath("Work"));
+  require(QDir().mkpath(work), "navigation lifecycle folder missing");
+  const auto clsid = OnDemandRoot::navigationClsid(work, "/Work");
+  const QString classKey = R"(Software\Classes\CLSID\)" + clsid;
+  const QString classWow64Key = R"(Software\Classes\Wow6432Node\CLSID\)" + clsid;
+  const QString namespaceKey =
+      R"(Software\Microsoft\Windows\CurrentVersion\Explorer\Desktop\NameSpace\)" +
+      clsid;
+  const QString hiddenIconsKey =
+      R"(Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\NewStartPanel)";
+  const auto hasKey = [](const QString &key) {
+    HKEY handle = nullptr;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, reinterpret_cast<LPCWSTR>(key.utf16()),
+                      0, KEY_READ, &handle) != ERROR_SUCCESS)
+      return false;
+    RegCloseKey(handle);
+    return true;
+  };
+  const auto cleanup = qScopeGuard([&] {
+    for (const auto &key : {classKey, classWow64Key, namespaceKey})
+      RegDeleteTreeW(HKEY_CURRENT_USER, reinterpret_cast<LPCWSTR>(key.utf16()));
+    RegDeleteKeyValueW(HKEY_CURRENT_USER,
+                       reinterpret_cast<LPCWSTR>(hiddenIconsKey.utf16()),
+                       reinterpret_cast<LPCWSTR>(clsid.utf16()));
+  });
+  Control control(profile.filePath("control.sqlite"));
+  const auto account = QUuid::createUuid().toString(QUuid::WithoutBraces);
+  const auto folder = QUuid::createUuid().toString(QUuid::WithoutBraces);
+  NetworkTestAccess::quiet(control);
+  {
+    QSqlQuery q(NetworkTestAccess::db(control));
+    q.prepare("INSERT INTO accounts(id,session_id,operation_id,endpoint_id,"
+              "base_url,login_name,uid,credential_ref,state) "
+              "VALUES(?,?,?,?,'https://fixture.example.invalid/','fixture-login',"
+              "'fixture-uid',?,'ready')");
+    for (const auto &value :
+         {account, account, account, account,
+          NetworkTestAccess::credential(control, account)})
+      q.addBindValue(value);
+    require(q.exec(), "navigation lifecycle account fixture failed");
+    q.prepare("INSERT INTO folders(id,account_id,local_path,remote_path,"
+              "local_identity,remote_identity,journal_path,mode) "
+              "VALUES(?,?,?,'/Work',?,'fixture-work',?,'full')");
+    for (const auto &value :
+         {folder, account, work, RootLease(work).identity(),
+          profile.filePath("journals/" + folder + ".sqlite")})
+      q.addBindValue(value);
+    require(q.exec(), "navigation lifecycle folder fixture failed");
+  }
+  NetworkTestAccess::pump(control);
+  require(NetworkTestAccess::reconcileNavigation(control),
+          "Control did not register Explorer navigation entry for full folder");
+  require(hasKey(classKey) && hasKey(classWow64Key) && hasKey(namespaceKey),
+          "Control navigation entry keys missing");
+  require(!NetworkTestAccess::reconcileNavigation(control),
+          "Control rewrote an already healthy navigation entry");
+  require(RegDeleteTreeW(HKEY_CURRENT_USER,
+                         reinterpret_cast<LPCWSTR>(namespaceKey.utf16())) ==
+              ERROR_SUCCESS,
+          "could not remove NameSpace fixture key");
+  require(NetworkTestAccess::reconcileNavigation(control),
+          "Control did not rebuild deleted NameSpace key");
+  require(hasKey(namespaceKey), "rebuilt NameSpace key missing");
+
+  bool negotiated = true, subscribed = false;
+  const auto call = [&](const QString &method, const QJsonObject &params) {
+    auto withKey = params;
+    withKey.insert("operationKey",
+                   QUuid::createUuid().toString(QUuid::WithoutBraces));
+    withKey.insert("expectedRevision", control.projection().value("revision"));
+    return control
+        .dispatch(QJsonObject{{"jsonrpc", "2.0"},
+                              {"id", 1},
+                              {"method", method},
+                              {"params", withKey}},
+                  negotiated, subscribed)
+        .toObject();
+  };
+  const auto accepted = call("accounts.remove", {{"accountId", account}});
+  const auto operation =
+      accepted.value("result").toObject().value("operationId").toString();
+  require(!operation.isEmpty(), "accounts.remove was refused");
+  QJsonObject receipt;
+  QElapsedTimer clock;
+  clock.start();
+  while (clock.elapsed() < 30000) {
+    QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+    receipt = call("operations.get", {{"operationId", operation}})
+                  .value("result")
+                  .toObject();
+    if (receipt.value("state") != "running")
+      break;
+  }
+  require(receipt.value("state") == "succeeded",
+          "accounts.remove did not complete");
+  require(!hasKey(classKey) && !hasKey(classWow64Key) && !hasKey(namespaceKey),
+          "removing last account did not unregister Explorer navigation entry");
+#endif
+}
 #endif
 } // namespace
 
@@ -688,6 +806,7 @@ int main(int argc, char **argv) {
     run(qPrintable(QStringLiteral("conversion: %1").arg(name)),
         [name] { conversionStates(name); });
   run("availability", [] { availabilityChanges(); });
+  run("navigation lifecycle", [] { navigationLifecycle(); });
   return failures ? 1 : 0;
 #endif
 }

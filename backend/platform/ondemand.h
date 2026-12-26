@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 #include <QDeadlineTimer>
+#include <QList>
 #include <QSharedPointer>
 #include <QString>
 
@@ -26,6 +27,12 @@ public:
   struct Identity {
     QString account, folder, name;
   };
+  /// NavigationFolder describes one mapped folder of a ready account for File
+  /// Explorer navigation-pane and sync-root reconciliation.
+  struct NavigationFolder {
+    QString account, folder, name, localPath, remotePath;
+    bool onDemand = false;
+  };
   /// provider is the Cloud Files provider name of this product.
   static constexpr auto provider = "Nextcloud-MyGo";
   /// available reports whether on-demand folders can work here: upstream's
@@ -41,16 +48,19 @@ public:
   /// OnDemandRoot registers (or updates) and connects the sync root of a
   /// leased local folder.
   /// Inputs: localPath is the canonical root; remotePath the mapped collection;
-  /// account and journal belong to the caller's binding and outlive this root.
-  /// Side effects: writes the current user's sync root registration and the
-  /// shared Explorer navigation pane entry it names (navigationClsid,
-  /// rewritten each time; when a first registration throws, the entry stays
-  /// only if another root names it); removes the folder's 0.1.1 entry.
+  /// account and journal belong to the caller's binding and outlive this root;
+  /// recoverKnown permits rebuilding a missing SyncRootManager registry entry
+  /// for an already-configured on-demand folder whose NTFS sync-root identity
+  /// still belongs to this provider and exact directory.
+  /// Side effects: writes the current user's sync root registration and ensures
+  /// the shared Explorer navigation pane entry it names (navigationClsid; when
+  /// a first registration throws, the entry stays only if another root names
+  /// it); removes the folder's 0.1.1 entry.
   /// Notes: throws FOLDER_OWNED when the folder belongs to another provider or
   /// another folder, UNSUPPORTED_FOLDER_MODE when Cloud Files is unavailable.
   OnDemandRoot(const Identity &identity, const QString &localPath,
                const QString &remotePath, const OCC::AccountPtr &account,
-               OCC::SyncJournalDb *journal);
+               OCC::SyncJournalDb *journal, bool recoverKnown = false);
   /// ~OnDemandRoot disconnects the sync root. Notes: the owner must have closed
   /// it and waited until it is not busy; the registration stays.
   ~OnDemandRoot();
@@ -113,11 +123,15 @@ public:
                              const QDeadlineTimer &budget);
   /// ownershipError checks that a local folder is no sync root, and inside
   /// none, except this folder's own registration.
+  /// Inputs: recoverKnown permits rebuilding a missing SyncRootManager entry
+  /// when NTFS still identifies localPath itself (SyncRootFileId) as a
+  /// Nextcloud-MyGo root and no other SyncRootManager entry claims it.
   /// Returns: empty when the folder may be used; FOLDER_OWNED when a sync root
   /// that is not this folder's covers it; UNSUPPORTED_FOLDER_MODE when Cloud
   /// Files cannot answer (ownershipReason).
   static QString ownershipError(const QString &localPath,
-                                const Identity &identity);
+                                const Identity &identity,
+                                bool recoverKnown = false);
   /// conversionError checks, without side effects or network, whether an
   /// existing full-file folder may become this folder's on-demand root.
   /// Returns: empty when it may; UNSUPPORTED_FOLDER_MODE when on-demand is not
@@ -126,9 +140,9 @@ public:
   static QString conversionError(const QString &localPath,
                                  const Identity &identity);
   /// navigationTarget is the folder the Explorer navigation pane entry of an
-  /// on-demand root opens: the folder that holds it (setup puts every folder
-  /// of an account below one base folder), or the root itself when it maps
-  /// the whole account or its parent is a drive root.
+  /// on-demand or full-file root opens: the folder that holds it (setup puts
+  /// every folder of an account below one base folder), or the root itself
+  /// when it maps the whole account or its parent is a drive root.
   /// Returns: a cleaned path with native separators.
   static QString navigationTarget(const QString &localPath,
                                   const QString &remotePath);
@@ -140,6 +154,24 @@ public:
   /// navigationTitle is the entry's name: "Nextcloud MyGo", followed by
   /// " - <target folder name>" unless that name is "Nextcloud".
   static QString navigationTitle(const QString &target);
+  /// reconcileNavigation checks and repairs this profile's File Explorer
+  /// navigation pane entries (for both on-demand and full-file folders) and
+  /// removes entries no live profile or sync root still uses, including when
+  /// no accounts remain.
+  /// Inputs: profileKey and profileDirectory identify the calling SyncD
+  /// profile (empty in standalone unit fixtures); folders lists all mapped
+  /// folders of ready accounts; iconExecutable overrides the icon binary path
+  /// when non-empty (defaults to the running SyncD executable).
+  /// Returns: true when any registry key or value was created, repaired or
+  /// removed.
+  /// Side effects: updates HKCU Explorer NameSpace/CLSID keys, repairs missing
+  /// SyncRootManager shell values for active on-demand folders, prunes dead
+  /// SyncRootManager ghost keys on mounted fixed drives, and notifies
+  /// Explorer via SHChangeNotify only when a change occurred.
+  static bool reconcileNavigation(const QString &profileKey,
+                                  const QString &profileDirectory,
+                                  const QList<NavigationFolder> &folders,
+                                  const QString &iconExecutable = {});
   /// ownershipReason classifies a CfGetSyncRootInfoByPath answer.
   /// Inputs: queried is its HRESULT; running is cloudFilesRunning(); provider
   /// and ownRecord describe the root found when it succeeded.
@@ -153,9 +185,12 @@ public:
   /// unregister ends this folder's registration after its root was destroyed.
   /// Side effects: files whose content is on disk become ordinary files again;
   /// online-only placeholders, which nothing could open without the provider,
-  /// are deleted; the journal and other local content stay. The navigation
-  /// pane entry goes with the last registration that names it (checked also
-  /// when no registration was left), and so does the folder's 0.1.1 entry.
+  /// are deleted; the journal and other local content stay. When localPath was
+  /// already deleted on a present fixed drive (or its NTFS sync-root tag is
+  /// already gone), the stale SyncRootManager key is removed directly. The
+  /// navigation pane entry goes with the last registration that names it
+  /// (checked also when no registration was left), and so does the folder's
+  /// 0.1.1 entry.
   /// Notes: a failed local release keeps the registration for retry (INV-07).
   /// Returns: empty on success, otherwise a sanitized reason code.
   static QString unregister(const QString &localPath, const Identity &identity);

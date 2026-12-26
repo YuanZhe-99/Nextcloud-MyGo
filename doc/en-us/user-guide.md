@@ -44,7 +44,7 @@ When no account is configured yet (or when you click **+** › **Add an account*
 
 ### Windows On-Demand Files & Availability
 
-On Windows 11, on-demand folders register with Windows Cloud Files and add a **Nextcloud MyGo** shortcut to the File Explorer navigation pane:
+On Windows 11, synced folders (both on-demand and full-file) add a **Nextcloud MyGo** shortcut to the File Explorer navigation pane that repairs itself automatically if removed or unpinned and unregisters automatically when all accounts or folders are removed; on-demand folders additionally register with Windows Cloud Files:
 
 - **In the app** (`Folders` tab › folder `⋯` menu):
   - **On demand**: Keeps already downloaded files locally while newly synced remote files arrive as online-only placeholders.

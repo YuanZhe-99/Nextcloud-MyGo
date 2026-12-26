@@ -1,5 +1,12 @@
 # Version history
 
+## 0.3.3
+
+- On Windows 11, Nextcloud MyGo automatically checks and repairs its File Explorer navigation pane shortcut for both on-demand and full-file folders (at startup, after folder or account changes, on wake from sleep, and every 60 seconds in the background), notifies Explorer when repaired, and automatically unregisters the shortcut when all accounts or synced folders are removed.
+- Configured on-demand folders automatically restore missing Windows `SyncRootManager` registry entries if cleared by an OS update while NTFS retains the folder's sync-root identity, and removing an on-demand folder or account whose local directory was already deleted cleans up its OS registrations cleanly.
+- Updated MyGo to v1.0.0-beta.17 and MyGo-UI to v0.2.0.
+- Checked, unchanged — Go 1.27.5, Nextcloud Desktop v35.0.7 (23 patches), Nextcloud Server 35.0.4 and 34.0.7, protocol 1.13 and Control schema 13.
+
 ## 0.3.2
 
 - Nextcloud MyGo writes less to disk while folders are up to date. Background checks still run on the same schedule. The interface shows the latest successful check without saving a new database event for every idle poll.

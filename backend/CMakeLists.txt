@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.30)
-project(NextcloudMyGoSyncD VERSION 0.3.2 LANGUAGES CXX)
+project(NextcloudMyGoSyncD VERSION 0.3.3 LANGUAGES CXX)
 if(WIN32)
   enable_language(RC)
 endif()
@@ -19,7 +19,7 @@ if(WIN32)
     credentials_windows.cpp root_windows.cpp watcher_windows.cpp
     network_windows.cpp)
   target_link_libraries(syncd_core PUBLIC
-    Qt6::Core Qt6::Sql Qt6::Network advapi32 cldapi iphlpapi user32 ws2_32)
+    Qt6::Core Qt6::Sql Qt6::Network advapi32 cldapi iphlpapi shell32 user32 ws2_32)
 elseif(APPLE)
   target_sources(syncd_core PRIVATE
     credentials_darwin.cpp root_darwin.cpp watcher_darwin.cpp
@@ -270,6 +270,11 @@ foreach(test SyncDDurableConstraintContracts SyncDEndpointContracts
              SyncDReauthenticationContracts SyncDConnectedStartupContracts)
   if(TEST ${test})
     set_tests_properties(${test} PROPERTIES RESOURCE_LOCK credential-store)
+  endif()
+endforeach()
+foreach(test SyncDFolderErrorContracts SyncDOnDemandContracts)
+  if(TEST ${test})
+    set_property(TEST ${test} APPEND PROPERTY RESOURCE_LOCK explorer-navigation)
   endif()
 endforeach()
 

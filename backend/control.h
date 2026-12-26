@@ -221,6 +221,7 @@ private:
   struct NetworkState {
     QElapsedTimer clock;
     QTimer timer;
+    QTimer navigationTimer;
     std::unique_ptr<NetworkMonitor> monitor;
     std::map<QString, NetworkAccount> accounts;
     quint64 generation = 0;
@@ -417,6 +418,17 @@ private:
   /// otherwise, before any change); a folder whose conversion is '' (added as
   /// full) or 'converted' is never touched.
   void attachFolder(const QString &id);
+  /// reconcileNavigation checks and repairs this profile's Windows File
+  /// Explorer navigation pane entries (for both on-demand and full-file
+  /// folders) and unregisters unused entries when no accounts or folders
+  /// remain.
+  /// Inputs: force enables management on test Control instances created
+  /// without Startup.
+  /// Returns: true when any registry key or value was created, repaired or
+  /// removed.
+  /// Notes: runs strictly on the control thread (INV-10); waits while an
+  /// account is mid-removal before pruning zero-account entries.
+  bool reconcileNavigation(bool force = false);
   /// publishState commits a new snapshot event without a configuration edit.
   void publishState();
   /// publishProgress notifies live pipe subscribers of transient runtime
@@ -473,6 +485,7 @@ private:
   std::map<QString, Inspection> inspections_;
   QString directory_, shutdownOperation_;
   bool dispatching_ = false;
+  bool navigationManaged_ = false;
   // The update safe point being held, if any (in memory: a new start is the
   // new version).
   QString updateOperation_;
