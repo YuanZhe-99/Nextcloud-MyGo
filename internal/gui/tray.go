@@ -11,6 +11,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	sharedtray "github.com/YuanZhe-99/MyGo-UI/tray"
 	"github.com/YuanZhe-99/Nextcloud-MyGo/internal/syncd"
 	L "github.com/YuanZhe-99/Nextcloud-MyGo/locales"
 )
@@ -25,6 +26,8 @@ type Tray struct {
 	app        *App
 	tray       *mygo.Tray
 	flyout     *mygo.Window
+	router     *sharedtray.ClickRouter
+	menu       *mygo.Menu
 	icons      trayIconSet
 	state      overall
 	frame      int
@@ -59,7 +62,11 @@ func (a *App) NewTray() *Tray {
 		return nil
 	}
 	tr := &Tray{app: a, tray: t, icons: initSet}
-	t.OnClick(tr.toggleFlyout)
+	tr.router = sharedtray.NewClickRouter(tr.openFlyout, a.hideFlyout, a.Focus, func() bool {
+		return tr.flyout != nil && tr.flyout.IsVisible()
+	})
+	t.OnClick(tr.router.Click)
+	t.OnRightClick(tr.openMenu)
 	t.OnAppearanceChange(func() { tr.refresh() })
 	tr.offLocale = mygo.App.OnLocaleChanged(func(string) { tr.refresh() })
 	a.tray = tr
@@ -105,7 +112,7 @@ func (t *Tray) refresh() {
 	}
 	t.last = key
 	t.tray.SetToolTip("Nextcloud MyGo: " + o.word())
-	t.tray.SetMenu(mygo.NewMenu([]*mygo.MenuItem{
+	t.menu = mygo.NewMenu([]*mygo.MenuItem{
 		{Label: o.word(), Disabled: true},
 		mygo.Separator(),
 		{Label: L.TrayOpen(), Click: func(*mygo.MenuItem, *mygo.Window) { a.Focus() }},
@@ -115,7 +122,17 @@ func (t *Tray) refresh() {
 		{Label: L.NavSettings(), Click: func(*mygo.MenuItem, *mygo.Window) { a.openSettings(spGeneral); a.changed(); a.Focus() }},
 		{Label: L.TrayCloseWindow(), Click: func(*mygo.MenuItem, *mygo.Window) { a.QuitWindow() }},
 		{Label: L.TrayQuitStop(), Click: func(*mygo.MenuItem, *mygo.Window) { a.QuitAndStop() }},
-	}))
+	})
+}
+
+// openMenu attaches the native menu for this click only. A permanently
+// attached menu can take the primary click away from the status flyout.
+func (t *Tray) openMenu() {
+	t.router.RightClick()
+	t.refresh()
+	t.tray.SetMenu(t.menu)
+	defer t.tray.SetMenu(nil)
+	t.tray.PopUpMenu()
 }
 
 // startSpin begins advancing the syncing badge frame while syncing is active.
@@ -161,6 +178,7 @@ func (t *Tray) stopSpin() {
 // stop ends tray background timers during shutdown.
 func (t *Tray) stop() {
 	if t != nil {
+		t.router.Cancel()
 		t.stopSpin()
 		if t.offLocale != nil {
 			t.offLocale()
@@ -169,12 +187,8 @@ func (t *Tray) stop() {
 	}
 }
 
-// toggleFlyout opens the flyout by the icon, or closes it.
-func (t *Tray) toggleFlyout() {
-	if t.flyout != nil && t.flyout.IsVisible() {
-		t.flyout.Hide()
-		return
-	}
+// openFlyout opens the status panel after the single-click delay.
+func (t *Tray) openFlyout() {
 	if t.flyout == nil {
 		t.flyout = mygo.NewFlyout(mygo.FlyoutOptions{Tray: t.tray, Width: 380, Height: 560, Content: ui.View(t.app.flyoutView)})
 	}

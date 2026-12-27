@@ -1,11 +1,34 @@
 package gui
 
 import (
+	"testing"
+	"time"
+
+	sharedtray "github.com/YuanZhe-99/MyGo-UI/tray"
 	L "github.com/YuanZhe-99/Nextcloud-MyGo/locales"
 	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
-	"testing"
 )
+
+// TestTrayDismissal cancels a pending flyout on shutdown, including when
+// its timer callback is already waiting to run on the main thread (INV-11).
+func TestTrayDismissal(t *testing.T) {
+	opened := false
+	var fire func()
+	tr := &Tray{router: sharedtray.NewScheduledRouter(func() { opened = true }, func() { opened = false }, func() {}, func() bool { return opened }, time.Now, func(_ time.Duration, f func()) func() {
+		fire = f
+		return nil
+	})}
+	tr.router.Click()
+	tr.stop()
+	if fire == nil {
+		t.Fatal("single click did not schedule the flyout")
+	}
+	fire()
+	if opened {
+		t.Fatal("delayed callback opened a window after shutdown")
+	}
+}
 
 // TestFlyoutActionsFit checks the full button bounds, including translated text and focus padding.
 func TestFlyoutActionsFit(t *testing.T) {

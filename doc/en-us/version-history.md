@@ -5,6 +5,7 @@
 - Added Traditional Chinese and Japanese to the desktop app and Windows installer alongside English and Simplified Chinese. The app can follow the system language.
 - Keep Settings open on outside clicks. Search the directory in compact windows. The tray puts the main window action on its own line, with sync actions and quitting shown separately. Account and folder views highlight sync problems and actions that require review.
 - Updated MyGo-UI to `v0.3.0`. Checked Go `1.27.5`, MyGo `v1.0.0-beta.17`, Nextcloud Desktop `v35.0.7`, Nextcloud Server `35.0.4` and `34.0.7`. Protocol 1.13 and Control schema 13 are unchanged.
+- Single-click the tray icon for status, double-click for the main window and right-click for the menu.
 
 ## 0.3.3
 
