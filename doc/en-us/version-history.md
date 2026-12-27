@@ -1,5 +1,10 @@
 # Version history
 
+## 0.3.5
+
+- Fixed an issue where hovering over Maximize after closing Settings could stop showing Windows Snap Layouts.
+- Updated MyGo-UI to `v0.3.1`. Checked Go `1.27.5`, MyGo `v1.0.0-beta.17`, Nextcloud Desktop `v35.0.7` and Nextcloud Server `35.0.4` / `34.0.7`.
+
 ## 0.3.4
 
 - Added Traditional Chinese and Japanese to the desktop app and Windows installer alongside English and Simplified Chinese. The app can follow the system language.

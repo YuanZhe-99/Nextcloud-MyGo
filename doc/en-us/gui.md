@@ -27,7 +27,7 @@ By default the UI connects to (or starts) its paired `nextcloud-mygo-syncd` exec
 
 ### Window
 
-- **Frameless desktop chrome**: Uses `chrome.WindowOptions` (`MyGo-UI`) without a standard OS title bar, placing navigation and one rounded content pane (8 pt outer margin) directly onto native window materials (Mica on Windows 11, sidebar vibrancy on macOS). The pane header serves as the draggable title bar, holding the page icon or account avatar, title and subtitle, status badge, primary actions, and (on Windows) custom Minimize, Maximize/Snap-Layouts, and Close buttons (`chrome.WindowButtons`).
+- **Frameless desktop chrome**: Uses `chrome.WindowOptions` (`MyGo-UI`) without a standard OS title bar, placing navigation and one rounded content pane (8 pt outer margin) directly onto native window materials (Mica on Windows 11, sidebar vibrancy on macOS). The pane header serves as the draggable title bar, holding the page icon or account avatar, title and subtitle, status badge, primary actions, and (on Windows) custom Minimize, Maximize/Snap-Layouts, and Close buttons (`chrome.WindowButtons`). The current window’s maximize button regains the Windows Snap region when Settings closes.
 - **Platform corner geometry & traffic lights**: Content panes use a 4 pt radius on Windows and 14 pt on macOS (`chrome.PaneCorner`). On macOS, native AppKit traffic-light controls remain visible and align vertically with the top header controls (`chrome.TitleBarMetrics`). Neutral surfaces use a zinc palette paired with the OS accent color, semantic state colors (green, amber, red), and Lucide icons.
 
 ### Sidebar

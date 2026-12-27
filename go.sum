@@ -1,7 +1,7 @@
 github.com/ProtonMail/go-crypto v1.4.1 h1:9RfcZHqEQUvP8RzecWEUafnZVtEvrBVL9BiF67IQOfM=
 github.com/ProtonMail/go-crypto v1.4.1/go.mod h1:e1OaTyu5SYVrO9gKOEhTc+5UcXtTUa+P3uLudwcgPqo=
-github.com/YuanZhe-99/MyGo-UI v0.3.0 h1:7Y7YsTHdCPlmnJSnghhWcRVBT6ckUv6vLSmtfm7jABw=
-github.com/YuanZhe-99/MyGo-UI v0.3.0/go.mod h1:gCD0w4vOjRHx/v/KD/vmJfvugj912H1fnYqbPRtQNkY=
+github.com/YuanZhe-99/MyGo-UI v0.3.1 h1:+cQp0sopLYPQwMUX7WnW39vP5HJQzysk78+8hlQ63XU=
+github.com/YuanZhe-99/MyGo-UI v0.3.1/go.mod h1:gCD0w4vOjRHx/v/KD/vmJfvugj912H1fnYqbPRtQNkY=
 github.com/cloudflare/circl v1.6.2 h1:hL7VBpHHKzrV5WTfHCaBsgx/HGbBYlgrwvNXEVDYYsQ=
 github.com/cloudflare/circl v1.6.2/go.mod h1:2eXP6Qfat4O/Yhh8BznvKnJ+uzEoTQ6jVKJRn81BiS4=
 github.com/ebitengine/purego v0.11.1 h1:2zpWRSQNVKN4eKsKO9eM1ILDgWfYMY9GwqRmK6XeQ/0=

@@ -536,6 +536,9 @@ func TestConnectionViews(t *testing.T) {
 					}
 					tt.Key(0, ui.KeyEscape)
 					tt.Frame()
+					if chrome.OwnWindowButtons && tt.MaximizeButton() != caption {
+						t.Fatalf("%q: Escape lost the native maximize target (INV-11)", nav)
+					}
 				}
 				uitest.AssertReactive(t, tt)
 			})

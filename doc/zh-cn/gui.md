@@ -27,7 +27,7 @@
 
 ### 窗口
 
-- **无边框桌面外壳**：采用 `MyGo-UI` 的 `chrome.WindowOptions` 隐藏系统默认标题栏，在原生窗口材质（Windows 11 Mica 云母材质、macOS 侧边栏毛玻璃材质）之上放置导航区与距离窗口边缘 8 pt 的圆角内容面板。内容面板顶栏兼具可拖拽标题栏职责，依次排布页面图标或账户头像、主副标题、状态标签、主操作按钮，以及（在 Windows 上）分隔线右侧由 `chrome.WindowButtons` 绘制的最小化、最大化（支持 Windows 11 贴靠布局）与关闭按钮。
+- **无边框桌面外壳**：采用 `MyGo-UI` 的 `chrome.WindowOptions` 隐藏系统默认标题栏，在原生窗口材质（Windows 11 Mica 云母材质、macOS 侧边栏毛玻璃材质）之上放置导航区与距离窗口边缘 8 pt 的圆角内容面板。内容面板顶栏兼具可拖拽标题栏职责，依次排布页面图标或账户头像、主副标题、状态标签、主操作按钮，以及（在 Windows 上）分隔线右侧由 `chrome.WindowButtons` 绘制的最小化、最大化（支持 Windows 11 贴靠布局）与关闭按钮。关闭设置后，当前窗口的最大化按钮重新接管 Windows 贴靠区域。
 - **平台圆角与红绿灯对齐**：内容面板在 Windows 上采用 4 pt 紧凑圆角，在 macOS 上采用 14 pt 圆角（`chrome.PaneCorner`）。macOS 原生保留左上角红绿灯窗口按钮，顶栏控件与其垂直中心线精确对齐（`chrome.TitleBarMetrics`）。中性底色采用 zinc 色阶，强调色跟随系统主题色，状态语义色（绿、琥珀、红）与文案一一对应，图标统一采用 Lucide 线性图标。
 
 ### 侧边栏
