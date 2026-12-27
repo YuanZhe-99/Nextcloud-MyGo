@@ -1,12 +1,13 @@
 /* Shared frame for the design drafts: draws the window's chrome (sidebar,
    rail or top tabs; Windows' buttons or macOS' traffic lights), the icons,
    the per-system wording, and a reviewer's bar to switch system, theme and
-   navigation. Query: ?os=win|mac&theme=light|dark&nav=sidebar|rail|tabs */
+   navigation. Query: ?os=win|mac&theme=system|light|dark&nav=sidebar|rail|tabs */
 (function () {
   const q = new URLSearchParams(location.search);
   const body = document.body;
   const os = body.dataset.osForce || q.get('os') || body.dataset.os || 'win';
-  const theme = q.get('theme') || 'light';
+  const mode = q.get('theme') || 'system';
+  const theme = mode === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : mode;
   const shell = body.dataset.shell || 'main';          // main | setup | none
   const nav = shell === 'main' ? (q.get('nav') || body.dataset.nav || 'sidebar') : shell;
   const root = document.documentElement;
@@ -21,6 +22,7 @@
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
     moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
     auto: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>',
+    adjust: '<path d="M3 5h3m4 0h11M3 12h11m4 0h3M3 19h5m4 0h9"/><circle cx="8" cy="5" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="19" r="2"/>',
     gear: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
     folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
     'folder-open': '<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>',
@@ -64,7 +66,7 @@
     drive: '<path d="M22 12H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><path d="M6 16h.01M10 16h.01"/>',
     language: '<path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/>',
     layout: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/>',
-    contrast: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>',
+    contrast: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 4h7q2 0 2 2v8q0 2-2 2h-7z" fill="currentColor" stroke="none"/><path d="M12 16v4M8 20h8"/>',
     wifi: '<path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.859a10 10 0 0 1 14 0"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/>',
     server: '<rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><path d="M6 6h.01M6 18h.01"/>',
     link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
@@ -85,7 +87,7 @@
     close: '<svg viewBox="0 0 10 10"><path d="M0.5 0.5l9 9M9.5 0.5l-9 9" stroke="currentColor"/></svg>',
   };
   const winButtons = (cls) =>
-    `<div class="winbtns ${cls || ''}"><button class="winbtn" title="Minimize">${winGlyph.min}</button><button class="winbtn" title="Maximize">${winGlyph.max}</button><button class="winbtn close" title="Close">${winGlyph.close}</button></div>`;
+    `<div class="winbtns ${cls || ''}"><button class="winbtn" title="Minimize">${winGlyph.min}</button><button class="winbtn" title="Maximize">${winGlyph.max}</button><button class="winbtn close" title="Close window">${winGlyph.close}</button></div>`;
 
   // Keep the chosen system, theme and navigation on every link.
   const withQuery = (href, over) => {
@@ -103,8 +105,8 @@
   ];
   // Without SyncD nothing reads as current: the accounts' dots turn grey.
   if (body.dataset.status === 'unknown') accounts.forEach(a => { a.dot = 'c-muted'; a.sub = 'Last known · not current'; a.subCls = ''; });
-  const themeIcon = theme === 'dark' ? 'moon' : 'sun';
-  const nextTheme = theme === 'dark' ? 'light' : 'dark';
+  const themeIcon = {system:'contrast',dark:'moon',light:'sun'}[mode];
+  const nextTheme = {system:'light',light:'dark',dark:'system'}[mode];
 
   function sidebar() {
     const rows = accounts.map(a => `
@@ -124,7 +126,7 @@
       ${rows}
       <div class="sb-foot">
         <a class="icon-btn${page === 'activity' ? ' on' : ''}" title="Activity" href="${withQuery('Activity.html')}">${icon('clock')}<span class="count">2</span></a>
-        <a class="icon-btn" title="Appearance" href="${withQuery(location.pathname.split('/').pop(), { theme: nextTheme })}">${icon(themeIcon)}</a>
+        <a class="icon-btn" title="Appearance (${mode}). Switch to ${nextTheme}." href="${withQuery(location.pathname.split('/').pop(), { theme: nextTheme })}">${icon(themeIcon)}</a>
         <a class="icon-btn" title="Settings" href="${withQuery('Settings.html')}">${icon('gear')}</a>
         <span class="status-chip" title="Opens Home">${statusDot()}<span>${statusWord()}</span></span>
       </div>
@@ -145,7 +147,7 @@
       ${tiles}
       <div class="rail-foot">
         <a class="rail-btn${page === 'activity' ? ' active' : ''}" title="Activity" href="${withQuery('Activity.html')}"><span class="icon-btn" style="pointer-events:none">${icon('clock')}<span class="count">2</span></span></a>
-        <a class="rail-btn" title="Appearance" href="${withQuery(location.pathname.split('/').pop(), { theme: nextTheme })}">${icon(themeIcon)}</a>
+        <a class="rail-btn" title="Appearance (${mode}). Switch to ${nextTheme}." href="${withQuery(location.pathname.split('/').pop(), { theme: nextTheme })}">${icon(themeIcon)}</a>
         <a class="rail-btn" title="Settings" href="${withQuery('Settings.html')}">${icon('gear')}</a>
         <span class="rail-btn" title="${statusWord()}">${statusDot()}</span>
       </div>
@@ -162,7 +164,7 @@
       ${pills}
       <span class="drag"></span>
       <a class="icon-btn${page === 'activity' ? ' on' : ''}" title="Activity" href="${withQuery('Activity.html')}">${icon('clock')}<span class="count">2</span></a>
-      <a class="icon-btn" title="Appearance" href="${withQuery(location.pathname.split('/').pop(), { theme: nextTheme })}">${icon(themeIcon)}</a>
+      <a class="icon-btn" title="Appearance (${mode}). Switch to ${nextTheme}." href="${withQuery(location.pathname.split('/').pop(), { theme: nextTheme })}">${icon(themeIcon)}</a>
       <a class="icon-btn" title="Settings" href="${withQuery('Settings.html')}">${icon('gear')}</a>
       <span class="status-chip" style="margin-right:6px">${statusDot()}<span>${statusWord()}</span></span>
       ${os === 'win' ? '<span class="ph-sep"></span>' + winButtons() : '<span style="width:8px"></span>'}
@@ -192,7 +194,7 @@
     }
     if (os === 'win' && win.querySelector('.scrim')) {
       // Over a sheet or a dialog the window's buttons stay in place, light on the dimming.
-      win.querySelectorAll('.pane-header .winbtns').forEach(b => (b.style.visibility = 'hidden'));
+      win.querySelectorAll('.winbtns').forEach(b => (b.style.visibility = 'hidden'));
       win.insertAdjacentHTML('beforeend', winButtons('overlay'));
     }
   }
@@ -284,7 +286,7 @@
   bar.innerHTML = `<b>Nextcloud MyGo</b>
     <select onchange="location.href=this.value">${screens.map(([f, l]) => `<option value="${withQuery(f)}"${f === here ? ' selected' : ''}>${l}</option>`).join('')}</select>
     ${seg('os', os, [['win', 'Windows'], ['mac', 'macOS']])}
-    ${seg('theme', theme, [['light', 'Light'], ['dark', 'Dark']])}
+    ${seg('theme', mode, [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']])}
     ${shell === 'main' ? seg('nav', nav, [['sidebar', 'Sidebar'], ['rail', 'Rail'], ['tabs', 'Top tabs']]) : ''}
     ${body.dataset.note ? `<span class="rnote" title="${body.dataset.note}">${body.dataset.note}</span>` : ''}`;
   if (!q.has('shot')) body.appendChild(bar);

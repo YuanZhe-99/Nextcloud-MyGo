@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"testing"
 
 	"github.com/egoist/mygo/i18n"
@@ -279,9 +280,6 @@ func TestGeneralTrayAndDockSettings(t *testing.T) {
 	for _, want := range []string{
 		platformText(L.TrayIconRow, L.MenuBarIconRow),
 		L.TrayBadgeRow(),
-		platformText(L.TrayIconAuto, L.TrayIconAutoMac),
-		L.TrayIconWhite(),
-		L.TrayBadgeFollow(),
 	} {
 		if !tt.HasText(want) {
 			t.Fatalf("General settings missing %q", want)
@@ -291,14 +289,20 @@ func TestGeneralTrayAndDockSettings(t *testing.T) {
 		t.Fatalf("macOS General settings missing %q", L.HideDock())
 	}
 
-	if err := tt.Click(L.TrayIconWhite()); err != nil {
-		t.Fatal(err)
+	chooseSecond := func(label, option string) {
+		t.Helper()
+		if _, ok := tt.AccessByRole(ui.RolePopUpButton, label); ok {
+			clickRole(t, tt, ui.RolePopUpButton, label)
+			tt.Key(0, ui.KeyHome)
+			tt.Key(0, ui.KeyDown)
+			tt.Key(0, ui.KeyEnter)
+		} else if err := tt.Click(option); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
 	}
-	tt.Frame()
-	if err := tt.Click(L.TrayBadgeFollow()); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
+	chooseSecond(platformText(L.TrayIconRow, L.MenuBarIconRow), L.TrayIconWhite())
+	chooseSecond(L.TrayBadgeRow(), L.TrayBadgeFollow())
 	if a.Prefs().TrayIcon != TrayIconWhite || a.Prefs().TrayBadge != TrayBadgeFollow {
 		t.Fatalf("prefs after clicks = %+v", a.Prefs())
 	}
@@ -314,16 +318,20 @@ func TestGeneralTrayAndDockSettings(t *testing.T) {
 		}
 	}
 
-	// Settings search finds General for both new settings in both languages.
-	for _, lang := range []string{"en", "zh-Hans"} {
+	// Search identifies exact destinations across all locales.
+	matches := func(query, key string) bool {
+		return slices.ContainsFunc(settingsMatches(query, false), func(d settingDef) bool { return d.page == spGeneral && d.key == key })
+	}
+	defer i18n.SetLocaleFunc(nil)
+	for _, lang := range preferenceLanguages() {
 		i18n.SetLocaleFunc(func() string { return lang })
-		if !matches(L.TrayBadgeRow())[spGeneral] {
+		if !matches(L.TrayBadgeRow(), "set-tray-badge") {
 			t.Fatalf("%s: search %q did not match General", lang, L.TrayBadgeRow())
 		}
-		if !matches(platformText(L.TrayIconRow, L.MenuBarIconRow))[spGeneral] {
+		if !matches(platformText(L.TrayIconRow, L.MenuBarIconRow), "set-tray-icon") {
 			t.Fatalf("%s: search tray icon did not match General", lang)
 		}
-		if runtime.GOOS == "darwin" && !matches(L.HideDock())[spGeneral] {
+		if runtime.GOOS == "darwin" && !matches(L.HideDock(), "set-dock") {
 			t.Fatalf("%s: search %q did not match General", lang, L.HideDock())
 		}
 		i18n.SetLocaleFunc(nil)

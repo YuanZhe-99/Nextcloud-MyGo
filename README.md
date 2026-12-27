@@ -32,7 +32,7 @@ Every binary and shared library in each package is strictly native to its target
 ### Secure Two-Process Desktop Design
 - **Unprivileged per-user isolation**: Both the MyGo interface and SyncD run strictly under your standard desktop user account (never as `LocalSystem`, `root`, or an elevated Administrator) and keep separate configuration directories, IPC endpoints, and registry/Keychain entries so Nextcloud MyGo coexists safely alongside the official Nextcloud Desktop client.
 - **Browser sign-in & OS credential storage**: Authentication uses Nextcloud Login Flow v2 in your default browser. SyncD stores application passwords exclusively in Windows Credential Manager or macOS Keychain; the UI communicates over an authenticated local Named Pipe or Unix domain socket and never sees passwords, tokens, or sync journals.
-- **Clean, responsive native interface**: Frameless Mica / macOS vibrancy window with collapsible **Sidebar** or **Top tabs** navigation, live ~500 ms transfer progress, a tray / menu-bar flyout with crisp status badges, signed Ed25519 in-app updates (opt-in, applied at a sync safe point), and English and Simplified Chinese localization.
+- **Clean, responsive native interface**: Frameless Mica / macOS vibrancy window with collapsible **Sidebar** or **Top tabs** navigation, live ~500 ms transfer progress, a tray / menu-bar flyout with crisp status badges, signed Ed25519 in-app updates (opt-in, applied at a sync safe point), and English, Simplified Chinese, Traditional Chinese and Japanese localization.
 
 ## Installation & Quick Start
 

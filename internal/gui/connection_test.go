@@ -361,6 +361,18 @@ func TestAddressReviewAfterReconnect(t *testing.T) {
 		}
 	}
 	check()
+	// INV-03: returning to edit preserves the address and revokes consent.
+	clickRole(t, tt, ui.RoleButton, L.AddressEditing())
+	tt.Frame()
+	if input, ok := tt.AccessByRole(ui.RoleTextField, L.FieldAddress()); !ok || input.Value != url {
+		t.Fatal("editing lost the staged address")
+	}
+	clickRole(t, tt, ui.RoleButton, L.ActionCheckAddress())
+	c.work[len(c.work)-1]()
+	tt.Frame()
+	if b, ok := tt.AccessByRole(ui.RoleButton, L.ActionApproveVerify()); !ok || !b.Disabled {
+		t.Fatal("a second check reused earlier consent")
+	}
 	for _, delayed := range []bool{false, true} {
 		if delayed {
 			clickRole(t, tt, ui.RoleButton, L.ActionCheckAddress())
@@ -386,9 +398,9 @@ func TestAddressReviewAfterReconnect(t *testing.T) {
 }
 
 // TestConnectionViews keeps a typed server address through a failed local
-// connection, then follows the live bootstrap in both languages (INV-11).
+// connection, then follows the live bootstrap in all four languages (INV-11).
 func TestConnectionViews(t *testing.T) {
-	for _, lang := range []string{"en", "zh-Hans"} {
+	for _, lang := range preferenceLanguages() {
 		for _, size := range []ui.Size{{Width: 960, Height: 640}, {Width: 1280, Height: 800}} {
 			name := fmt.Sprintf("recovery-%s-%.0f", lang, size.Width)
 			t.Run(name, func(t *testing.T) {
@@ -429,7 +441,10 @@ func TestConnectionViews(t *testing.T) {
 				for _, action := range []string{L.ActionRetryStartup(), L.ActionReconnect(), L.ActionRestartService()} {
 					a.settings.query.Set(action)
 					tt.Frame()
-					if !tt.HasText(L.PageDiagnostics()) || tt.HasText(L.PageGeneral()) || tt.HasText(L.NoSettingsFound()) {
+					// Match the navigation controls. A page name can also occur in the service's permission hint.
+					_, found := tt.AccessByRole(ui.RoleButton, L.SyncServiceRow())
+					_, general := tt.AccessByRole(ui.RoleButton, L.PageGeneral())
+					if !found || general || !tt.HasExactText(L.PageDiagnostics()) || tt.HasExactText(L.NoSettingsFound()) {
 						t.Fatalf("settings search did not find Diagnostics for %q", action)
 					}
 				}
@@ -505,6 +520,19 @@ func TestConnectionViews(t *testing.T) {
 					tt.Frame()
 					if rect, ok := tt.Find(L.WindowMaximize()); chrome.OwnWindowButtons && (!ok || rect != caption || tt.MaximizeButton() != rect) {
 						t.Fatalf("%q caption moved under the sheet, before %v, after %v, hit target %v", nav, caption, rect, tt.MaximizeButton())
+					}
+					if chrome.OwnWindowButtons {
+						for _, label := range []string{L.WindowMinimize(), L.WindowMaximize(), L.WindowClose(), L.CloseSettings()} {
+							count := 0
+							for _, node := range tt.AccessAll() {
+								if node.Role == ui.RoleButton && node.Name == label {
+									count++
+								}
+							}
+							if count != 1 {
+								t.Fatalf("%q: expected one accessible %q button, got %d", nav, label, count)
+							}
+						}
 					}
 					tt.Key(0, ui.KeyEscape)
 					tt.Frame()

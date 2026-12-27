@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/YuanZhe-99/MyGo-UI/chrome"
@@ -89,8 +90,9 @@ type App struct {
 	// quitting lets the window close instead of going into the tray.
 	quitting bool
 
-	page    page
-	account string // the account the pane shows on its Folders and Network tabs
+	reviewFolder string // Activity prioritizes the review opened from a folder or the tray.
+	page         page
+	account      string // the account the pane shows on its Folders and Network tabs
 	// filter is the Activity page's filter; homeFilter Home's folders'.
 	filter     *ui.Signal[int]
 	homeFilter *ui.Signal[int]
@@ -114,7 +116,7 @@ type App struct {
 // is SyncD's.
 type Prefs struct {
 	Theme    string `json:"theme"`    // "system", "light" or "dark"
-	Language string `json:"language"` // "" follows Windows
+	Language string `json:"language"` // "" follows the system
 	// StartInTray: opened at sign-in, show only the tray icon.
 	StartInTray bool `json:"startInTray"`
 	// CloseQuits: the close button closes the window instead of keeping
@@ -197,6 +199,7 @@ func New(client syncd.Client, dir string) *App {
 	a := &App{client: client, dir: dir, ctx: ctx, cancel: cancel, rev: ui.NewSignal(uint64(0)), filter: ui.NewSignal(0), homeFilter: ui.NewSignal(0),
 		prefs: loadPrefs(dir), busy: map[string]bool{}, renewing: map[string]syncd.Login{}}
 	a.settings.query = ui.NewSignal("")
+	a.settings.target = ui.NewSignal(settingTarget{})
 	a.confirm.open = ui.NewSignal(false)
 	a.addr, a.rename = newAddrForm(), newRenameForm()
 	a.setup = newSetupState()
@@ -219,6 +222,9 @@ func loadPrefs(dir string) Prefs {
 	p := defaultPrefs()
 	if b, err := os.ReadFile(filepath.Join(dir, "gui.json")); err == nil {
 		_ = json.Unmarshal(b, &p)
+	}
+	if p.Language != "" && !slices.Contains(preferenceLanguages(), p.Language) {
+		p.Language = i18n.Match([]string{p.Language}, preferenceLanguages())
 	}
 	p.TrayIcon = normalizeTrayIcon(p.TrayIcon)
 	p.TrayBadge = normalizeTrayBadge(p.TrayBadge)
@@ -415,15 +421,16 @@ func (a *App) notifyNew(old, s syncd.Snapshot) {
 		f, _ := s.Folder(d.FolderID)
 		switch {
 		case d.Kind == syncd.DecisionBulkDeletions && a.prefs.NotifyDecisions:
-			a.notify(d.ID, L.ReviewTitle(d.Count), L.AttnDeletionsBody(f.Name))
+			a.notify(d.ID, L.ReviewTitle(d.Count), L.AttnDeletionsBody(folderScope(s, f)))
 		case d.Kind == syncd.DecisionConflict && a.prefs.NotifyConflicts:
-			a.notify(d.ID, L.AttnConflictTitle(d.File), L.AttnConflictBody(d.Copy, f.Name))
+			a.notify(d.ID, L.AttnConflictTitle(d.File), L.AttnConflictBody(d.Copy, folderScope(s, f)))
 		}
 	}
 	for _, acc := range s.Accounts {
 		was, ok := old.Account(acc.ID)
 		if a.prefs.NotifySignIn && needsSignIn(s, acc) && (!ok || !needsSignIn(old, was)) {
-			a.notify("signin-"+acc.ID, L.AttnSignInTitle(accountName(acc)), L.AttnSignInBody())
+			_, body := authWords(acc)
+			a.notify("signin-"+acc.ID, L.AttnSignInTitle(accountName(acc)), body)
 		}
 	}
 }
@@ -507,7 +514,7 @@ func (a *App) setToast(msg string) {
 }
 
 // mainWindow returns the main window, made first when there is none: it
-// exists only while shown, as in Kyokai (closing it into the tray ends it).
+// exists only while shown. Closing it into the tray ends that window.
 func (a *App) mainWindow() *mygo.Window {
 	if a.window != nil {
 		return a.window
@@ -562,7 +569,7 @@ func (a *App) handleClose(e *mygo.CloseEvent) {
 		p := a.prefs
 		p.ToldTray = true
 		a.setPrefs(p)
-		a.notify("tray", "Nextcloud MyGo", L.FirstClose())
+		a.notify("tray", "Nextcloud MyGo", platformText(L.FirstClose, L.FirstCloseMac))
 	}
 }
 

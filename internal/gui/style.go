@@ -9,10 +9,7 @@ import (
 	"github.com/YuanZhe-99/MyGo-UI/chrome"
 )
 
-// palette is the design's colours (design/README.md, "Tokens"): MyGo's own
-// light and dark themes, which follow the desktop's accent, as Kyokai and
-// EasyTier MyGo use them. Views take it from pal, never from literals of
-// their own.
+// palette holds light and dark theme tokens that follow the desktop accent.
 type palette struct {
 	base, pane, border, subtle, hover, tileBg, text, muted s.Color
 	// accent fills primary buttons with onAccent on it; accentText is the
@@ -46,7 +43,7 @@ var shownPal = palette{
 func pal() *palette { return &shownPal }
 
 // Sizes from the design (design/README.md): type, radii, and the window's
-// navigation and pane, as in Kyokai and EasyTier MyGo.
+// navigation and pane.
 const (
 	fontSmall   = 12
 	fontBody    = 14
@@ -67,15 +64,11 @@ const (
 	navIcon      float32 = 16  // the navigation's and the header's icons
 	topBarH      float32 = 40  // the top tab bar, at least
 	winButtonH   float32 = 30  // chrome.WindowButtons on Windows and Linux
-	winButtonGap float32 = 4
-	sheetX       float32 = 64 // the Settings sheet from the window's sides
-	sheetTop     float32 = 48 // from its top
-	sheetBottom  float32 = 32 // and from its bottom
 )
 
 // paneRadius rounds the pane: 4 points on Windows and Linux, where a
 // corner meeting the window's must not bulge past Windows 11's 8, and 14
-// on macOS, whose window corners are larger (as Kyokai).
+// on macOS, whose window corners are larger.
 var paneRadius = chrome.PaneCorner(runtime.GOOS, false)
 
 // The pane's and the sheet's shadows over the window.
@@ -84,8 +77,7 @@ var (
 	sheetShadow = s.BoxShadow{Y: 20, Blur: 60, Color: s.RGBA(0, 0, 0, 0.3)}
 )
 
-// Icons: Lucide line drawings (ISC) on a 24-point grid, drawn in the text
-// colour, as in EasyTier MyGo.
+// svg draws Lucide line icons (ISC) on a 24-point grid using the text colour.
 func svg(body string) *ui.SVG {
 	return ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">` + body + `</svg>`))
 }
@@ -130,27 +122,21 @@ var (
 	icScale      = svg(`<path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/>`)
 	icSearch     = svg(`<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>`)
 	icMore       = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="19" cy="12" r="1.75"/></svg>`))
-	icClose      = svg(`<path d="M18 6 6 18"/><path d="m6 6 12 12"/>`)
 	icChevron    = svg(`<path d="m6 9 6 6 6-6"/>`)
 	icRight      = svg(`<path d="m9 18 6-6-6-6"/>`)
-	icArrowRight = svg(`<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>`)
 	icMonitor    = svg(`<rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/>`)
 	icExternal   = svg(`<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>`)
-	icLanguage   = svg(`<path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/>`)
-	icContrast   = svg(`<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>`)
-	icSun        = svg(`<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>`)
-	icMoon       = svg(`<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>`)
-	icLayout     = svg(`<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/>`)
-	icDock       = svg(`<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 15h18"/>`)
-	icSidebar    = svg(`<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>`)
-	icInfo       = svg(`<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>`)
-	icLog        = svg(`<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>`)
-	icArchive    = svg(`<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>`)
-	icDrive      = svg(`<path d="M22 12H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><path d="M6 16h.01"/><path d="M10 16h.01"/>`)
-	icWifi       = svg(`<path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.859a10 10 0 0 1 14 0"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/>`)
-	icUser       = svg(`<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>`)
-	icCode       = svg(`<path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/>`)
-	icCopy       = svg(`<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>`)
+
+	icDock    = svg(`<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 15h18"/>`)
+	icSidebar = svg(`<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>`)
+	icInfo    = svg(`<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>`)
+	icLog     = svg(`<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>`)
+	icArchive = svg(`<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>`)
+	icDrive   = svg(`<path d="M22 12H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><path d="M6 16h.01"/><path d="M10 16h.01"/>`)
+	icWifi    = svg(`<path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.859a10 10 0 0 1 14 0"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/>`)
+	icUser    = svg(`<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>`)
+	icCode    = svg(`<path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/>`)
+	icCopy    = svg(`<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>`)
 
 	// The mark: a placeholder for the Nextcloud icon (design/README.md),
 	// three rings drawn in white on Nextcloud's blue.
@@ -184,7 +170,7 @@ func tile(icon *ui.SVG, size float32, bg, fg s.Color, scale ...float32) {
 }
 
 // roundTile is an icon on a round face, as a folder's or an address's row
-// starts (EasyTier MyGo's avatars); a dot on its corner when col is set.
+// starts, with a dot on its corner when dotCol is set.
 func roundTile(icon *ui.SVG, size float32, bg, fg s.Color, dotCol s.Color) {
 	p := pal()
 	ui.Box().Style(s.Width(size), s.Height(size), s.NoShrink(true), s.Radius(size/2), s.Background(bg), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
@@ -213,7 +199,7 @@ func pill(text string, bg, fg s.Color) {
 }
 
 // statusPill is a state as the pane's header shows it: a dot and the word
-// in its colour, on the colour's tint (EasyTier MyGo's status badge).
+// in its colour, on the colour's tint.
 func statusPill(word string, col s.Color) {
 	ui.Row().Style(s.Height(24), s.Padding(0, 10), s.Gap(6), s.Radius(999), s.Align(s.Center), s.NoShrink(true), s.Background(col.Alpha(0.12))).Role(ui.RoleStatus).Children(func() {
 		ui.Box().Style(s.Width(8), s.Height(8), s.Radius(4), s.Background(col))
@@ -222,11 +208,10 @@ func statusPill(word string, col s.Color) {
 }
 
 // stateChip is a state at a row's end: a capsule with a light (or the
-// loading indicator while it moves) and a neutral word over a detail, as
-// EasyTier MyGo's path chip.
+// loading indicator while it moves) and a neutral word over a detail.
 func stateChip(word, detail string, col s.Color, hollow, active bool) {
 	p := pal()
-	ui.Row().Style(s.Padding(4, 12, 4, 10), s.Gap(8), s.Radius(999), s.BorderWidth(1), s.BorderColor(p.border), s.Background(p.pane), s.MinWidth(132), s.NoShrink(true), s.Align(s.Center)).Children(func() {
+	ui.Row().Style(s.Padding(4, 12, 4, 10), s.Gap(8), s.Radius(999), s.BorderWidth(1), s.BorderColor(p.border), s.Background(p.pane), s.MinWidth(132), s.MaxWidth(240), s.Align(s.Center)).Children(func() {
 		if active {
 			ui.Spinner().Label(word).Style(s.Width(11), s.Height(11), s.TextColor(col))
 		} else {
@@ -235,7 +220,7 @@ func stateChip(word, detail string, col s.Color, hollow, active bool) {
 		ui.Column().Style(s.MinWidth(0)).Children(func() {
 			ui.Text(word).Style(s.FontSize(fontSmall), s.TextColor(p.muted), s.NoWrap(true))
 			if detail != "" {
-				ui.Text(detail).Style(s.FontSize(fontSmall), s.FontWeight(s.Bold), s.TextColor(col), s.NoWrap(true), s.FontFeatures("tnum"))
+				ui.Text(detail).Style(s.FontSize(fontSmall), s.FontWeight(s.Bold), s.TextColor(col), s.Wrap(true), s.FontFeatures("tnum"))
 			}
 		})
 	})

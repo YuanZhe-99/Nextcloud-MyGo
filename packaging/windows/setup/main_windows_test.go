@@ -3,12 +3,15 @@ package main
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"golang.org/x/sys/windows"
+
+	L "github.com/YuanZhe-99/Nextcloud-MyGo/locales"
 )
 
 // TestElevationChecks covers the guards against an elevated app (0.1.2's
@@ -85,18 +88,29 @@ func TestRemoveAllUnderAppData(t *testing.T) {
 	}
 }
 
-// TestSentence checks how the window shows steps and refusals: capitalized,
-// ending in a full stop, already complete sentences kept.
-func TestSentence(t *testing.T) {
-	for in, want := range map[string]string{
-		`extracting to C:\x`:         `Extracting to C:\x.`,
-		errDeletionPending.Error():   errDeletionPending.Error() + ".",
-		"Nextcloud MyGo is updated.": "Nextcloud MyGo is updated.",
-		"Installing Nextcloud MyGo…": "Installing Nextcloud MyGo…",
-		"":                           "",
+// TestSetupLocale covers regional and script variants and the standalone fallback.
+func TestSetupLocale(t *testing.T) {
+	for _, tc := range []struct {
+		preferred []string
+		want      string
+	}{
+		{[]string{"zh-SG"}, "zh-Hans"}, {[]string{"zh-HK"}, "zh-Hant"}, {[]string{"zh-MO"}, "zh-Hant"}, {[]string{"zh-Hans-TW"}, "zh-Hans"}, {[]string{"fr-FR", "ja-JP"}, "ja"}, {nil, "en"}, {[]string{"fr"}, "en"},
 	} {
-		if got := sentence(in); got != want {
-			t.Errorf("sentence(%q) = %q, want %q", in, got, want)
+		if got := setupLocale(tc.preferred); got != tc.want {
+			t.Errorf("%v matched %s, want %s", tc.preferred, got, tc.want)
+		}
+	}
+}
+
+// TestSetupRecovery keeps INV-13 deletion holds distinct from a busy sync or a generic failure.
+func TestSetupRecovery(t *testing.T) {
+	for _, lang := range []string{"en", "zh-Hans", "zh-Hant", "ja"} {
+		m := L.In(lang)
+		if setupFailure(m, taskInstall, fmt.Errorf("%w", errDeletionPending)) != m.InstallerReview() || setupFailure(m, taskInstall, errNotQuiet) != m.InstallerBusy() {
+			t.Errorf("%s: lost update refusal", lang)
+		}
+		if strings.Contains(setupFailure(m, taskInstall, fmt.Errorf("private-detail")), "private-detail") {
+			t.Error("diagnostic data reached setup")
 		}
 	}
 }

@@ -31,6 +31,7 @@ type Tray struct {
 	hasIcon    bool
 	last       string
 	spinCancel context.CancelFunc
+	offLocale  func()
 }
 
 // traySpec returns the tray icon specification for the app's current
@@ -60,6 +61,7 @@ func (a *App) NewTray() *Tray {
 	tr := &Tray{app: a, tray: t, icons: initSet}
 	t.OnClick(tr.toggleFlyout)
 	t.OnAppearanceChange(func() { tr.refresh() })
+	tr.offLocale = mygo.App.OnLocaleChanged(func(string) { tr.refresh() })
 	a.tray = tr
 	tr.refresh()
 	return tr
@@ -108,8 +110,9 @@ func (t *Tray) refresh() {
 		mygo.Separator(),
 		{Label: L.TrayOpen(), Click: func(*mygo.MenuItem, *mygo.Window) { a.Focus() }},
 		{Label: pauseLabel, Disabled: !live, Click: func(*mygo.MenuItem, *mygo.Window) { a.togglePause() }},
-		{Label: L.ActionCheckNow(), Disabled: !live, Click: func(*mygo.MenuItem, *mygo.Window) { a.checkAll() }},
+		{Label: L.ActionCheckNow(), Disabled: !live || a.snap.Daemon.AllPaused, Click: func(*mygo.MenuItem, *mygo.Window) { a.checkAll() }},
 		mygo.Separator(),
+		{Label: L.NavSettings(), Click: func(*mygo.MenuItem, *mygo.Window) { a.openSettings(spGeneral); a.changed(); a.Focus() }},
 		{Label: L.TrayCloseWindow(), Click: func(*mygo.MenuItem, *mygo.Window) { a.QuitWindow() }},
 		{Label: L.TrayQuitStop(), Click: func(*mygo.MenuItem, *mygo.Window) { a.QuitAndStop() }},
 	}))
@@ -159,6 +162,10 @@ func (t *Tray) stopSpin() {
 func (t *Tray) stop() {
 	if t != nil {
 		t.stopSpin()
+		if t.offLocale != nil {
+			t.offLocale()
+			t.offLocale = nil
+		}
 	}
 }
 
@@ -231,46 +238,47 @@ func (a *App) flyoutView() {
 				statusPill(h.o.word(), h.o.color(p))
 			})
 		})
-		a.region(func() any {
-			var ids []string
-			for _, d := range a.snap.Decisions {
-				if d.Kind == syncd.DecisionBulkDeletions {
-					f, _ := a.snap.Folder(d.FolderID)
-					ids = append(ids, d.ID, f.Name, itoa(d.Count))
-				}
-			}
-			for _, acc := range a.snap.Accounts {
-				if needsSignIn(a.snap, acc) {
-					ids = append(ids, acc.ID, accountName(acc))
-				}
-			}
-			return fmt.Sprint(ids)
-		}, func() {
-			sn := a.snap
-			ui.Column().Style(s.Width(s.Fill), s.Padding(0, 8), s.Gap(2)).Children(func() {
-				for _, d := range sn.Decisions {
-					if d.Kind != syncd.DecisionBulkDeletions {
-						continue
+		ui.ScrollView().Key("fly-folders").Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(4, 8)).Children(func() {
+			a.region(func() any {
+				var ids []string
+				for _, d := range a.snap.Decisions {
+					if d.Kind == syncd.DecisionBulkDeletions {
+						f, _ := a.snap.Folder(d.FolderID)
+						ids = append(ids, d.ID, folderScope(a.snap, f), strconv.Itoa(d.Count))
 					}
-					f, _ := sn.Folder(d.FolderID)
-					flyoutNotice("fly-d-"+d.ID, icShieldWarn, p.warnBg, p.warn, L.FolderNeedsReview()+": "+f.Name, L.FolderDeletions(d.Count)).OnClick(a.act(func() {
-						a.hideFlyout()
-						a.page = pageActivity
-						a.Focus()
-					}))
 				}
-				for _, acc := range sn.Accounts {
-					if needsSignIn(sn, acc) {
-						flyoutNotice("fly-s-"+acc.ID, icKey, s.Color{}, p.muted, L.AttnSignInTitle(""), accountName(acc)).OnClick(a.act(func() {
+				for _, acc := range a.snap.Accounts {
+					if needsSignIn(a.snap, acc) {
+						ids = append(ids, acc.ID, accountName(acc))
+					}
+				}
+				return fmt.Sprint(ids)
+			}, func() {
+				sn := a.snap
+				ui.Column().Style(s.Width(s.Fill), s.Padding(0, 8), s.Gap(2)).Children(func() {
+					for _, d := range sn.Decisions {
+						if d.Kind != syncd.DecisionBulkDeletions {
+							continue
+						}
+						f, _ := sn.Folder(d.FolderID)
+						flyoutNotice("fly-d-"+d.ID, icShieldWarn, p.warnBg, p.warn, folderScope(sn, f), L.FolderDeletions(d.Count)).OnClick(a.act(func() {
 							a.hideFlyout()
-							a.page, a.account = pageFolders, acc.ID
+							a.openReview(d.FolderID)
 							a.Focus()
 						}))
 					}
-				}
+					for _, acc := range sn.Accounts {
+						if needsSignIn(sn, acc) {
+							flyoutNotice("fly-s-"+acc.ID, icKey, s.Color{}, p.muted, L.AttnSignInTitle(accountName(acc)), L.SidebarSignIn()).OnClick(a.act(func() {
+								a.hideFlyout()
+								a.page, a.account = pageFolders, acc.ID
+								a.Focus()
+							}))
+						}
+					}
+				})
 			})
-		})
-		ui.ScrollView().Key("fly-folders").Style(s.Grow(1), s.Width(s.Fill), s.Padding(4, 8)).Children(func() {
+
 			muted(L.TrayFolders(), fontSmall).Style(s.FontWeight(s.Bold), s.Padding(6, 8, 2, 8))
 			a.each(func() []string { return folderIDs(a.snap) }, func(id string) {
 				show(a, func() flyFolder {
@@ -308,21 +316,23 @@ func (a *App) flyoutView() {
 				})
 			})
 		})
-		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Padding(8, 16, 12, 16)).Children(func() {
-			button("fly-open", L.TrayOpen(), icTray).Style(s.Grow(1)).OnClick(func() {
+		ui.Column().Style(s.Width(s.Fill), s.NoShrink(true), s.Gap(8), s.Padding(8, 16, 12, 16)).Children(func() {
+			button("fly-open", L.TrayOpen(), icTray).Style(s.Width(s.Fill)).OnClick(func() {
 				a.hideFlyout()
 				a.Focus()
 			})
-			show(a, func() bool { return a.snap.Daemon.AllPaused }, func(paused bool) {
-				label, icon := L.ActionPause(), icPause
-				if paused {
-					label, icon = L.ActionResume(), icPlay
-				}
-				button("fly-pause", label, icon).Style(s.Grow(1)).Disabled(follow(a, func() bool { return !a.snap.Daemon.Connected || a.busy["all"] })).OnClick(a.act(a.togglePause))
+			ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Wrap(true)).Children(func() {
+				show(a, func() bool { return a.snap.Daemon.AllPaused }, func(paused bool) {
+					label, icon := L.ActionPause(), icPause
+					if paused {
+						label, icon = L.ActionResume(), icPlay
+					}
+					button("fly-pause", label, icon).Style(s.Grow(1)).Disabled(follow(a, func() bool { return !a.snap.Daemon.Connected || a.busy["all"] })).OnClick(a.act(a.togglePause))
+				})
+				button("fly-check", L.ActionCheckNow(), icRefresh).Style(s.Grow(1)).Disabled(follow(a, func() bool { return !a.snap.Daemon.Connected || a.snap.Daemon.AllPaused || a.busy["check"] })).OnClick(a.act(a.checkAll))
 			})
-			button("fly-check", L.ActionCheckNow(), icRefresh).Style(s.Grow(1)).Disabled(follow(a, func() bool { return !a.snap.Daemon.Connected || a.snap.Daemon.AllPaused })).OnClick(a.act(a.checkAll))
 		})
-		ui.Column().Style(s.Width(s.Fill), s.Padding(6, 8, 8, 8), s.BorderWidth(1, 0, 0, 0), s.BorderColor(p.border)).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.NoShrink(true), s.Padding(6, 8, 8, 8), s.BorderWidth(1, 0, 0, 0), s.BorderColor(p.border)).Children(func() {
 			flatButton("fly-settings", icGear, L.NavSettings(), p.text).OnClick(a.act(func() {
 				a.hideFlyout()
 				a.openSettings(spGeneral)
@@ -343,11 +353,11 @@ func flyoutNotice(key string, icon *ui.SVG, bg, tone s.Color, title, body string
 	if bg.IsSet() {
 		look, tileBg = s.Background(bg), bg
 	}
-	return ui.ButtonBase().Key(key).Label(title).Style(s.Width(s.Fill), s.Padding(8), s.Radius(radiusCtl), look).Children(func() {
+	return ui.ButtonBase().Key(key).Label(title+" · "+body).Tooltip(title+" · "+body).Style(s.Width(s.Fill), s.Padding(8), s.Radius(radiusCtl), look).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Gap(10), s.Align(s.Center)).Children(func() {
 			tile(icon, 28, tileBg, tone)
 			ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
-				ui.Text(title).Style(s.FontSize(13), s.FontWeight(s.Bold), s.Ellipsis("…"), s.MaxLines(1))
+				ui.Text(title).Style(s.FontSize(13), s.FontWeight(s.Bold), s.Wrap(true))
 				muted(body, fontSmall).Style(s.Ellipsis("…"), s.MaxLines(1))
 			})
 			ui.Icon(icRight).Style(s.Width(14), s.Height(14), s.TextColor(p.muted))

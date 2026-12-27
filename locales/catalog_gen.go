@@ -8,14 +8,17 @@ import (
 	"github.com/egoist/mygo/i18n"
 
 	// MyGo's own strings in the app's languages.
+	_ "github.com/egoist/mygo/locales/ja"
 	_ "github.com/egoist/mygo/locales/zh-Hans"
+	_ "github.com/egoist/mygo/locales/zh-Hant"
 )
 
 //go:embed *.json
 var files embed.FS
 
-// Catalog holds the messages in en, the source language, and zh-Hans. It is
-// registered with package i18n, which makes its languages the app's.
+// Catalog holds the messages in en, the source language, and ja, zh-Hans
+// and zh-Hant. It is registered with package i18n, which makes its
+// languages the app's.
 var Catalog *i18n.Catalog
 
 func init() {
@@ -94,13 +97,13 @@ func (msgs Messages) WindowRestore() string {
 	return Catalog.Format(msgs.locale, "WindowRestore", nil)
 }
 
-// WindowClose says "Close"
+// WindowClose says "Close window"
 // in the language the app shows.
 func WindowClose() string {
 	return Catalog.Say("WindowClose", nil)
 }
 
-// WindowClose says "Close"
+// WindowClose says "Close window"
 // in the language of msgs.
 func (msgs Messages) WindowClose() string {
 	return Catalog.Format(msgs.locale, "WindowClose", nil)
@@ -286,13 +289,13 @@ func (msgs Messages) ActionReview() string {
 	return Catalog.Format(msgs.locale, "ActionReview", nil)
 }
 
-// ActionSignInBrowser says "Sign in in browser"
+// ActionSignInBrowser says "Sign in with browser"
 // in the language the app shows.
 func ActionSignInBrowser() string {
 	return Catalog.Say("ActionSignInBrowser", nil)
 }
 
-// ActionSignInBrowser says "Sign in in browser"
+// ActionSignInBrowser says "Sign in with browser"
 // in the language of msgs.
 func (msgs Messages) ActionSignInBrowser() string {
 	return Catalog.Format(msgs.locale, "ActionSignInBrowser", nil)
@@ -586,13 +589,13 @@ func (msgs Messages) DetailAllPaused() string {
 	return Catalog.Format(msgs.locale, "DetailAllPaused", nil)
 }
 
-// DetailWaiting says "Some folders wait for you; the others are up to date"
+// DetailWaiting says "Review the items that need your attention."
 // in the language the app shows.
 func DetailWaiting() string {
 	return Catalog.Say("DetailWaiting", nil)
 }
 
-// DetailWaiting says "Some folders wait for you; the others are up to date"
+// DetailWaiting says "Review the items that need your attention."
 // in the language of msgs.
 func (msgs Messages) DetailWaiting() string {
 	return Catalog.Format(msgs.locale, "DetailWaiting", nil)
@@ -814,13 +817,13 @@ func (msgs Messages) NeedsAttention() string {
 	return Catalog.Format(msgs.locale, "NeedsAttention", nil)
 }
 
-// AttnDeletionsBody says "Sync of {folder} waits for your review. Nothing is deleted until you decide."
+// AttnDeletionsBody says "Sync for {folder} is waiting for your review. These deletions need your approval."
 // in the language the app shows.
 func AttnDeletionsBody(folder string) string {
 	return Catalog.Say("AttnDeletionsBody", map[string]any{"folder": folder})
 }
 
-// AttnDeletionsBody says "Sync of {folder} waits for your review. Nothing is deleted until you decide."
+// AttnDeletionsBody says "Sync for {folder} is waiting for your review. These deletions need your approval."
 // in the language of msgs.
 func (msgs Messages) AttnDeletionsBody(folder string) string {
 	return Catalog.Format(msgs.locale, "AttnDeletionsBody", map[string]any{"folder": folder})
@@ -838,13 +841,13 @@ func (msgs Messages) AttnSignInTitle(account string) string {
 	return Catalog.Format(msgs.locale, "AttnSignInTitle", map[string]any{"account": account})
 }
 
-// AttnSignInBody says "The server no longer accepts this app's password. Its folders wait; your files are safe."
+// AttnSignInBody says "The server no longer accepts the app password. Sign in again to resume syncing this account."
 // in the language the app shows.
 func AttnSignInBody() string {
 	return Catalog.Say("AttnSignInBody", nil)
 }
 
-// AttnSignInBody says "The server no longer accepts this app's password. Its folders wait; your files are safe."
+// AttnSignInBody says "The server no longer accepts the app password. Sign in again to resume syncing this account."
 // in the language of msgs.
 func (msgs Messages) AttnSignInBody() string {
 	return Catalog.Format(msgs.locale, "AttnSignInBody", nil)
@@ -1054,25 +1057,25 @@ func (msgs Messages) NoFolders() string {
 	return Catalog.Format(msgs.locale, "NoFolders", nil)
 }
 
-// AccountSignedOut says "Signed out by the server: its folders wait until you sign in again"
+// AccountSignedOut says "The server ended this session. Sign in again to resume syncing this account."
 // in the language the app shows.
 func AccountSignedOut() string {
 	return Catalog.Say("AccountSignedOut", nil)
 }
 
-// AccountSignedOut says "Signed out by the server: its folders wait until you sign in again"
+// AccountSignedOut says "The server ended this session. Sign in again to resume syncing this account."
 // in the language of msgs.
 func (msgs Messages) AccountSignedOut() string {
 	return Catalog.Format(msgs.locale, "AccountSignedOut", nil)
 }
 
-// RemoveNote says "Removing a folder or an account stops syncing it. Your files stay on this PC and on the server."
+// RemoveNote says "Stopping sync leaves downloaded files here and keeps the files on the server. Online-only placeholders are removed."
 // in the language the app shows.
 func RemoveNote() string {
 	return Catalog.Say("RemoveNote", nil)
 }
 
-// RemoveNote says "Removing a folder or an account stops syncing it. Your files stay on this PC and on the server."
+// RemoveNote says "Stopping sync leaves downloaded files here and keeps the files on the server. Online-only placeholders are removed."
 // in the language of msgs.
 func (msgs Messages) RemoveNote() string {
 	return Catalog.Format(msgs.locale, "RemoveNote", nil)
@@ -1114,13 +1117,13 @@ func (msgs Messages) ConfirmStopFolderTitle(folder string) string {
 	return Catalog.Format(msgs.locale, "ConfirmStopFolderTitle", map[string]any{"folder": folder})
 }
 
-// ConfirmStopFolderBody says "Its files stay on this PC and on the server."
+// ConfirmStopFolderBody says "Downloaded files stay here. Online-only placeholders are removed. Server files stay on the server."
 // in the language the app shows.
 func ConfirmStopFolderBody() string {
 	return Catalog.Say("ConfirmStopFolderBody", nil)
 }
 
-// ConfirmStopFolderBody says "Its files stay on this PC and on the server."
+// ConfirmStopFolderBody says "Downloaded files stay here. Online-only placeholders are removed. Server files stay on the server."
 // in the language of msgs.
 func (msgs Messages) ConfirmStopFolderBody() string {
 	return Catalog.Format(msgs.locale, "ConfirmStopFolderBody", nil)
@@ -1150,13 +1153,13 @@ func (msgs Messages) ConfirmRemoveAccountTitle(account string) string {
 	return Catalog.Format(msgs.locale, "ConfirmRemoveAccountTitle", map[string]any{"account": account})
 }
 
-// ConfirmRemoveAccountBody says "Its folders stop syncing, after a sync under way finishes. Every file stays on this PC and on the server."
+// ConfirmRemoveAccountBody says "Sync stops for this account after the current transfer finishes. Downloaded files and server files stay. Online-only …"
 // in the language the app shows.
 func ConfirmRemoveAccountBody() string {
 	return Catalog.Say("ConfirmRemoveAccountBody", nil)
 }
 
-// ConfirmRemoveAccountBody says "Its folders stop syncing, after a sync under way finishes. Every file stays on this PC and on the server."
+// ConfirmRemoveAccountBody says "Sync stops for this account after the current transfer finishes. Downloaded files and server files stay. Online-only …"
 // in the language of msgs.
 func (msgs Messages) ConfirmRemoveAccountBody() string {
 	return Catalog.Format(msgs.locale, "ConfirmRemoveAccountBody", nil)
@@ -1570,25 +1573,25 @@ func (msgs Messages) ProtectionLabel(folder string) string {
 	return Catalog.Format(msgs.locale, "ProtectionLabel", map[string]any{"folder": folder})
 }
 
-// ReviewTitle says "{count, plural, one {# file would be deleted} other {# files would be deleted}}"
+// ReviewTitle says "{count, plural, one {# file pending deletion} other {# files pending deletion}}"
 // in the language the app shows.
 func ReviewTitle(count int) string {
 	return Catalog.Say("ReviewTitle", map[string]any{"count": count})
 }
 
-// ReviewTitle says "{count, plural, one {# file would be deleted} other {# files would be deleted}}"
+// ReviewTitle says "{count, plural, one {# file pending deletion} other {# files pending deletion}}"
 // in the language of msgs.
 func (msgs Messages) ReviewTitle(count int) string {
 	return Catalog.Format(msgs.locale, "ReviewTitle", map[string]any{"count": count})
 }
 
-// ReviewBody says "Deletion protection stopped this sync of {folder} before anything was deleted. It waits until you choose."
+// ReviewBody says "Sync for {folder} is on hold. These deletions have not been applied."
 // in the language the app shows.
 func ReviewBody(folder string) string {
 	return Catalog.Say("ReviewBody", map[string]any{"folder": folder})
 }
 
-// ReviewBody says "Deletion protection stopped this sync of {folder} before anything was deleted. It waits until you choose."
+// ReviewBody says "Sync for {folder} is on hold. These deletions have not been applied."
 // in the language of msgs.
 func (msgs Messages) ReviewBody(folder string) string {
 	return Catalog.Format(msgs.locale, "ReviewBody", map[string]any{"folder": folder})
@@ -1606,13 +1609,13 @@ func (msgs Messages) ThisPC() string {
 	return Catalog.Format(msgs.locale, "ThisPC", nil)
 }
 
-// ReviewWhat says "WHAT WOULD BE DELETED"
+// ReviewWhat says "Affected files"
 // in the language the app shows.
 func ReviewWhat() string {
 	return Catalog.Say("ReviewWhat", nil)
 }
 
-// ReviewWhat says "WHAT WOULD BE DELETED"
+// ReviewWhat says "Affected files"
 // in the language of msgs.
 func (msgs Messages) ReviewWhat() string {
 	return Catalog.Format(msgs.locale, "ReviewWhat", nil)
@@ -1666,13 +1669,13 @@ func (msgs Messages) ConfirmDeleteTitle(count int) string {
 	return Catalog.Format(msgs.locale, "ConfirmDeleteTitle", map[string]any{"count": count})
 }
 
-// ConfirmDeleteBody says "The deletions go ahead in {folder}, on this PC and on the server as shown. Files deleted on the server stay in its tr…"
+// ConfirmDeleteBody says "Apply the changes shown for {folder}? You may not be able to recover these files."
 // in the language the app shows.
 func ConfirmDeleteBody(folder string) string {
 	return Catalog.Say("ConfirmDeleteBody", map[string]any{"folder": folder})
 }
 
-// ConfirmDeleteBody says "The deletions go ahead in {folder}, on this PC and on the server as shown. Files deleted on the server stay in its tr…"
+// ConfirmDeleteBody says "Apply the changes shown for {folder}? You may not be able to recover these files."
 // in the language of msgs.
 func (msgs Messages) ConfirmDeleteBody(folder string) string {
 	return Catalog.Format(msgs.locale, "ConfirmDeleteBody", map[string]any{"folder": folder})
@@ -2050,13 +2053,13 @@ func (msgs Messages) AddressInvalid() string {
 	return Catalog.Format(msgs.locale, "AddressInvalid", nil)
 }
 
-// AddressChecking says "Looking at the address. Nothing of your sign-in is sent."
+// AddressChecking says "Check this address without sending sign-in information."
 // in the language the app shows.
 func AddressChecking() string {
 	return Catalog.Say("AddressChecking", nil)
 }
 
-// AddressChecking says "Looking at the address. Nothing of your sign-in is sent."
+// AddressChecking says "Check this address without sending sign-in information."
 // in the language of msgs.
 func (msgs Messages) AddressChecking() string {
 	return Catalog.Format(msgs.locale, "AddressChecking", nil)
@@ -2314,13 +2317,13 @@ func (msgs Messages) SetupWelcomeTitle() string {
 	return Catalog.Format(msgs.locale, "SetupWelcomeTitle", nil)
 }
 
-// SetupWelcomeBody says "Keep your files in sync with your Nextcloud, at home, at work or on the road, through whichever address of your serve…"
+// SetupWelcomeBody says "Enter your Nextcloud server address to start setting up sync."
 // in the language the app shows.
 func SetupWelcomeBody() string {
 	return Catalog.Say("SetupWelcomeBody", nil)
 }
 
-// SetupWelcomeBody says "Keep your files in sync with your Nextcloud, at home, at work or on the road, through whichever address of your serve…"
+// SetupWelcomeBody says "Enter your Nextcloud server address to start setting up sync."
 // in the language of msgs.
 func (msgs Messages) SetupWelcomeBody() string {
 	return Catalog.Format(msgs.locale, "SetupWelcomeBody", nil)
@@ -2350,25 +2353,25 @@ func (msgs Messages) ServerAddressHint() string {
 	return Catalog.Format(msgs.locale, "ServerAddressHint", nil)
 }
 
-// SignInNote says "You sign in on your server's own page in your browser. Nextcloud MyGo never sees your password."
+// SignInNote says "Sign in on your server’s page in the browser. Nextcloud MyGo never sees your password."
 // in the language the app shows.
 func SignInNote() string {
 	return Catalog.Say("SignInNote", nil)
 }
 
-// SignInNote says "You sign in on your server's own page in your browser. Nextcloud MyGo never sees your password."
+// SignInNote says "Sign in on your server’s page in the browser. Nextcloud MyGo never sees your password."
 // in the language of msgs.
 func (msgs Messages) SignInNote() string {
 	return Catalog.Format(msgs.locale, "SignInNote", nil)
 }
 
-// SetupSignInTitle says "Sign in in your browser"
+// SetupSignInTitle says "Sign in with your browser"
 // in the language the app shows.
 func SetupSignInTitle() string {
 	return Catalog.Say("SetupSignInTitle", nil)
 }
 
-// SetupSignInTitle says "Sign in in your browser"
+// SetupSignInTitle says "Sign in with your browser"
 // in the language of msgs.
 func (msgs Messages) SetupSignInTitle() string {
 	return Catalog.Format(msgs.locale, "SetupSignInTitle", nil)
@@ -2782,37 +2785,37 @@ func (msgs Messages) PageDiagnostics() string {
 	return Catalog.Format(msgs.locale, "PageDiagnostics", nil)
 }
 
-// NoSettingsFound says "No settings match."
+// NoSettingsFound says "No matching settings. Try another word."
 // in the language the app shows.
 func NoSettingsFound() string {
 	return Catalog.Say("NoSettingsFound", nil)
 }
 
-// NoSettingsFound says "No settings match."
+// NoSettingsFound says "No matching settings. Try another word."
 // in the language of msgs.
 func (msgs Messages) NoSettingsFound() string {
 	return Catalog.Format(msgs.locale, "NoSettingsFound", nil)
 }
 
-// GeneralAbout says "How Nextcloud MyGo looks, starts and closes."
+// GeneralAbout says "Choose a language, appearance and startup behavior."
 // in the language the app shows.
 func GeneralAbout() string {
 	return Catalog.Say("GeneralAbout", nil)
 }
 
-// GeneralAbout says "How Nextcloud MyGo looks, starts and closes."
+// GeneralAbout says "Choose a language, appearance and startup behavior."
 // in the language of msgs.
 func (msgs Messages) GeneralAbout() string {
 	return Catalog.Format(msgs.locale, "GeneralAbout", nil)
 }
 
-// SectionLanguageLook says "Language and look"
+// SectionLanguageLook says "Language and appearance"
 // in the language the app shows.
 func SectionLanguageLook() string {
 	return Catalog.Say("SectionLanguageLook", nil)
 }
 
-// SectionLanguageLook says "Language and look"
+// SectionLanguageLook says "Language and appearance"
 // in the language of msgs.
 func (msgs Messages) SectionLanguageLook() string {
 	return Catalog.Format(msgs.locale, "SectionLanguageLook", nil)
@@ -2830,13 +2833,13 @@ func (msgs Messages) Language() string {
 	return Catalog.Format(msgs.locale, "Language", nil)
 }
 
-// LanguageHint says "Used everywhere in the app and its notifications."
+// LanguageHint says "This only changes the language of this app."
 // in the language the app shows.
 func LanguageHint() string {
 	return Catalog.Say("LanguageHint", nil)
 }
 
-// LanguageHint says "Used everywhere in the app and its notifications."
+// LanguageHint says "This only changes the language of this app."
 // in the language of msgs.
 func (msgs Messages) LanguageHint() string {
 	return Catalog.Format(msgs.locale, "LanguageHint", nil)
@@ -2866,13 +2869,13 @@ func (msgs Messages) Appearance() string {
 	return Catalog.Format(msgs.locale, "Appearance", nil)
 }
 
-// AppearanceHint says "Light, dark, or the same as Windows."
+// AppearanceHint says "Choose light, dark, or the system appearance."
 // in the language the app shows.
 func AppearanceHint() string {
 	return Catalog.Say("AppearanceHint", nil)
 }
 
-// AppearanceHint says "Light, dark, or the same as Windows."
+// AppearanceHint says "Choose light, dark, or the system appearance."
 // in the language of msgs.
 func (msgs Messages) AppearanceHint() string {
 	return Catalog.Format(msgs.locale, "AppearanceHint", nil)
@@ -2914,25 +2917,25 @@ func (msgs Messages) ThemeDark() string {
 	return Catalog.Format(msgs.locale, "ThemeDark", nil)
 }
 
-// SectionStartClose says "Start and close"
+// SectionStartClose says "Startup and closing"
 // in the language the app shows.
 func SectionStartClose() string {
 	return Catalog.Say("SectionStartClose", nil)
 }
 
-// SectionStartClose says "Start and close"
+// SectionStartClose says "Startup and closing"
 // in the language of msgs.
 func (msgs Messages) SectionStartClose() string {
 	return Catalog.Format(msgs.locale, "SectionStartClose", nil)
 }
 
-// OpenAtSignIn says "Open at sign-in"
+// OpenAtSignIn says "Open at login"
 // in the language the app shows.
 func OpenAtSignIn() string {
 	return Catalog.Say("OpenAtSignIn", nil)
 }
 
-// OpenAtSignIn says "Open at sign-in"
+// OpenAtSignIn says "Open at login"
 // in the language of msgs.
 func (msgs Messages) OpenAtSignIn() string {
 	return Catalog.Format(msgs.locale, "OpenAtSignIn", nil)
@@ -2974,49 +2977,49 @@ func (msgs Messages) StartInTrayHint() string {
 	return Catalog.Format(msgs.locale, "StartInTrayHint", nil)
 }
 
-// CloseButton says "The close button"
+// CloseButton says "When closing the main window"
 // in the language the app shows.
 func CloseButton() string {
 	return Catalog.Say("CloseButton", nil)
 }
 
-// CloseButton says "The close button"
+// CloseButton says "When closing the main window"
 // in the language of msgs.
 func (msgs Messages) CloseButton() string {
 	return Catalog.Format(msgs.locale, "CloseButton", nil)
 }
 
-// CloseButtonHint says "Either way your files keep syncing. To stop, use Quit and stop syncing in the tray."
+// CloseButtonHint says "Sync continues either way. To stop it, choose Quit and stop syncing in the tray."
 // in the language the app shows.
 func CloseButtonHint() string {
 	return Catalog.Say("CloseButtonHint", nil)
 }
 
-// CloseButtonHint says "Either way your files keep syncing. To stop, use Quit and stop syncing in the tray."
+// CloseButtonHint says "Sync continues either way. To stop it, choose Quit and stop syncing in the tray."
 // in the language of msgs.
 func (msgs Messages) CloseButtonHint() string {
 	return Catalog.Format(msgs.locale, "CloseButtonHint", nil)
 }
 
-// CloseKeepsTray says "Keeps it in the tray"
+// CloseKeepsTray says "Keep in tray"
 // in the language the app shows.
 func CloseKeepsTray() string {
 	return Catalog.Say("CloseKeepsTray", nil)
 }
 
-// CloseKeepsTray says "Keeps it in the tray"
+// CloseKeepsTray says "Keep in tray"
 // in the language of msgs.
 func (msgs Messages) CloseKeepsTray() string {
 	return Catalog.Format(msgs.locale, "CloseKeepsTray", nil)
 }
 
-// CloseCloses says "Closes the window"
+// CloseCloses says "Quit the interface"
 // in the language the app shows.
 func CloseCloses() string {
 	return Catalog.Say("CloseCloses", nil)
 }
 
-// CloseCloses says "Closes the window"
+// CloseCloses says "Quit the interface"
 // in the language of msgs.
 func (msgs Messages) CloseCloses() string {
 	return Catalog.Format(msgs.locale, "CloseCloses", nil)
@@ -3106,13 +3109,13 @@ func (msgs Messages) NotifyDecisions() string {
 	return Catalog.Format(msgs.locale, "NotifyDecisions", nil)
 }
 
-// NotifyDecisionsHint says "Many files deleted at once wait for you before the server deletes them."
+// NotifyDecisionsHint says "Get notified when a large deletion needs your approval."
 // in the language the app shows.
 func NotifyDecisionsHint() string {
 	return Catalog.Say("NotifyDecisionsHint", nil)
 }
 
-// NotifyDecisionsHint says "Many files deleted at once wait for you before the server deletes them."
+// NotifyDecisionsHint says "Get notified when a large deletion needs your approval."
 // in the language of msgs.
 func (msgs Messages) NotifyDecisionsHint() string {
 	return Catalog.Format(msgs.locale, "NotifyDecisionsHint", nil)
@@ -3250,13 +3253,13 @@ func (msgs Messages) DeletionProtection() string {
 	return Catalog.Format(msgs.locale, "DeletionProtection", nil)
 }
 
-// DeletionProtectionHint says "When many files are deleted at once, sync waits for you before deleting them on the server."
+// DeletionProtectionHint says "Sync waits for your approval before applying a large deletion here or on the server."
 // in the language the app shows.
 func DeletionProtectionHint() string {
 	return Catalog.Say("DeletionProtectionHint", nil)
 }
 
-// DeletionProtectionHint says "When many files are deleted at once, sync waits for you before deleting them on the server."
+// DeletionProtectionHint says "Sync waits for your approval before applying a large deletion here or on the server."
 // in the language of msgs.
 func (msgs Messages) DeletionProtectionHint() string {
 	return Catalog.Format(msgs.locale, "DeletionProtectionHint", nil)
@@ -3298,13 +3301,13 @@ func (msgs Messages) NetworkSettingsRow() string {
 	return Catalog.Format(msgs.locale, "NetworkSettingsRow", nil)
 }
 
-// NetworkSettingsHint says "Each account has its own addresses, approved and verified one by one."
+// NetworkSettingsHint says "Open the selected account to manage its addresses. Each address needs approval and verification."
 // in the language the app shows.
 func NetworkSettingsHint() string {
 	return Catalog.Say("NetworkSettingsHint", nil)
 }
 
-// NetworkSettingsHint says "Each account has its own addresses, approved and verified one by one."
+// NetworkSettingsHint says "Open the selected account to manage its addresses. Each address needs approval and verification."
 // in the language of msgs.
 func (msgs Messages) NetworkSettingsHint() string {
 	return Catalog.Format(msgs.locale, "NetworkSettingsHint", nil)
@@ -3358,13 +3361,13 @@ func (msgs Messages) UpdateAvailable(version string) string {
 	return Catalog.Format(msgs.locale, "UpdateAvailable", map[string]any{"version": version})
 }
 
-// UpdateAvailableHint says "Its signature is checked before it installs, once sync reaches a safe point."
+// UpdateAvailableHint says "We verify the signature and wait until sync can stop safely before installing both the app and sync service."
 // in the language the app shows.
 func UpdateAvailableHint() string {
 	return Catalog.Say("UpdateAvailableHint", nil)
 }
 
-// UpdateAvailableHint says "Its signature is checked before it installs, once sync reaches a safe point."
+// UpdateAvailableHint says "We verify the signature and wait until sync can stop safely before installing both the app and sync service."
 // in the language of msgs.
 func (msgs Messages) UpdateAvailableHint() string {
 	return Catalog.Format(msgs.locale, "UpdateAvailableHint", nil)
@@ -3430,13 +3433,13 @@ func (msgs Messages) UpToDateApp() string {
 	return Catalog.Format(msgs.locale, "UpToDateApp", nil)
 }
 
-// CheckDaily says "Check for updates every day"
+// CheckDaily says "Check for updates daily"
 // in the language the app shows.
 func CheckDaily() string {
 	return Catalog.Say("CheckDaily", nil)
 }
 
-// CheckDaily says "Check for updates every day"
+// CheckDaily says "Check for updates daily"
 // in the language of msgs.
 func (msgs Messages) CheckDaily() string {
 	return Catalog.Format(msgs.locale, "CheckDaily", nil)
@@ -3514,13 +3517,13 @@ func (msgs Messages) AutoNever() string {
 	return Catalog.Format(msgs.locale, "AutoNever", nil)
 }
 
-// AutoIdle says "When the computer is idle"
+// AutoIdle says "When idle"
 // in the language the app shows.
 func AutoIdle() string {
 	return Catalog.Say("AutoIdle", nil)
 }
 
-// AutoIdle says "When the computer is idle"
+// AutoIdle says "When idle"
 // in the language of msgs.
 func (msgs Messages) AutoIdle() string {
 	return Catalog.Format(msgs.locale, "AutoIdle", nil)
@@ -3634,13 +3637,13 @@ func (msgs Messages) ActionLicenses() string {
 	return Catalog.Format(msgs.locale, "ActionLicenses", nil)
 }
 
-// DiagnosticsAbout says "What helps when something goes wrong."
+// DiagnosticsAbout says "Check the sync service on this computer or export a support file."
 // in the language the app shows.
 func DiagnosticsAbout() string {
 	return Catalog.Say("DiagnosticsAbout", nil)
 }
 
-// DiagnosticsAbout says "What helps when something goes wrong."
+// DiagnosticsAbout says "Check the sync service on this computer or export a support file."
 // in the language of msgs.
 func (msgs Messages) DiagnosticsAbout() string {
 	return Catalog.Format(msgs.locale, "DiagnosticsAbout", nil)
@@ -3706,25 +3709,25 @@ func (msgs Messages) ActionExport() string {
 	return Catalog.Format(msgs.locale, "ActionExport", nil)
 }
 
-// TrayOpen says "Open Nextcloud MyGo"
+// TrayOpen says "Show main window"
 // in the language the app shows.
 func TrayOpen() string {
 	return Catalog.Say("TrayOpen", nil)
 }
 
-// TrayOpen says "Open Nextcloud MyGo"
+// TrayOpen says "Show main window"
 // in the language of msgs.
 func (msgs Messages) TrayOpen() string {
 	return Catalog.Format(msgs.locale, "TrayOpen", nil)
 }
 
-// TrayCloseWindow says "Close window only"
+// TrayCloseWindow says "Quit and keep syncing"
 // in the language the app shows.
 func TrayCloseWindow() string {
 	return Catalog.Say("TrayCloseWindow", nil)
 }
 
-// TrayCloseWindow says "Close window only"
+// TrayCloseWindow says "Quit and keep syncing"
 // in the language of msgs.
 func (msgs Messages) TrayCloseWindow() string {
 	return Catalog.Format(msgs.locale, "TrayCloseWindow", nil)
@@ -4246,13 +4249,13 @@ func (msgs Messages) DetailFinished() string {
 	return Catalog.Format(msgs.locale, "DetailFinished", nil)
 }
 
-// DetailOffline says "The server cannot be reached now. Nothing is lost: sync goes on when it answers again."
+// DetailOffline says "The server is unreachable. Sync resumes when it responds."
 // in the language the app shows.
 func DetailOffline() string {
 	return Catalog.Say("DetailOffline", nil)
 }
 
-// DetailOffline says "The server cannot be reached now. Nothing is lost: sync goes on when it answers again."
+// DetailOffline says "The server is unreachable. Sync resumes when it responds."
 // in the language of msgs.
 func (msgs Messages) DetailOffline() string {
 	return Catalog.Format(msgs.locale, "DetailOffline", nil)
@@ -4414,13 +4417,13 @@ func (msgs Messages) DiagVersion() string {
 	return Catalog.Format(msgs.locale, "DiagVersion", nil)
 }
 
-// DisconnectedBanner says "You're seeing the last known sync state. It may be out of date."
+// DisconnectedBanner says "Showing the last known sync status. It may be out of date."
 // in the language the app shows.
 func DisconnectedBanner() string {
 	return Catalog.Say("DisconnectedBanner", nil)
 }
 
-// DisconnectedBanner says "You're seeing the last known sync state. It may be out of date."
+// DisconnectedBanner says "Showing the last known sync status. It may be out of date."
 // in the language of msgs.
 func (msgs Messages) DisconnectedBanner() string {
 	return Catalog.Format(msgs.locale, "DisconnectedBanner", nil)
@@ -4870,25 +4873,25 @@ func (msgs Messages) ReasonUnsupported() string {
 	return Catalog.Format(msgs.locale, "ReasonUnsupported", nil)
 }
 
-// ReviewExpires says "Allowed by {time}, the sync goes ahead; after that, the folder is checked again first."
+// ReviewExpires says "After {time}, sync will check the folder again before applying any deletions."
 // in the language the app shows.
 func ReviewExpires(time_ string) string {
 	return Catalog.Say("ReviewExpires", map[string]any{"time": time_})
 }
 
-// ReviewExpires says "Allowed by {time}, the sync goes ahead; after that, the folder is checked again first."
+// ReviewExpires says "After {time}, sync will check the folder again before applying any deletions."
 // in the language of msgs.
 func (msgs Messages) ReviewExpires(time_ string) string {
 	return Catalog.Format(msgs.locale, "ReviewExpires", map[string]any{"time": time_})
 }
 
-// ReviewKeep says "To keep the files, put them back where they were and choose Decide later: the next check finds them again."
+// ReviewKeep says "Decide later leaves these deletions pending. To keep the files, restore them where they were deleted before the next …"
 // in the language the app shows.
 func ReviewKeep() string {
 	return Catalog.Say("ReviewKeep", nil)
 }
 
-// ReviewKeep says "To keep the files, put them back where they were and choose Decide later: the next check finds them again."
+// ReviewKeep says "Decide later leaves these deletions pending. To keep the files, restore them where they were deleted before the next …"
 // in the language of msgs.
 func (msgs Messages) ReviewKeep() string {
 	return Catalog.Format(msgs.locale, "ReviewKeep", nil)
@@ -5110,13 +5113,13 @@ func (msgs Messages) SyncServiceRow() string {
 	return Catalog.Format(msgs.locale, "SyncServiceRow", nil)
 }
 
-// ToastAllowed says "Allowed. The folder syncs the deletions now."
+// ToastAllowed says "Deletion approved. Check the folder for progress."
 // in the language the app shows.
 func ToastAllowed() string {
 	return Catalog.Say("ToastAllowed", nil)
 }
 
-// ToastAllowed says "Allowed. The folder syncs the deletions now."
+// ToastAllowed says "Deletion approved. Check the folder for progress."
 // in the language of msgs.
 func (msgs Messages) ToastAllowed() string {
 	return Catalog.Format(msgs.locale, "ToastAllowed", nil)
@@ -5170,25 +5173,25 @@ func (msgs Messages) WhyMain() string {
 	return Catalog.Format(msgs.locale, "WhyMain", nil)
 }
 
-// AccountNeedsSignIn says "Sign in again on this PC: its folders wait until you do"
+// AccountNeedsSignIn says "This device needs updated sign-in details before it can resume syncing."
 // in the language the app shows.
 func AccountNeedsSignIn() string {
 	return Catalog.Say("AccountNeedsSignIn", nil)
 }
 
-// AccountNeedsSignIn says "Sign in again on this PC: its folders wait until you do"
+// AccountNeedsSignIn says "This device needs updated sign-in details before it can resume syncing."
 // in the language of msgs.
 func (msgs Messages) AccountNeedsSignIn() string {
 	return Catalog.Format(msgs.locale, "AccountNeedsSignIn", nil)
 }
 
-// AttnNeedsSignInBody says "The saved sign-in cannot be used on this PC, or a renewal waits for your browser. Its folders wait; your files are safe."
+// AttnNeedsSignInBody says "Saved sign-in details are unavailable or need to be renewed in the browser. Sync is waiting for this account."
 // in the language the app shows.
 func AttnNeedsSignInBody() string {
 	return Catalog.Say("AttnNeedsSignInBody", nil)
 }
 
-// AttnNeedsSignInBody says "The saved sign-in cannot be used on this PC, or a renewal waits for your browser. Its folders wait; your files are safe."
+// AttnNeedsSignInBody says "Saved sign-in details are unavailable or need to be renewed in the browser. Sync is waiting for this account."
 // in the language of msgs.
 func (msgs Messages) AttnNeedsSignInBody() string {
 	return Catalog.Format(msgs.locale, "AttnNeedsSignInBody", nil)
@@ -6310,25 +6313,25 @@ func (msgs Messages) Today() string {
 	return Catalog.Format(msgs.locale, "Today", nil)
 }
 
-// NavigationRow says "Navigation"
+// NavigationRow says "Navigation layout"
 // in the language the app shows.
 func NavigationRow() string {
 	return Catalog.Say("NavigationRow", nil)
 }
 
-// NavigationRow says "Navigation"
+// NavigationRow says "Navigation layout"
 // in the language of msgs.
 func (msgs Messages) NavigationRow() string {
 	return Catalog.Format(msgs.locale, "NavigationRow", nil)
 }
 
-// NavigationHint says "Accounts in the sidebar or in a bar of tabs at the top."
+// NavigationHint says "Show the sidebar or use tabs at the top."
 // in the language the app shows.
 func NavigationHint() string {
 	return Catalog.Say("NavigationHint", nil)
 }
 
-// NavigationHint says "Accounts in the sidebar or in a bar of tabs at the top."
+// NavigationHint says "Show the sidebar or use tabs at the top."
 // in the language of msgs.
 func (msgs Messages) NavigationHint() string {
 	return Catalog.Format(msgs.locale, "NavigationHint", nil)
@@ -6358,13 +6361,13 @@ func (msgs Messages) NavTopTabs() string {
 	return Catalog.Format(msgs.locale, "NavTopTabs", nil)
 }
 
-// GroupThisPC says "This PC"
+// GroupThisPC says "This computer"
 // in the language the app shows.
 func GroupThisPC() string {
 	return Catalog.Say("GroupThisPC", nil)
 }
 
-// GroupThisPC says "This PC"
+// GroupThisPC says "This computer"
 // in the language of msgs.
 func (msgs Messages) GroupThisPC() string {
 	return Catalog.Format(msgs.locale, "GroupThisPC", nil)
@@ -6644,4 +6647,676 @@ func HideDockHint() string {
 // in the language of msgs.
 func (msgs Messages) HideDockHint() string {
 	return Catalog.Format(msgs.locale, "HideDockHint", nil)
+}
+
+// CloseSettings says "Close settings"
+// in the language the app shows.
+func CloseSettings() string {
+	return Catalog.Say("CloseSettings", nil)
+}
+
+// CloseSettings says "Close settings"
+// in the language of msgs.
+func (msgs Messages) CloseSettings() string {
+	return Catalog.Format(msgs.locale, "CloseSettings", nil)
+}
+
+// AppearanceSystemHint says "Using system appearance. Switch to light."
+// in the language the app shows.
+func AppearanceSystemHint() string {
+	return Catalog.Say("AppearanceSystemHint", nil)
+}
+
+// AppearanceSystemHint says "Using system appearance. Switch to light."
+// in the language of msgs.
+func (msgs Messages) AppearanceSystemHint() string {
+	return Catalog.Format(msgs.locale, "AppearanceSystemHint", nil)
+}
+
+// AppearanceLightHint says "Using light mode. Switch to dark."
+// in the language the app shows.
+func AppearanceLightHint() string {
+	return Catalog.Say("AppearanceLightHint", nil)
+}
+
+// AppearanceLightHint says "Using light mode. Switch to dark."
+// in the language of msgs.
+func (msgs Messages) AppearanceLightHint() string {
+	return Catalog.Format(msgs.locale, "AppearanceLightHint", nil)
+}
+
+// AppearanceDarkHint says "Using dark mode. Use system appearance."
+// in the language the app shows.
+func AppearanceDarkHint() string {
+	return Catalog.Say("AppearanceDarkHint", nil)
+}
+
+// AppearanceDarkHint says "Using dark mode. Use system appearance."
+// in the language of msgs.
+func (msgs Messages) AppearanceDarkHint() string {
+	return Catalog.Format(msgs.locale, "AppearanceDarkHint", nil)
+}
+
+// PrefSystemLanguage says "Use system language"
+// in the language the app shows.
+func PrefSystemLanguage() string {
+	return Catalog.Say("PrefSystemLanguage", nil)
+}
+
+// PrefSystemLanguage says "Use system language"
+// in the language of msgs.
+func (msgs Messages) PrefSystemLanguage() string {
+	return Catalog.Format(msgs.locale, "PrefSystemLanguage", nil)
+}
+
+// CloseKeepsMac says "Keep in menu bar"
+// in the language the app shows.
+func CloseKeepsMac() string {
+	return Catalog.Say("CloseKeepsMac", nil)
+}
+
+// CloseKeepsMac says "Keep in menu bar"
+// in the language of msgs.
+func (msgs Messages) CloseKeepsMac() string {
+	return Catalog.Format(msgs.locale, "CloseKeepsMac", nil)
+}
+
+// CloseHintMac says "Sync continues either way. To stop it, choose Quit and stop syncing in the menu bar."
+// in the language the app shows.
+func CloseHintMac() string {
+	return Catalog.Say("CloseHintMac", nil)
+}
+
+// CloseHintMac says "Sync continues either way. To stop it, choose Quit and stop syncing in the menu bar."
+// in the language of msgs.
+func (msgs Messages) CloseHintMac() string {
+	return Catalog.Format(msgs.locale, "CloseHintMac", nil)
+}
+
+// StartInMenu says "Start in the menu bar"
+// in the language the app shows.
+func StartInMenu() string {
+	return Catalog.Say("StartInMenu", nil)
+}
+
+// StartInMenu says "Start in the menu bar"
+// in the language of msgs.
+func (msgs Messages) StartInMenu() string {
+	return Catalog.Format(msgs.locale, "StartInMenu", nil)
+}
+
+// StartInMenuHint says "Hide the main window when opening at login."
+// in the language the app shows.
+func StartInMenuHint() string {
+	return Catalog.Say("StartInMenuHint", nil)
+}
+
+// StartInMenuHint says "Hide the main window when opening at login."
+// in the language of msgs.
+func (msgs Messages) StartInMenuHint() string {
+	return Catalog.Format(msgs.locale, "StartInMenuHint", nil)
+}
+
+// FirstCloseMac says "Sync continues in the menu bar."
+// in the language the app shows.
+func FirstCloseMac() string {
+	return Catalog.Say("FirstCloseMac", nil)
+}
+
+// FirstCloseMac says "Sync continues in the menu bar."
+// in the language of msgs.
+func (msgs Messages) FirstCloseMac() string {
+	return Catalog.Format(msgs.locale, "FirstCloseMac", nil)
+}
+
+// BackToSettings says "Back to settings"
+// in the language the app shows.
+func BackToSettings() string {
+	return Catalog.Say("BackToSettings", nil)
+}
+
+// BackToSettings says "Back to settings"
+// in the language of msgs.
+func (msgs Messages) BackToSettings() string {
+	return Catalog.Format(msgs.locale, "BackToSettings", nil)
+}
+
+// NetworkAccount says "Account"
+// in the language the app shows.
+func NetworkAccount() string {
+	return Catalog.Say("NetworkAccount", nil)
+}
+
+// NetworkAccount says "Account"
+// in the language of msgs.
+func (msgs Messages) NetworkAccount() string {
+	return Catalog.Format(msgs.locale, "NetworkAccount", nil)
+}
+
+// NoFolderIssues says "No folders need your attention."
+// in the language the app shows.
+func NoFolderIssues() string {
+	return Catalog.Say("NoFolderIssues", nil)
+}
+
+// NoFolderIssues says "No folders need your attention."
+// in the language of msgs.
+func (msgs Messages) NoFolderIssues() string {
+	return Catalog.Format(msgs.locale, "NoFolderIssues", nil)
+}
+
+// AccountDetails says "Account details"
+// in the language the app shows.
+func AccountDetails() string {
+	return Catalog.Say("AccountDetails", nil)
+}
+
+// AccountDetails says "Account details"
+// in the language of msgs.
+func (msgs Messages) AccountDetails() string {
+	return Catalog.Format(msgs.locale, "AccountDetails", nil)
+}
+
+// AddressEditing says "Edit address"
+// in the language the app shows.
+func AddressEditing() string {
+	return Catalog.Say("AddressEditing", nil)
+}
+
+// AddressEditing says "Edit address"
+// in the language of msgs.
+func (msgs Messages) AddressEditing() string {
+	return Catalog.Format(msgs.locale, "AddressEditing", nil)
+}
+
+// AddressBusy says "Checking address…"
+// in the language the app shows.
+func AddressBusy() string {
+	return Catalog.Say("AddressBusy", nil)
+}
+
+// AddressBusy says "Checking address…"
+// in the language of msgs.
+func (msgs Messages) AddressBusy() string {
+	return Catalog.Format(msgs.locale, "AddressBusy", nil)
+}
+
+// ApprovalBusy says "Verifying…"
+// in the language the app shows.
+func ApprovalBusy() string {
+	return Catalog.Say("ApprovalBusy", nil)
+}
+
+// ApprovalBusy says "Verifying…"
+// in the language of msgs.
+func (msgs Messages) ApprovalBusy() string {
+	return Catalog.Format(msgs.locale, "ApprovalBusy", nil)
+}
+
+// InstallerCaption says "Nextcloud MyGo Setup"
+// in the language the app shows.
+func InstallerCaption() string {
+	return Catalog.Say("InstallerCaption", nil)
+}
+
+// InstallerCaption says "Nextcloud MyGo Setup"
+// in the language of msgs.
+func (msgs Messages) InstallerCaption() string {
+	return Catalog.Format(msgs.locale, "InstallerCaption", nil)
+}
+
+// InstallerUnsigned says "This copy has no publisher signature. Windows may warn you before it runs."
+// in the language the app shows.
+func InstallerUnsigned() string {
+	return Catalog.Say("InstallerUnsigned", nil)
+}
+
+// InstallerUnsigned says "This copy has no publisher signature. Windows may warn you before it runs."
+// in the language of msgs.
+func (msgs Messages) InstallerUnsigned() string {
+	return Catalog.Format(msgs.locale, "InstallerUnsigned", nil)
+}
+
+// InstallerTest says "This is an upgrade test build."
+// in the language the app shows.
+func InstallerTest() string {
+	return Catalog.Say("InstallerTest", nil)
+}
+
+// InstallerTest says "This is an upgrade test build."
+// in the language of msgs.
+func (msgs Messages) InstallerTest() string {
+	return Catalog.Format(msgs.locale, "InstallerTest", nil)
+}
+
+// InstallerWindowFailed says "Setup could not open its window. Try starting setup again."
+// in the language the app shows.
+func InstallerWindowFailed() string {
+	return Catalog.Say("InstallerWindowFailed", nil)
+}
+
+// InstallerWindowFailed says "Setup could not open its window. Try starting setup again."
+// in the language of msgs.
+func (msgs Messages) InstallerWindowFailed() string {
+	return Catalog.Format(msgs.locale, "InstallerWindowFailed", nil)
+}
+
+// InstallerRemoveTitle says "Uninstall Nextcloud MyGo"
+// in the language the app shows.
+func InstallerRemoveTitle() string {
+	return Catalog.Say("InstallerRemoveTitle", nil)
+}
+
+// InstallerRemoveTitle says "Uninstall Nextcloud MyGo"
+// in the language of msgs.
+func (msgs Messages) InstallerRemoveTitle() string {
+	return Catalog.Format(msgs.locale, "InstallerRemoveTitle", nil)
+}
+
+// InstallerRemoving says "Removing Nextcloud MyGo…"
+// in the language the app shows.
+func InstallerRemoving() string {
+	return Catalog.Say("InstallerRemoving", nil)
+}
+
+// InstallerRemoving says "Removing Nextcloud MyGo…"
+// in the language of msgs.
+func (msgs Messages) InstallerRemoving() string {
+	return Catalog.Format(msgs.locale, "InstallerRemoving", nil)
+}
+
+// InstallerRemoveQuestion says "Remove Nextcloud MyGo? Downloaded files stay on this PC. Online-only placeholders are removed. Server files stay on t…"
+// in the language the app shows.
+func InstallerRemoveQuestion() string {
+	return Catalog.Say("InstallerRemoveQuestion", nil)
+}
+
+// InstallerRemoveQuestion says "Remove Nextcloud MyGo? Downloaded files stay on this PC. Online-only placeholders are removed. Server files stay on t…"
+// in the language of msgs.
+func (msgs Messages) InstallerRemoveQuestion() string {
+	return Catalog.Format(msgs.locale, "InstallerRemoveQuestion", nil)
+}
+
+// InstallerRemoveData says "Also remove my accounts, saved credentials and settings from this PC"
+// in the language the app shows.
+func InstallerRemoveData() string {
+	return Catalog.Say("InstallerRemoveData", nil)
+}
+
+// InstallerRemoveData says "Also remove my accounts, saved credentials and settings from this PC"
+// in the language of msgs.
+func (msgs Messages) InstallerRemoveData() string {
+	return Catalog.Format(msgs.locale, "InstallerRemoveData", nil)
+}
+
+// InstallerRemove says "Uninstall"
+// in the language the app shows.
+func InstallerRemove() string {
+	return Catalog.Say("InstallerRemove", nil)
+}
+
+// InstallerRemove says "Uninstall"
+// in the language of msgs.
+func (msgs Messages) InstallerRemove() string {
+	return Catalog.Format(msgs.locale, "InstallerRemove", nil)
+}
+
+// InstallerVersion says "Version {version} ({arch})"
+// in the language the app shows.
+func InstallerVersion(version string, arch string) string {
+	return Catalog.Say("InstallerVersion", map[string]any{"version": version, "arch": arch})
+}
+
+// InstallerVersion says "Version {version} ({arch})"
+// in the language of msgs.
+func (msgs Messages) InstallerVersion(version string, arch string) string {
+	return Catalog.Format(msgs.locale, "InstallerVersion", map[string]any{"version": version, "arch": arch})
+}
+
+// InstallerUpdating says "Updating Nextcloud MyGo to {version}…"
+// in the language the app shows.
+func InstallerUpdating(version string) string {
+	return Catalog.Say("InstallerUpdating", map[string]any{"version": version})
+}
+
+// InstallerUpdating says "Updating Nextcloud MyGo to {version}…"
+// in the language of msgs.
+func (msgs Messages) InstallerUpdating(version string) string {
+	return Catalog.Format(msgs.locale, "InstallerUpdating", map[string]any{"version": version})
+}
+
+// InstallerIntro says "Install Nextcloud MyGo for your Windows account. No administrator rights are needed."
+// in the language the app shows.
+func InstallerIntro() string {
+	return Catalog.Say("InstallerIntro", nil)
+}
+
+// InstallerIntro says "Install Nextcloud MyGo for your Windows account. No administrator rights are needed."
+// in the language of msgs.
+func (msgs Messages) InstallerIntro() string {
+	return Catalog.Format(msgs.locale, "InstallerIntro", nil)
+}
+
+// InstallerReinstall says "Reinstall Nextcloud MyGo {version}? Your accounts, settings and synced files will stay."
+// in the language the app shows.
+func InstallerReinstall(version string) string {
+	return Catalog.Say("InstallerReinstall", map[string]any{"version": version})
+}
+
+// InstallerReinstall says "Reinstall Nextcloud MyGo {version}? Your accounts, settings and synced files will stay."
+// in the language of msgs.
+func (msgs Messages) InstallerReinstall(version string) string {
+	return Catalog.Format(msgs.locale, "InstallerReinstall", map[string]any{"version": version})
+}
+
+// InstallerUpgrade says "Update Nextcloud MyGo from {from} to {to}? Your accounts, settings and synced files will stay."
+// in the language the app shows.
+func InstallerUpgrade(from string, to string) string {
+	return Catalog.Say("InstallerUpgrade", map[string]any{"from": from, "to": to})
+}
+
+// InstallerUpgrade says "Update Nextcloud MyGo from {from} to {to}? Your accounts, settings and synced files will stay."
+// in the language of msgs.
+func (msgs Messages) InstallerUpgrade(from string, to string) string {
+	return Catalog.Format(msgs.locale, "InstallerUpgrade", map[string]any{"from": from, "to": to})
+}
+
+// InstallerInstall says "Install"
+// in the language the app shows.
+func InstallerInstall() string {
+	return Catalog.Say("InstallerInstall", nil)
+}
+
+// InstallerInstall says "Install"
+// in the language of msgs.
+func (msgs Messages) InstallerInstall() string {
+	return Catalog.Format(msgs.locale, "InstallerInstall", nil)
+}
+
+// InstallerInstalling says "Installing Nextcloud MyGo…"
+// in the language the app shows.
+func InstallerInstalling() string {
+	return Catalog.Say("InstallerInstalling", nil)
+}
+
+// InstallerInstalling says "Installing Nextcloud MyGo…"
+// in the language of msgs.
+func (msgs Messages) InstallerInstalling() string {
+	return Catalog.Format(msgs.locale, "InstallerInstalling", nil)
+}
+
+// InstallerInstalled says "Nextcloud MyGo is installed."
+// in the language the app shows.
+func InstallerInstalled() string {
+	return Catalog.Say("InstallerInstalled", nil)
+}
+
+// InstallerInstalled says "Nextcloud MyGo is installed."
+// in the language of msgs.
+func (msgs Messages) InstallerInstalled() string {
+	return Catalog.Format(msgs.locale, "InstallerInstalled", nil)
+}
+
+// InstallerRemoved says "Nextcloud MyGo was removed. Downloaded files and server files were kept."
+// in the language the app shows.
+func InstallerRemoved() string {
+	return Catalog.Say("InstallerRemoved", nil)
+}
+
+// InstallerRemoved says "Nextcloud MyGo was removed. Downloaded files and server files were kept."
+// in the language of msgs.
+func (msgs Messages) InstallerRemoved() string {
+	return Catalog.Format(msgs.locale, "InstallerRemoved", nil)
+}
+
+// InstallerRemovedData says "Your local accounts and settings were also removed."
+// in the language the app shows.
+func InstallerRemovedData() string {
+	return Catalog.Say("InstallerRemovedData", nil)
+}
+
+// InstallerRemovedData says "Your local accounts and settings were also removed."
+// in the language of msgs.
+func (msgs Messages) InstallerRemovedData() string {
+	return Catalog.Format(msgs.locale, "InstallerRemovedData", nil)
+}
+
+// InstallerUpdated says "Nextcloud MyGo is up to date."
+// in the language the app shows.
+func InstallerUpdated() string {
+	return Catalog.Say("InstallerUpdated", nil)
+}
+
+// InstallerUpdated says "Nextcloud MyGo is up to date."
+// in the language of msgs.
+func (msgs Messages) InstallerUpdated() string {
+	return Catalog.Format(msgs.locale, "InstallerUpdated", nil)
+}
+
+// InstallerLaunchFailed says "Nextcloud MyGo could not start. Try opening it from the Start menu."
+// in the language the app shows.
+func InstallerLaunchFailed() string {
+	return Catalog.Say("InstallerLaunchFailed", nil)
+}
+
+// InstallerLaunchFailed says "Nextcloud MyGo could not start. Try opening it from the Start menu."
+// in the language of msgs.
+func (msgs Messages) InstallerLaunchFailed() string {
+	return Catalog.Format(msgs.locale, "InstallerLaunchFailed", nil)
+}
+
+// InstallerOpen says "Open Nextcloud MyGo"
+// in the language the app shows.
+func InstallerOpen() string {
+	return Catalog.Say("InstallerOpen", nil)
+}
+
+// InstallerOpen says "Open Nextcloud MyGo"
+// in the language of msgs.
+func (msgs Messages) InstallerOpen() string {
+	return Catalog.Format(msgs.locale, "InstallerOpen", nil)
+}
+
+// InstallerFinish says "Finish"
+// in the language the app shows.
+func InstallerFinish() string {
+	return Catalog.Say("InstallerFinish", nil)
+}
+
+// InstallerFinish says "Finish"
+// in the language of msgs.
+func (msgs Messages) InstallerFinish() string {
+	return Catalog.Format(msgs.locale, "InstallerFinish", nil)
+}
+
+// InstallerClose says "Close"
+// in the language the app shows.
+func InstallerClose() string {
+	return Catalog.Say("InstallerClose", nil)
+}
+
+// InstallerClose says "Close"
+// in the language of msgs.
+func (msgs Messages) InstallerClose() string {
+	return Catalog.Format(msgs.locale, "InstallerClose", nil)
+}
+
+// InstallerFailure says "Setup could not finish. Check that you have the correct package for this PC and enough disk space, then try again."
+// in the language the app shows.
+func InstallerFailure() string {
+	return Catalog.Say("InstallerFailure", nil)
+}
+
+// InstallerFailure says "Setup could not finish. Check that you have the correct package for this PC and enough disk space, then try again."
+// in the language of msgs.
+func (msgs Messages) InstallerFailure() string {
+	return Catalog.Format(msgs.locale, "InstallerFailure", nil)
+}
+
+// InstallerRemoveFailed says "Uninstall could not finish. Check on-demand folders in Nextcloud MyGo. Stop syncing those folders before trying again…"
+// in the language the app shows.
+func InstallerRemoveFailed() string {
+	return Catalog.Say("InstallerRemoveFailed", nil)
+}
+
+// InstallerRemoveFailed says "Uninstall could not finish. Check on-demand folders in Nextcloud MyGo. Stop syncing those folders before trying again…"
+// in the language of msgs.
+func (msgs Messages) InstallerRemoveFailed() string {
+	return Catalog.Format(msgs.locale, "InstallerRemoveFailed", nil)
+}
+
+// InstallerPartial says "Removal was incomplete. Some files, accounts or settings may remain on this PC. Check your app passwords in the serve…"
+// in the language the app shows.
+func InstallerPartial() string {
+	return Catalog.Say("InstallerPartial", nil)
+}
+
+// InstallerPartial says "Removal was incomplete. Some files, accounts or settings may remain on this PC. Check your app passwords in the serve…"
+// in the language of msgs.
+func (msgs Messages) InstallerPartial() string {
+	return Catalog.Format(msgs.locale, "InstallerPartial", nil)
+}
+
+// InstallerReview says "Open Nextcloud MyGo and review the pending deletions in Activity before running setup again."
+// in the language the app shows.
+func InstallerReview() string {
+	return Catalog.Say("InstallerReview", nil)
+}
+
+// InstallerReview says "Open Nextcloud MyGo and review the pending deletions in Activity before running setup again."
+// in the language of msgs.
+func (msgs Messages) InstallerReview() string {
+	return Catalog.Format(msgs.locale, "InstallerReview", nil)
+}
+
+// InstallerBusy says "Nextcloud MyGo is still busy after two minutes. Wait for sign-in, sync or address changes to finish, then try again."
+// in the language the app shows.
+func InstallerBusy() string {
+	return Catalog.Say("InstallerBusy", nil)
+}
+
+// InstallerBusy says "Nextcloud MyGo is still busy after two minutes. Wait for sign-in, sync or address changes to finish, then try again."
+// in the language of msgs.
+func (msgs Messages) InstallerBusy() string {
+	return Catalog.Format(msgs.locale, "InstallerBusy", nil)
+}
+
+// InstallerStopFirst says "Setup could not stop Nextcloud MyGo safely. Choose Quit and stop syncing in the tray, then try again."
+// in the language the app shows.
+func InstallerStopFirst() string {
+	return Catalog.Say("InstallerStopFirst", nil)
+}
+
+// InstallerStopFirst says "Setup could not stop Nextcloud MyGo safely. Choose Quit and stop syncing in the tray, then try again."
+// in the language of msgs.
+func (msgs Messages) InstallerStopFirst() string {
+	return Catalog.Format(msgs.locale, "InstallerStopFirst", nil)
+}
+
+// InstallerElevated says "Start setup without Run as administrator. Nextcloud MyGo runs under your Windows account."
+// in the language the app shows.
+func InstallerElevated() string {
+	return Catalog.Say("InstallerElevated", nil)
+}
+
+// InstallerElevated says "Start setup without Run as administrator. Nextcloud MyGo runs under your Windows account."
+// in the language of msgs.
+func (msgs Messages) InstallerElevated() string {
+	return Catalog.Format(msgs.locale, "InstallerElevated", nil)
+}
+
+// InstallerWaiting says "Waiting for sync to stop safely…"
+// in the language the app shows.
+func InstallerWaiting() string {
+	return Catalog.Say("InstallerWaiting", nil)
+}
+
+// InstallerWaiting says "Waiting for sync to stop safely…"
+// in the language of msgs.
+func (msgs Messages) InstallerWaiting() string {
+	return Catalog.Format(msgs.locale, "InstallerWaiting", nil)
+}
+
+// InstallerRelease says "Preparing on-demand folders for removal…"
+// in the language the app shows.
+func InstallerRelease() string {
+	return Catalog.Say("InstallerRelease", nil)
+}
+
+// InstallerRelease says "Preparing on-demand folders for removal…"
+// in the language of msgs.
+func (msgs Messages) InstallerRelease() string {
+	return Catalog.Format(msgs.locale, "InstallerRelease", nil)
+}
+
+// InstallerAccounts says "Removing local accounts and settings…"
+// in the language the app shows.
+func InstallerAccounts() string {
+	return Catalog.Say("InstallerAccounts", nil)
+}
+
+// InstallerAccounts says "Removing local accounts and settings…"
+// in the language of msgs.
+func (msgs Messages) InstallerAccounts() string {
+	return Catalog.Format(msgs.locale, "InstallerAccounts", nil)
+}
+
+// InstallerUsage says "Run setup to install, or use -uninstall to remove the app. Only use -remove-user-data with -uninstall. Use -quiet for…"
+// in the language the app shows.
+func InstallerUsage() string {
+	return Catalog.Say("InstallerUsage", nil)
+}
+
+// InstallerUsage says "Run setup to install, or use -uninstall to remove the app. Only use -remove-user-data with -uninstall. Use -quiet for…"
+// in the language of msgs.
+func (msgs Messages) InstallerUsage() string {
+	return Catalog.Format(msgs.locale, "InstallerUsage", nil)
+}
+
+// SyncLimited says "Sync limited"
+// in the language the app shows.
+func SyncLimited() string {
+	return Catalog.Say("SyncLimited", nil)
+}
+
+// SyncLimited says "Sync limited"
+// in the language of msgs.
+func (msgs Messages) SyncLimited() string {
+	return Catalog.Format(msgs.locale, "SyncLimited", nil)
+}
+
+// LimitedDetail says "Check the folders below. Some are paused or offline. Resuming all does not restart folders you paused individually."
+// in the language the app shows.
+func LimitedDetail() string {
+	return Catalog.Say("LimitedDetail", nil)
+}
+
+// LimitedDetail says "Check the folders below. Some are paused or offline. Resuming all does not restart folders you paused individually."
+// in the language of msgs.
+func (msgs Messages) LimitedDetail() string {
+	return Catalog.Format(msgs.locale, "LimitedDetail", nil)
+}
+
+// NoSyncFolders says "No folders"
+// in the language the app shows.
+func NoSyncFolders() string {
+	return Catalog.Say("NoSyncFolders", nil)
+}
+
+// NoSyncFolders says "No folders"
+// in the language of msgs.
+func (msgs Messages) NoSyncFolders() string {
+	return Catalog.Format(msgs.locale, "NoSyncFolders", nil)
+}
+
+// UnknownFolderDetail says "Some folders have an unknown status. Check the folder list for details."
+// in the language the app shows.
+func UnknownFolderDetail() string {
+	return Catalog.Say("UnknownFolderDetail", nil)
+}
+
+// UnknownFolderDetail says "Some folders have an unknown status. Check the folder list for details."
+// in the language of msgs.
+func (msgs Messages) UnknownFolderDetail() string {
+	return Catalog.Format(msgs.locale, "UnknownFolderDetail", nil)
 }

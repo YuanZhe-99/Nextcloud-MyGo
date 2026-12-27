@@ -59,7 +59,7 @@ func main() {
 		if text == "" {
 			text = err.Error()
 		}
-		fail(o, text, 2)
+		fail(o, text, setupText.InstallerUsage(), 2)
 	}
 	if o.quiet {
 		attachConsole()
@@ -79,7 +79,7 @@ func main() {
 		err = errElevated
 	}
 	if err != nil {
-		fail(o, "Nextcloud MyGo setup: "+err.Error(), 1)
+		fail(o, "Nextcloud MyGo setup: "+err.Error(), setupFailure(setupText, t, err), 1)
 	}
 	root := filepath.Join(programs, "Nextcloud-MyGo")
 	// NEXTCLOUD_MYGO_PROFILE is the interface's development profile; the
@@ -89,16 +89,16 @@ func main() {
 		os.Exit(runWindow(o, t, root, profile))
 	}
 	if err := run(o, t, root, profile, o.removeData, !o.noLaunch); err != nil {
-		fail(o, "Nextcloud MyGo setup: "+err.Error(), 1)
+		fail(o, "Nextcloud MyGo setup: "+err.Error(), setupFailure(setupText, t, err), 1)
 	}
 }
 
 // fail reports an error on stderr and, without -quiet, in an error dialog,
 // then exits with code.
-func fail(o options, text string, code int) {
+func fail(o options, text, message string, code int) {
 	fmt.Fprintln(os.Stderr, text)
 	if !o.quiet {
-		errorBox(text)
+		errorBox(message)
 	}
 	os.Exit(code)
 }
@@ -194,6 +194,7 @@ func install(root, profile string, start bool) error {
 		return fmt.Errorf("%w; the installed version was kept", err)
 	}
 
+	reportStage(stageInstalling)
 	step("switching to %s", filepath.Base(dir))
 	exe := filepath.Join(dir, uiExe)
 	if err := copyUninstaller(dir, root); err != nil {
@@ -331,6 +332,7 @@ func stopApp(root, profile, current, target string) error {
 // and saves a copy of its state; it holds there for ten minutes or until it
 // is shut down. Prints setup's progress.
 func prepareUpdate(profile, executable, target string, ps []process) error {
+	reportStage(stageWaiting)
 	step("asking SyncD to get ready for %s", target)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -422,6 +424,7 @@ func uninstallApp(root, profile string, removeData bool) error {
 // removeProgram removes the startup entry, the shortcut, the Apps entry and
 // the install root (the uninstaller itself once this process exits).
 func removeProgram(root string) error {
+	reportStage(stageRemoving)
 	step("removing the startup entry, shortcut and Apps entry")
 	if err := startupEntries(root, func(string) string { return "" }); err != nil {
 		return err
@@ -490,6 +493,7 @@ func releaseUserData(root, profile, executable string, removeData bool) (kept, a
 		}
 		return noData("no installed SyncD to remove the accounts with"), nil
 	}
+	reportStage(stageRelease)
 	step("starting SyncD to release on-demand folders")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -573,11 +577,13 @@ func rootList(roots []syncRoot) string {
 // Notes: an unconfirmed server revocation is reported but does not block the
 // uninstall (PLAN.md §16.4).
 func removeAccounts(r *syncd.Remote) int {
+	reportStage(stageAccounts)
 	step("removing accounts through SyncD")
 	failed := 0
 	for _, a := range r.Snapshot().Accounts {
 		switch err := r.RemoveAccount(a.ID); {
 		case errors.Is(err, syncd.ErrRevocationUnconfirmed):
+			reportStage(stageRevocationPending)
 			step("removed an account; the server did not confirm revoking its app password, which can be removed in the server's security settings")
 		case err != nil:
 			failed++

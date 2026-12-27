@@ -5,14 +5,14 @@
 <title>Setup, Finder — Nextcloud MyGo</title>
 <link rel="stylesheet" href="mygo.css">
 </head>
-<body data-shell="setup" data-step="4" data-os-force="mac" data-note="macOS only (M6): the File Provider domain needs the user's consent in System Settings before on-demand folders show in Finder. Windows skips this step.">
+<body data-shell="setup" data-step="4" data-os-force="mac" data-note="Design study for a future Finder integration. The macOS client currently syncs full files and skips this step.">
 <div class="window">
   <div class="setup-art"></div>
   <main class="pane">
     <header class="pane-header">
       <span class="steps-dots"><i class="done"></i><i class="done"></i><i class="done"></i><i class="on"></i><i></i></span>
       <span class="grow"></span>
-      <span class="field select" style="min-width:170px;height:32px"><span>System language</span><i data-icon="chevron-down" data-size="14"></i></span>
+      <select class="field select" aria-label="Language"><option>Use system language</option><option>English</option><option>简体中文</option><option>繁體中文</option><option>日本語</option></select>
     </header>
     <div class="setup-body">
       <div class="inner">

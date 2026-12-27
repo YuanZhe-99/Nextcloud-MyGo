@@ -79,6 +79,8 @@ go run ./tools/pkg check -arch ARM64 build/package/ARM64/Nextcloud-MyGo-*-ARM64
 
 ## 安装与升级
 
+安装和卸载窗口按 Windows 显示语言选择英语、简体中文、繁体中文或日语，其他语言回退到英语。卸载确认默认聚焦“取消”。
+
 在 Windows 上，`setup.exe` 与 `uninstall.exe` 均为支持每显示器高 DPI 的原生图形窗口程序（内嵌 `asInvoker` 清单及由 `tools/pkg resources` 编译的 Nextcloud 图标与版本信息），同时完整支持命令行静默控制：
 
 | 参数 | 行为说明 |

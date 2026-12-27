@@ -61,7 +61,7 @@ func shoot(t *testing.T, tt *ui.Tester, name string) {
 }
 
 // TestPagesRender builds every page and Settings page in both appearances
-// and both languages: each shows its title and none panics.
+// and all four languages: each shows its title and none panics.
 func TestPagesRender(t *testing.T) {
 	pages := []struct {
 		name string
@@ -71,7 +71,7 @@ func TestPagesRender(t *testing.T) {
 		want func(L.Messages) string
 	}{
 		{"overview", pageOverview, 0, false, L.Messages.NeedsAttention},
-		{"folders", pageFolders, 0, false, L.Messages.TileAddress},
+		{"folders", pageFolders, 0, false, L.Messages.AccountDetails},
 		{"network", pageNetwork, 0, false, L.Messages.RecentSwitches},
 		{"activity", pageActivity, 0, false, L.Messages.ReviewKeep},
 		{"settings-general", pageOverview, spGeneral, true, L.Messages.SectionStartClose},
@@ -81,7 +81,7 @@ func TestPagesRender(t *testing.T) {
 		{"settings-about", pageOverview, spAbout, true, L.Messages.SectionUpdates},
 		{"settings-diagnostics", pageOverview, spDiagnostics, true, L.Messages.SupportBundle},
 	}
-	for _, lang := range []string{"en", "zh-Hans"} {
+	for _, lang := range preferenceLanguages() {
 		for _, dark := range []bool{false, true} {
 			for _, pc := range pages {
 				name := pc.name + "-" + lang
@@ -265,6 +265,91 @@ func TestNotificationSettingsPersist(t *testing.T) {
 	}
 }
 
+// TestReviewFromHome covers INV-13 when Activity previously showed only network events.
+func TestReviewFromHome(t *testing.T) {
+	a, m := testApp(t, true)
+	a.filter.Set(filterNetwork)
+	tt := ui.NewTester(a.view, 1200, 780)
+	defer tt.Close()
+	tt.Frame()
+	if err := tt.Click(L.ActionReview()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	for _, key := range []ui.Key{ui.KeyEscape, ui.KeyEnter} {
+		if err := tt.Click(L.ActionAllowDeletions(142)); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		tt.Key(0, key)
+		tt.Frame()
+		if _, ok := pendingReview(m.Snapshot(), "f-photos"); !ok || !tt.HasText(L.ActionDecideLater()) || tt.HasText(L.ConfirmDelete()) {
+			t.Fatal("keyboard dismissal approved or hid the pending review")
+		}
+	}
+}
+
+// TestLanguagePreferenceTags checks that a restart preserves both the system option
+// and each explicit choice independently of the current OS language (INV-11).
+func TestLanguagePreferenceTags(t *testing.T) {
+	dir := t.TempDir()
+	a := inlineApp(t, syncd.NewMock(false, nil), dir)
+	tags := []string{"en", "zh-Hans", "zh-Hant", "ja"}
+	if !slices.Equal(tags, preferenceLanguages()) {
+		t.Fatalf("language menu changed order: %v", preferenceLanguages())
+	}
+	for _, tag := range append(tags, "") {
+		p := a.Prefs()
+		p.Language = tag
+		a.setPrefs(p)
+		if saved := loadPrefs(dir); saved.Language != tag {
+			t.Fatalf("saved %q, loaded %q", tag, saved.Language)
+		}
+		if tag != "" && i18n.Match([]string{tag}, i18n.Languages()) != tag {
+			t.Fatalf("catalog for %q unavailable", tag)
+		}
+	}
+}
+
+// TestSettingsNavigation checks that outside clicks, a narrow directory and an account round-trip preserve search context (INV-11).
+func TestSettingsNavigation(t *testing.T) {
+	a, _ := testApp(t, true)
+	a.account = a.snap.Accounts[len(a.snap.Accounts)-1].ID
+	account := a.account
+	tt := ui.NewTester(a.view, 1200, 780)
+	defer tt.Close()
+	tt.Frame()
+	tt.Key(ui.Cmd, ui.KeyComma)
+	tt.Frame()
+	if err := tt.Click(L.SearchSettings()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type(L.ActionOpenNetwork())
+	tt.ClickAt(ui.Point{X: 18, Y: 240})
+	tt.Frame()
+	if !tt.HasText(L.NetworkSettingsRow()) {
+		t.Fatal("search dismissed by a click on the scrim")
+	}
+	tt.Resize(680, 700)
+	tt.Frame()
+	clickRole(t, tt, ui.RoleButton, L.SettingsTitle())
+	tt.Frame()
+	clickRole(t, tt, ui.RoleButton, L.NetworkSettingsRow())
+	tt.Frame()
+	tt.Resize(1200, 780)
+	tt.Frame()
+	clickRole(t, tt, ui.RoleButton, L.ActionOpenNetwork())
+	tt.Frame()
+	if a.account != account {
+		t.Fatal("opened a different account")
+	}
+	clickRole(t, tt, ui.RoleButton, L.BackToSettings())
+	tt.Frame()
+	if !tt.HasText(L.ActionOpenNetwork()) || a.settings.query.Peek() != L.ActionOpenNetwork() {
+		t.Fatal("return lost settings destination or search")
+	}
+}
+
 // TestDecideLaterKeepsTheReview: the safe answer keeps the proposal and
 // deletes nothing (PLAN.md §11.3).
 func TestDecideLaterKeepsTheReview(t *testing.T) {
@@ -400,6 +485,11 @@ func TestOverall(t *testing.T) {
 		{"refused password", syncd.Snapshot{Daemon: live, Accounts: []syncd.Account{{ID: "a", SignedIn: true}}, Folders: []syncd.Folder{{AccountID: "a", State: syncd.FolderError, ReasonCode: "AUTH_REQUIRED"}}}, overallNeedsYou},
 		{"syncing", syncd.Snapshot{Daemon: live, Folders: []syncd.Folder{{State: syncd.FolderSyncing}, {State: syncd.FolderUpToDate}}}, overallSyncing},
 		{"all offline", syncd.Snapshot{Daemon: live, Folders: []syncd.Folder{{State: syncd.FolderOffline}}}, overallOffline},
+		{"one offline", syncd.Snapshot{Daemon: live, Folders: []syncd.Folder{{State: syncd.FolderOffline}, {State: syncd.FolderUpToDate}}}, overallLimited},
+		{"individually paused", syncd.Snapshot{Daemon: live, Folders: []syncd.Folder{{State: syncd.FolderPaused, UserPaused: true}}}, overallLimited},
+		{"unknown folder state", syncd.Snapshot{Daemon: live, Folders: []syncd.Folder{{State: "future"}}}, overallUnknown},
+		{"no folders", syncd.Snapshot{Daemon: live, Accounts: []syncd.Account{}, Folders: []syncd.Folder{}}, overallEmpty},
+		{"queued", syncd.Snapshot{Daemon: live, Folders: []syncd.Folder{{State: syncd.FolderUpToDate, Queued: true}}}, overallQueued},
 		{"up to date", syncd.Snapshot{Daemon: live, Folders: []syncd.Folder{{State: syncd.FolderUpToDate}}}, overallUpToDate},
 		{"sample", syncd.NewMock(true, func() time.Time { return now }).Snapshot(), overallNeedsYou},
 	}

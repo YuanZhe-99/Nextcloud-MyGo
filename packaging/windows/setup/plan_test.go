@@ -467,14 +467,14 @@ func TestParseArgs(t *testing.T) {
 	}
 }
 
-// TestStepHook checks that each step reaches the window's hook as well as
-// stdout.
+// TestStepHook checks that the window receives each progress event in order.
 func TestStepHook(t *testing.T) {
-	var got []string
-	onStep = func(s string) { got = append(got, s) }
+	var got []setupStage
+	onStep = func(s setupStage) { got = append(got, s) }
 	defer func() { onStep = nil }()
-	step("removed %s", "x")
-	if len(got) != 1 || got[0] != "removed x" {
-		t.Errorf("hook got %q", got)
+	reportStage(stageWaiting)
+	reportStage(stageRelease)
+	if len(got) != 2 || got[0] != stageWaiting || got[1] != stageRelease {
+		t.Errorf("hook got %v", got)
 	}
 }

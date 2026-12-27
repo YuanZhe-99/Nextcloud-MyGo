@@ -4,6 +4,7 @@ import (
 	"runtime"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -39,14 +40,40 @@ func (a *App) accountPane() {
 	}, func() { a.accountHeader(id) })
 	a.banners()
 	pageBody("acc-body", func() {
-		a.region(a.attentionKey, func() {
-			if slices.ContainsFunc(a.snap.Decisions, func(d syncd.Decision) bool { return d.AccountID == id }) || slices.ContainsFunc(a.snap.Accounts, func(acc syncd.Account) bool {
-				return acc.ID == id && needsSignIn(a.snap, acc)
-			}) || slices.ContainsFunc(accountsFull(a.snap), func(acc syncd.Account) bool { return acc.ID == id }) {
-				ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() { a.attentionItems("acc", id) })
+		show(a, func() bool { return a.page == pageNetwork && a.settings.returning == id }, func(back bool) {
+			if back {
+				link("net-back", L.BackToSettings()).OnClick(a.act(func() { a.settings.page = spNetwork; a.settings.open = true; a.settings.returning = "" }))
 			}
 		})
-		show(a, func() accountTiles { return a.accountTilesOf(id) }, accountTilesView)
+		a.region(a.attentionKey, func() {
+			sn := a.snap
+			acc, _ := sn.Account(id)
+			if needsSignIn(sn, acc) {
+				state, _ := authWords(acc)
+				notice(false, icKey, pal().subtle, pal().border, pal().muted, L.AttnSignInTitle(accountName(acc)), state, nil)
+			}
+			if slices.ContainsFunc(accountsFull(sn), func(acc syncd.Account) bool { return acc.ID == id }) {
+				notice(false, icCloudUp, pal().warnBg, pal().warnBorder, pal().warn, L.AttnQuotaTitle(accountName(acc)), L.AttnQuotaBody(), nil)
+			}
+			var names []string
+			var first string
+			for _, d := range sn.Decisions {
+				if d.AccountID != id {
+					continue
+				}
+				f, _ := sn.Folder(d.FolderID)
+				names = append(names, f.Name)
+				if first == "" && d.Kind == syncd.DecisionBulkDeletions {
+					first = f.ID
+				}
+			}
+			if len(names) > 0 {
+				notice(false, icShieldWarn, pal().warnBg, pal().warnBorder, pal().warn, L.FilterAttention(len(names)), strings.Join(names, " · "), func() { button("acc-review", L.ActionReview(), nil).OnClick(a.act(func() { a.openReview(first) })) })
+			}
+		})
+		details := ui.NewSignal(false)
+		button("acc-details", L.AccountDetails(), icInfo).Style(s.AlignSelf(s.Start)).Selected(details.Get).OnClick(func() { details.Set(!details.Peek()) })
+		ui.Show(details.Get, func() { show(a, func() accountTiles { return a.accountTilesOf(id) }, accountTilesView) })
 		a.accountTabs(id)
 		ui.DynamicOn(func() page { a.rev.Get(); return a.page }, func(pg page) {
 			if pg == pageNetwork {
@@ -116,7 +143,7 @@ func (a *App) accountTilesOf(id string) accountTiles {
 	acc, _ := sn.Account(id)
 	t := accountTiles{address: L.NoAddressInUse(), checked: "–", live: sn.Daemon.Connected}
 	if e, n, ok := activeEndpoint(sn, id); ok && sn.Daemon.Connected {
-		t.address, t.addressOK = e.Name, true
+		t.address, t.addressOK = e.Name, e.Reachable && e.Verified == syncd.VerifyVerified && !e.Blocked
 		t.addressSub = L.PolicyFixed()
 		if n.Policy == syncd.PolicyAuto {
 			t.addressSub = L.PolicyAuto()
@@ -223,7 +250,7 @@ func (a *App) accountTabs(id string) {
 		t.autoShown = t.auto || n.Policy == syncd.PolicyAuto
 		return t
 	}, func(t tabs) {
-		ui.Row().Style(s.Width(s.Fill), s.Gap(10), s.Align(s.Center), s.Margin(4, 0, 0, 0)).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Gap(10), s.Wrap(true), s.Align(s.Center), s.Margin(4, 0, 0, 0)).Children(func() {
 			cur := 0
 			if t.pg == pageNetwork {
 				cur = 1
@@ -352,16 +379,16 @@ func (a *App) folderRow(id string) {
 		case l.col == p.success:
 			tileBg, tileFg = p.successBg, p.success
 		}
-		ui.Row().Key("fr-"+id).Style(s.Width(s.Fill), s.Padding(12, 16), s.Gap(12), s.Align(s.Center), listRule(l.first)).Children(func() {
+		ui.Row().Key("fr-"+id).Style(s.Width(s.Fill), s.Padding(12, 16), s.Gap(12), s.Wrap(true), s.Align(s.Center), listRule(l.first)).Children(func() {
 			roundTile(icFolder, 36, tileBg, tileFg, s.Color{})
-			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
-				ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
-					ui.Text(f.Name).Style(s.FontWeight(s.Bold), s.Ellipsis("…"), s.MaxLines(1))
+			ui.Column().Style(s.Grow(1), s.Basis(220), s.MinWidth(0), s.Gap(2)).Children(func() {
+				ui.Row().Style(s.Gap(8), s.Wrap(true), s.Align(s.Center)).Children(func() {
+					ui.Text(f.Name).Tooltip(f.Name).Style(s.FontWeight(s.Bold), s.Ellipsis("…"), s.MaxLines(1))
 					if l.modeShown {
 						pill(modeWord(f), p.tileBg, p.muted)
 					}
 				})
-				muted(f.LocalPath+"  ⇄  "+f.RemotePath, fontSmall).Style(s.Ellipsis("…"), s.MaxLines(1))
+				muted(f.LocalPath+"  ⇄  "+f.RemotePath, fontSmall).Tooltip(f.LocalPath+"  ⇄  "+f.RemotePath).Style(s.Ellipsis("…"), s.MaxLines(1))
 				if l.note != "" {
 					ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Margin(4, 0, 0, 0)).Children(func() {
 						ui.Icon(icInfo).Style(s.Width(13), s.Height(13), s.TextColor(p.accentText))
@@ -373,7 +400,7 @@ func (a *App) folderRow(id string) {
 				}
 			})
 			stateChip(l.word, l.detail, l.col, l.hollow, l.live && folderActive(f))
-			a.folderButtons(l)
+			ui.Row().Style(s.Gap(8), s.NoShrink(true), s.Align(s.Center), s.MarginLeft(s.AutoMargin)).Children(func() { a.folderButtons(l) })
 		})
 	})
 }
@@ -386,7 +413,7 @@ func (a *App) folderButtons(l folderLine) {
 	iconButton("fr-open-"+f.ID, icFolderOpen, L.ActionOpen(), false).OnClick(func() { a.openPath(f.LocalPath) })
 	switch {
 	case f.State == syncd.FolderNeedsReview:
-		primary("fr-review-"+f.ID, L.ActionReview(), nil).OnClick(a.act(func() { a.page = pageActivity }))
+		primary("fr-review-"+f.ID, L.ActionReview(), nil).OnClick(a.act(func() { a.openReview(f.ID) }))
 	case f.UserPaused:
 		iconButton("fr-resume-"+f.ID, icPlay, L.ActionResume(), false).Disabled(busy).OnClick(a.act(func() {
 			a.do("f-"+f.ID, func() error { return a.client.ResumeFolder(f.ID) }, nil)
@@ -404,7 +431,7 @@ func (a *App) folderButtons(l folderLine) {
 		a.availabilityItems(m, l)
 		m.Separator()
 		m.Item(L.MenuStopFolder(f.Name)).Danger().Disabled(busy).OnClick(a.act(func() {
-			a.ask(L.ConfirmStopFolderTitle(f.Name), L.ConfirmStopFolderBody(), L.ConfirmStopFolder(), func() {
+			a.ask(L.ConfirmStopFolderTitle(folderScope(a.snap, f)), L.ConfirmStopFolderBody(), L.ConfirmStopFolder(), func() {
 				a.do("f-"+f.ID, func() error { return a.client.RemoveFolder(f.ID) }, nil)
 			})
 		}))
@@ -453,7 +480,7 @@ func (a *App) availabilityItems(m *ui.Menu, l folderLine) {
 				switch {
 				case f.Availability == o.v:
 				case o.v == syncd.AvailabilityOnlineOnly:
-					a.ask(L.ConfirmFreeUpTitle(f.Name), L.ConfirmFreeUpBody(), L.AvailOnlineOnly(), func() { set(o.v) })
+					a.ask(L.ConfirmFreeUpTitle(folderScope(a.snap, f)), L.ConfirmFreeUpBody(), L.AvailOnlineOnly(), func() { set(o.v) })
 				default:
 					set(o.v)
 				}
@@ -462,7 +489,7 @@ func (a *App) availabilityItems(m *ui.Menu, l folderLine) {
 	case l.onDemandOK && f.Conversion != syncd.ConversionPending:
 		m.Separator()
 		m.Item(L.MenuUseOnDemand()).Subtitle(L.AvailOnDemandHint()).Disabled(l.busy).OnClick(a.act(func() {
-			a.ask(L.ConfirmUseOnDemandTitle(f.Name), L.ConfirmUseOnDemandBody(), L.MenuUseOnDemand(), func() { set(syncd.AvailabilityOnDemand) })
+			a.ask(L.ConfirmUseOnDemandTitle(folderScope(a.snap, f)), L.ConfirmUseOnDemandBody(), L.MenuUseOnDemand(), func() { set(syncd.AvailabilityOnDemand) })
 		}))
 	}
 }
@@ -490,7 +517,7 @@ func (a *App) confirmDialog() {
 		}
 		ui.AlertDialog(a.confirm.open, q.title, q.body,
 			ui.AlertButton{Label: L.ActionCancel()},
-			ui.AlertButton{Label: q.confirm, OnClick: a.act(func() {
+			ui.AlertButton{Label: q.confirm, Destructive: true, OnClick: a.act(func() {
 				if then := a.confirm.then; then != nil {
 					a.confirm.then = nil
 					then()

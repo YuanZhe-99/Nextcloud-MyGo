@@ -35,7 +35,7 @@ func trayBadgeFor(o overall) trayBadgeKind {
 		return trayBadgeSync
 	case overallNeedsYou:
 		return trayBadgeWarn
-	case overallPaused:
+	case overallPaused, overallLimited:
 		return trayBadgePaused
 	case overallOffline, overallUnknown:
 		return trayBadgeOffline

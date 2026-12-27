@@ -1,5 +1,11 @@
 # Version history
 
+## 0.3.4
+
+- Added Traditional Chinese and Japanese to the desktop app and Windows installer alongside English and Simplified Chinese. The app can follow the system language.
+- Keep Settings open on outside clicks. Search the directory in compact windows. The tray puts the main window action on its own line, with sync actions and quitting shown separately. Account and folder views highlight sync problems and actions that require review.
+- Updated MyGo-UI to `v0.3.0`. Checked Go `1.27.5`, MyGo `v1.0.0-beta.17`, Nextcloud Desktop `v35.0.7`, Nextcloud Server `35.0.4` and `34.0.7`. Protocol 1.13 and Control schema 13 are unchanged.
+
 ## 0.3.3
 
 - On Windows 11, Nextcloud MyGo automatically checks and repairs its File Explorer navigation pane shortcut for both on-demand and full-file folders (at startup, after folder or account changes, on wake from sleep, and every 60 seconds in the background), notifies Explorer when repaired, and automatically unregisters the shortcut when all accounts or synced folders are removed.

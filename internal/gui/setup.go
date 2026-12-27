@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/YuanZhe-99/MyGo-UI/forms"
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -145,20 +146,22 @@ type setupPhase struct {
 }
 
 // setupView is setup in the main window (design/SetupWelcome.html …
-// SetupFinish.html), as Kyokai's and EasyTier MyGo's first runs: the step's
+// SetupFinish.html). It places the step's
 // illustration on the window's material, the traffic lights over it on
 // macOS, and beside it a pane with the steps as dots, the language, the
 // step, and Back and Continue.
 func (a *App) setupView() {
 	p := pal()
 	ui.Row().Key("setup-shell").Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch)).Children(func() {
-		a.setupArt()
+		ui.Show(func() bool { return ui.Current().Size().Get().Width >= 850 }, a.setupArt)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Padding(paneMargin, paneMargin, paneMargin, 0), s.PaddingTop(func() float32 { return paneTop(titleRoom()) })).Children(func() {
 			ui.Column().Key("pane").Style(s.Grow(1), s.Width(s.Fill), s.MinHeight(0), s.Radius(paneRadius), s.Overflow(s.Clip),
 				s.Background(p.pane), s.BorderWidth(1), s.BorderColor(p.border), s.Shadow(paneShadow)).Children(func() {
 				a.region(func() any { return fmt.Sprint(a.setup.step, a.prefs.Language) }, a.setupHead)
-				ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.MinHeight(0), s.Padding(12, 56, 20, 56), s.Align(s.Center)).Children(func() {
-					ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.MaxWidth(600), s.Gap(16)).Children(func() {
+				stepBody := ui.ScrollView().Style(s.Grow(1), s.Width(s.Fill), s.MinHeight(0), s.Padding(12, 32, 20, 32), s.Align(s.Center))
+				size := stepBody.Size()
+				stepBody.Children(func() {
+					ui.Column().Style(s.MinHeight(func() float32 { return max(0, size.Get().Height-32) }), s.Width(s.Fill), s.MaxWidth(600), s.Gap(16)).Children(func() {
 						show(a, func() setupPhase {
 							return setupPhase{a.setup.server, a.setup.step, a.setup.step != stepServer && !a.snap.Daemon.Connected}
 						}, func(ph setupPhase) {
@@ -195,7 +198,7 @@ func (a *App) setupHead() {
 		s.Height(func() float32 { h, _, _ := paneHeadMetrics(titleRoom()); return h }), s.NoShrink(true), s.Width(s.Fill),
 		s.Padding(func() s.Edges {
 			_, top, bottom := paneHeadMetrics(titleRoom())
-			return s.Edges{Top: top, Right: 8, Bottom: bottom, Left: 56}
+			return s.Edges{Top: top, Right: 8, Bottom: bottom, Left: 32}
 		}), s.Gap(10), s.Align(s.Center),
 	).DragWindow().Children(func() {
 		ui.Row().Style(s.Gap(5), s.Align(s.Center)).Label(names[max(step, 1)-1]).Children(func() {
@@ -212,7 +215,7 @@ func (a *App) setupHead() {
 			}
 		})
 		ui.Box().Style(s.Grow(1), s.Height(s.Fill)).DragWindow()
-		a.languageSelect("setup-lang")
+		ui.Column().Style(s.Width(200), s.MinWidth(0)).Children(func() { a.languageSelect("setup-lang") })
 		a.windowButtons("setup-win", false)
 	})
 }
@@ -256,7 +259,7 @@ func (a *App) setupServer() {
 	})
 	ui.Column().Style(s.Gap(6), s.MaxWidth(480), s.Margin(8, 0, 0, 0)).Children(func() {
 		ui.Text(L.ServerAddressLabel()).Style(s.FontSize(13), s.FontWeight(600))
-		ui.TextInput(st.server).Placeholder("cloud.example.com").OnSubmit(a.act(a.beginLogin)).Key("setup-server").Label(L.ServerAddressLabel()).AutoFocus().
+		ui.TextInput(st.server).Placeholder("cloud.example.com").OnSubmit(a.act(a.beginLogin)).Key("setup-server").Label(L.ServerAddressLabel()).AutoFocus().ReadOnly(follow(a, func() bool { return a.busy["login"] })).
 			Error(follow(a, func() string { return a.setup.failed }))
 		muted(L.ServerAddressHint(), fontSmall).Style(s.Wrap(true))
 	})
@@ -345,7 +348,7 @@ func (a *App) setupSignIn() {
 	p := pal()
 	st := a.setup
 	setupTitle(L.SetupSignInTitle(), L.SetupSignInBody(st.server.Peek()))
-	cardRow().Style(s.Width(s.Fill), s.Gap(14), s.Padding(18), s.Align(s.Center)).Children(func() {
+	cardRow().Style(s.Width(s.Fill), s.Gap(14), s.Wrap(true), s.Padding(18), s.Align(s.Center)).Children(func() {
 		ui.Spinner().Style(s.Width(22), s.Height(22), s.TextColor(p.accent))
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 			ui.Text(L.WaitingBrowser()).Style(s.FontWeight(s.Bold), s.Wrap(true)).Role(ui.RoleStatus)
@@ -448,7 +451,7 @@ func (a *App) setupFolders() {
 	})
 	ui.Row().Style(s.Width(s.Fill), s.Gap(10)).Children(func() {
 		muted(L.InsideLabel(), 13)
-		ui.Text(follow(a, func() string { return a.setup.base })).Style(s.FontSize(13), s.FontWeight(600))
+		ui.Text(follow(a, func() string { return a.setup.base })).Style(s.FontSize(13), s.FontWeight(600), s.MinWidth(0), s.Wrap(true))
 		button("setup-base", L.ActionChange(), nil).Style(s.Height(28)).OnClick(func() {
 			base := a.setup.base
 			a.async(func() {
@@ -471,7 +474,7 @@ func (a *App) setupFolders() {
 			}
 			return
 		}
-		card().Style(s.Width(s.Fill), s.Overflow(s.Clip)).Children(func() {
+		ui.ScrollView().Style(s.Width(s.Fill), s.MaxHeight(236), s.Radius(radiusCard), s.BorderWidth(1), s.BorderColor(p.border)).Children(func() {
 			for i, r := range st.remote {
 				name := strings.TrimPrefix(r.Path, "/")
 				look := s.Of()
@@ -481,7 +484,7 @@ func (a *App) setupFolders() {
 				if r.Encrypted {
 					look = s.Of(look, s.Background(p.subtle))
 				}
-				ui.Row().Key("rf-"+r.Path).Style(s.Width(s.Fill), s.Gap(12), s.Padding(12, 14), look).Children(func() {
+				ui.Row().Key("rf-"+r.Path).Style(s.Width(s.Fill), s.Gap(12), s.Wrap(true), s.Padding(12, 14), look).Children(func() {
 					on := ui.NewSignal(st.chosen[r.Path])
 					ui.Checkbox(on, name).Key("rf-cb-" + r.Path).Disabled(r.Encrypted).OnChange(a.act(func() { a.setup.chosen[r.Path] = on.Peek() }))
 					ui.Spacer()
@@ -587,7 +590,7 @@ func (a *App) setupStart() {
 	}
 	setupTitle(L.SetupStartTitle(), L.SetupStartBody(n, accountName(acc)))
 	card().Style(s.Width(s.Fill), s.Overflow(s.Clip)).Children(func() {
-		switchRow("setup-login", icPower, platformText(L.StartAtSignIn, L.StartAtSignInMac), L.StartAtSignInHint(), st.atLogin, true)
+		switchRow("setup-login", icPower, platformText(L.StartAtSignIn, L.StartAtSignInMac), platformText(L.StartAtSignInHint, L.StartInMenuHint), st.atLogin, true)
 		switchRow("setup-notify", icBell, L.NotifyMe(), L.NotifyMeHint(), st.notify, false)
 	})
 	ui.Row().Style(s.Width(s.Fill), s.Gap(14), s.Padding(14, 16), s.Radius(radiusCard), s.Background(p.subtle)).Children(func() {
@@ -702,28 +705,16 @@ type folderError struct {
 func (e folderError) Error() string { return strings.Join(e.names, ", ") + ": " + e.err.Error() }
 func (e folderError) Unwrap() error { return e.err }
 
-// languages are the interface's languages as Settings names them, and
-// their tags; the first follows Windows.
-var languageTags = []string{"", "en", "zh-Hans"}
-
-// languageSelect chooses the interface's language; empty follows Windows.
+// languageSelect stores a BCP 47 tag independently of the language resolved by the OS.
 func (a *App) languageSelect(key string) {
-	names := []string{platformText(L.FollowWindows, L.FollowMac), "English", "简体中文"}
-	cur := names[0]
-	for i, t := range languageTags {
-		if t == a.prefs.Language {
-			cur = names[i]
+	forms.LanguageSelect(key, L.Language(), L.PrefSystemLanguage(), preferenceLanguages(), follow(a, func() string { return a.prefs.Language }), func(tag string) {
+		if tag == a.prefs.Language {
+			return
 		}
-	}
-	sel := ui.NewSignal(cur)
-	ui.Select(sel, names).Key(key).Label(L.Language()).Style(s.MinWidth(180)).OnChange(a.act(func() {
-		for i, n := range names {
-			if n == sel.Peek() {
-				pr := a.prefs
-				pr.Language = languageTags[i]
-				mygo.App.SetLocale(languageTags[i])
-				a.setPrefs(pr)
-			}
-		}
-	}))
+		pr := a.prefs
+		pr.Language = tag
+		mygo.App.SetLocale(tag)
+		a.setPrefs(pr)
+		a.changed()
+	})
 }

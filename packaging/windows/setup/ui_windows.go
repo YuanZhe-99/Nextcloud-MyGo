@@ -3,16 +3,15 @@
 package main
 
 import (
-	"fmt"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"sync"
-	"unicode"
-	"unicode/utf8"
 	"unsafe"
 
+	L "github.com/YuanZhe-99/Nextcloud-MyGo/locales"
+	"github.com/egoist/mygo/i18n"
 	"golang.org/x/sys/windows"
 )
 
@@ -39,6 +38,7 @@ var (
 	procShowWindow           = user32.NewProc("ShowWindow")
 	procEnableWindow         = user32.NewProc("EnableWindow")
 	procSetFocus             = user32.NewProc("SetFocus")
+	procGetFocus             = user32.NewProc("GetFocus")
 	procSetWindowText        = user32.NewProc("SetWindowTextW")
 	procSetWindowPos         = user32.NewProc("SetWindowPos")
 	procLoadImage            = user32.NewProc("LoadImageW")
@@ -106,11 +106,40 @@ const (
 	cwUseDefault  = 0x80000000
 )
 
-// caption is the title bar text of every setup window and dialog.
-const caption = "Nextcloud MyGo Setup"
+// setupLocale matches Windows display languages without opening the user's app profile.
+func setupLocale(preferred []string) string {
+	if tag := i18n.Match(preferred, []string{"en", "zh-Hans", "zh-Hant", "ja"}); tag != "" {
+		return tag
+	}
+	return "en"
+}
 
-// unsignedNote is the one line about the missing publisher signature.
-const unsignedNote = "This copy is not signed by a publisher, so Windows may warn before it runs."
+// setupText belongs to the setup process, including failures before the main window opens.
+var setupText = func() L.Messages {
+	preferred, _ := windows.GetUserPreferredUILanguages(windows.MUI_LANGUAGE_NAME)
+	return L.In(setupLocale(preferred))
+}()
+
+// setupFailure keeps diagnostic paths and operating system errors out of the dialog.
+// Wrapped safe-point errors retain their distinct recovery actions.
+func setupFailure(m L.Messages, t task, err error) string {
+	switch {
+	case errors.Is(err, errDeletionPending):
+		return m.InstallerReview()
+	case errors.Is(err, errNotQuiet):
+		return m.InstallerBusy()
+	case errors.Is(err, errElevated):
+		return m.InstallerElevated()
+	case errors.Is(err, errElevatedApp), errors.Is(err, errNotPrepared), errors.Is(err, errNoAnswer):
+		return m.InstallerStopFirst()
+	case t == taskNone:
+		return m.InstallerUsage()
+	case t == taskUninstall:
+		return m.InstallerRemoveFailed()
+	default:
+		return m.InstallerFailure()
+	}
+}
 
 // rect is a Win32 RECT.
 type rect struct{ left, top, right, bottom int32 }
@@ -144,12 +173,13 @@ type wndClassEx struct {
 
 // page is what the window shows at one stage of the work.
 type page struct {
-	message string
-	check   string // the checkbox's label; "" hides it
-	checked bool
-	ok      string // the default button's label; "" hides it
-	cancel  bool   // shows Cancel
-	busy    bool   // shows the progress bar; buttons and the close box do nothing
+	message     string
+	check       string // the checkbox's label; "" hides it
+	checked     bool
+	ok          string // the default button's label; "" hides it
+	safeDefault bool   // focus Cancel on the uninstall confirmation
+	cancel      bool   // shows Cancel
+	busy        bool   // shows the progress bar; buttons and the close box do nothing
 }
 
 // window is setup's one window: icon, product name, version, a message, a
@@ -160,7 +190,7 @@ type window struct {
 	icon, title, version, message, progress, check, note, ok, cancel uintptr
 	font, titleFont, image                                           uintptr
 	dpi                                                              int
-	busy                                                             bool
+	busy, revocationPending, safeDefault, hasCancel                  bool
 	onOK, onClose, onTimer                                           func()
 	exit                                                             int
 
@@ -185,15 +215,32 @@ func runWindow(o options, t task, root, profile string) int {
 	_, installed, isInstalled, _ := readState(root)
 	w := &window{}
 	ui = w
-	if err := w.create(); err != nil {
-		errorBox("Nextcloud MyGo setup could not open its window: " + err.Error())
+	if err := w.create(t == taskUninstall); err != nil {
+		errorBox(setupText.InstallerWindowFailed())
 		return 1
 	}
 	removeData := false
 	begin := func(first string) {
 		removeData = t == taskUninstall && w.checked()
 		w.show(page{message: first, busy: true})
-		onStep = func(s string) { w.do(func() { w.setText(w.message, sentence(s)) }) }
+		onStep = func(stage setupStage) {
+			w.do(func() {
+				switch stage {
+				case stageWaiting:
+					w.setText(w.message, setupText.InstallerWaiting())
+				case stageRelease:
+					w.setText(w.message, setupText.InstallerRelease())
+				case stageAccounts:
+					w.setText(w.message, setupText.InstallerAccounts())
+				case stageRevocationPending:
+					w.revocationPending = true
+				case stageInstalling:
+					w.setText(w.message, setupText.InstallerInstalling())
+				case stageRemoving:
+					w.setText(w.message, setupText.InstallerRemoving())
+				}
+			})
+		}
 		go func() {
 			err := run(o, t, root, profile, removeData, o.update && !o.noLaunch)
 			w.do(func() { w.finish(o, t, root, removeData, err) })
@@ -202,40 +249,43 @@ func runWindow(o options, t task, root, profile string) int {
 	w.onClose = func() { w.quit(2) }
 	switch t {
 	case taskUninstall:
-		w.setText(w.title, "Uninstall Nextcloud MyGo")
+		w.setText(w.title, setupText.InstallerRemoveTitle())
 		if isInstalled {
-			w.setText(w.version, "Version "+installed.Version)
+			w.setText(w.version, setupText.VersionRow(installed.Version))
 		}
-		w.onOK = func() { begin("Removing Nextcloud MyGo…") }
-		w.show(page{message: "Remove Nextcloud MyGo? Your synced files stay on this PC and on the server.",
-			check: "Also remove my accounts and settings from this PC", checked: o.removeData, ok: "Remove", cancel: true})
+		w.onOK = func() { begin(setupText.InstallerRemoving()) }
+		w.show(page{message: setupText.InstallerRemoveQuestion(),
+			check: setupText.InstallerRemoveData(), checked: o.removeData, ok: setupText.InstallerRemove(), safeDefault: true, cancel: true})
 	default:
 		_, m, err := payloadManifest()
 		if err != nil {
 			w.finish(o, t, root, false, err)
 			break
 		}
-		w.setText(w.version, fmt.Sprintf("Version %s for %s", m.Version, m.Arch))
-		note := unsignedNote
+		w.setText(w.version, setupText.InstallerVersion(m.Version, m.Arch))
+		note := setupText.InstallerUnsigned()
 		if m.TestVersion {
-			note += " Its version was stamped for an upgrade test; it is not a release."
+			note += " " + setupText.InstallerTest()
 		}
 		w.setText(w.note, note)
 		if o.update {
-			begin(fmt.Sprintf("Updating Nextcloud MyGo to %s…", m.Version))
+			begin(setupText.InstallerUpdating(m.Version))
 			break
 		}
-		text := "Setup installs Nextcloud MyGo for your Windows account. It needs no administrator rights."
+		text := setupText.InstallerIntro()
 		switch {
 		case isInstalled && installed.Version == m.Version:
-			text = fmt.Sprintf("Nextcloud MyGo %s is already installed. Setup installs it again; your accounts, settings and synced files stay.", m.Version)
+			text = setupText.InstallerReinstall(m.Version)
 		case isInstalled:
-			text = fmt.Sprintf("Nextcloud MyGo %s is installed. Setup updates it to %s; your accounts, settings and synced files stay.", installed.Version, m.Version)
+			text = setupText.InstallerUpgrade(installed.Version, m.Version)
 		}
-		w.onOK = func() { begin("Installing Nextcloud MyGo…") }
-		w.show(page{message: text, ok: "Install", cancel: true})
+		w.onOK = func() { begin(setupText.InstallerInstalling()) }
+		w.show(page{message: text, ok: setupText.InstallerInstall(), cancel: true})
 	}
 	procShowWindow.Call(w.hwnd, swShow)
+	if t == taskUninstall {
+		procSetFocus.Call(w.cancel)
+	}
 	var m msg
 	for {
 		if r, _, _ := procGetMessage.Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0); int32(r) <= 0 {
@@ -260,44 +310,47 @@ func (w *window) finish(o options, t task, root string, removeData bool, err err
 	if err != nil {
 		w.onClose = func() { w.quit(1) }
 		w.onOK = w.onClose
-		text := "Setup did not finish. " + sentence(err.Error())
+		text := setupFailure(setupText, t, err)
 		if _, e := os.Stat(filepath.Join(root, "install.json")); t == taskUninstall && os.IsNotExist(e) {
-			text = "Nextcloud MyGo was removed, but " + strings.TrimSuffix(err.Error(), ".") + "."
+			text = setupText.InstallerPartial()
 		}
-		w.show(page{message: text, ok: "Close"})
+		w.show(page{message: text, ok: setupText.InstallerClose()})
 		return
 	}
 	switch {
 	case t == taskUninstall:
-		text := "Nextcloud MyGo was removed. Your synced files stay on this PC and on the server."
+		text := setupText.InstallerRemoved()
 		if removeData {
-			text += " Your accounts and settings were removed too."
+			text += " " + setupText.InstallerRemovedData()
+			if w.revocationPending {
+				text += " " + setupText.CredentialCleanupUnconfirmed()
+			}
 		}
 		w.onOK = w.onClose
-		w.show(page{message: text, ok: "Close"})
+		w.show(page{message: text, ok: setupText.InstallerClose()})
 	case o.update:
 		w.onOK = w.onClose
 		w.onTimer = w.onClose
-		w.show(page{message: "Nextcloud MyGo is updated.", ok: "Close"})
+		w.show(page{message: setupText.InstallerUpdated(), ok: setupText.InstallerClose()})
 		procSetTimer.Call(w.hwnd, 1, 2000, 0)
 	default:
 		w.onOK = func() {
 			if w.checked() {
 				if dir, _, ok, _ := readState(root); ok {
 					if err := launch(filepath.Join(dir, uiExe)); err != nil {
-						errorBox("Nextcloud MyGo could not be started: " + err.Error())
+						errorBox(setupText.InstallerLaunchFailed())
 					}
 				}
 			}
 			w.quit(0)
 		}
-		w.show(page{message: "Nextcloud MyGo is installed.", check: "Open Nextcloud MyGo", checked: !o.noLaunch, ok: "Finish"})
+		w.show(page{message: setupText.InstallerInstalled(), check: setupText.InstallerOpen(), checked: !o.noLaunch, ok: setupText.InstallerFinish()})
 	}
 }
 
 // create registers the window class and creates the hidden window and its
 // controls, laid out for the monitor's DPI and centered on it.
-func (w *window) create() error {
+func (w *window) create(removing bool) error {
 	icc := [2]uint32{8, 0x20} // INITCOMMONCONTROLSEX: ICC_PROGRESS_CLASS
 	procInitCommonControlsEx.Call(uintptr(unsafe.Pointer(&icc)))
 	w.instance, _, _ = procGetModuleHandle.Call(0)
@@ -309,7 +362,7 @@ func (w *window) create() error {
 	if r, _, err := procRegisterClassEx.Call(uintptr(unsafe.Pointer(&wc))); r == 0 {
 		return err
 	}
-	h, _, err := procCreateWindowEx.Call(0, uintptr(unsafe.Pointer(class)), uintptr(unsafe.Pointer(windows.StringToUTF16Ptr(caption))),
+	h, _, err := procCreateWindowEx.Call(0, uintptr(unsafe.Pointer(class)), uintptr(unsafe.Pointer(windows.StringToUTF16Ptr(setupText.InstallerCaption()))),
 		windowStyle, cwUseDefault, cwUseDefault, 100, 100, 0, 0, w.instance, 0)
 	if h == 0 {
 		return err
@@ -320,10 +373,14 @@ func (w *window) create() error {
 	w.version = w.child("STATIC", "", ssNoPrefix, 0)
 	w.message = w.child("STATIC", "", ssNoPrefix|ssEditControl, 0)
 	w.progress = w.child("msctls_progress32", "", pbsMarquee, 0)
-	w.check = w.child("BUTTON", "", bsAutoCheck|wsTabStop, idCheck)
+	w.check = w.child("BUTTON", "", bsAutoCheck|wsTabStop|0x2000 /* BS_MULTILINE */, idCheck)
 	w.note = w.child("STATIC", "", ssNoPrefix|ssEditControl, 0)
-	w.ok = w.child("BUTTON", "", bsDefPush|wsTabStop, idOK)
-	w.cancel = w.child("BUTTON", "Cancel", wsTabStop, idCancel)
+	okStyle, cancelStyle := uintptr(bsDefPush|wsTabStop), uintptr(wsTabStop)
+	if removing {
+		okStyle, cancelStyle = cancelStyle, okStyle
+	}
+	w.ok = w.child("BUTTON", "", okStyle, idOK)
+	w.cancel = w.child("BUTTON", setupText.ActionCancel(), cancelStyle, idCancel)
 	dpi, _, _ := procGetDpiForWindow.Call(h)
 	w.layout(int(dpi))
 	w.place(nil)
@@ -359,10 +416,10 @@ func (w *window) layout(dpi int) {
 		{w.icon, 24, 24, 48, 48},
 		{w.title, 88, 24, 368, 30},
 		{w.version, 88, 56, 368, 20},
-		{w.message, 24, 92, 432, 78},
-		{w.progress, 24, 180, 432, 14},
-		{w.check, 24, 176, 432, 22},
-		{w.note, 24, 210, 432, 36},
+		{w.message, 24, 92, 432, 108},
+		{w.progress, 24, 212, 432, 14},
+		{w.check, 24, 206, 432, 36},
+		{w.note, 24, 248, 432, 54},
 	} {
 		procSetWindowPos.Call(c.h, 0, s(c.x), s(c.y), s(c.w), s(c.h2), swpPlace)
 	}
@@ -377,23 +434,23 @@ func (w *window) layout(dpi int) {
 	procSendMessage.Call(w.hwnd, wmSetIcon, 0, w.loadIcon(16*dpi/96)) // ICON_SMALL
 }
 
-// placeButtons puts the default button left of Cancel, or in its place when
-// Cancel is hidden.
+// placeButtons uses the page state because Windows reports both controls as
+// invisible until their parent is shown, even when they need separate slots.
 func (w *window) placeButtons() {
 	s := func(v int) uintptr { return uintptr(v * w.dpi / 96) }
 	x := 368
-	if visible(w.cancel) {
+	if w.hasCancel {
 		x = 272
 	}
-	procSetWindowPos.Call(w.ok, 0, s(x), s(252), s(88), s(28), swpPlace)
-	procSetWindowPos.Call(w.cancel, 0, s(368), s(252), s(88), s(28), swpPlace)
+	procSetWindowPos.Call(w.ok, 0, s(x), s(310), s(88), s(28), swpPlace)
+	procSetWindowPos.Call(w.cancel, 0, s(368), s(310), s(88), s(28), swpPlace)
 }
 
 // place sizes the window for its client area at the current DPI, at the
 // top-left corner at (when Windows suggests one on a DPI change) or centered
 // on its monitor's work area.
 func (w *window) place(at *rect) {
-	r := rect{0, 0, int32(480 * w.dpi / 96), int32(300 * w.dpi / 96)}
+	r := rect{0, 0, int32(480 * w.dpi / 96), int32(360 * w.dpi / 96)}
 	procAdjustWindowRectEx.Call(uintptr(unsafe.Pointer(&r)), windowStyle, 0, 0, uintptr(w.dpi))
 	width, height := r.right-r.left, r.bottom-r.top
 	var x, y int32
@@ -441,8 +498,12 @@ func (w *window) show(p page) {
 	}
 	procSendMessage.Call(w.progress, pbmSetMarquee, marquee, 30)
 	w.busy = p.busy
+	w.safeDefault = p.safeDefault
+	w.hasCancel = p.cancel
 	w.placeButtons()
-	if p.ok != "" {
+	if p.safeDefault {
+		procSetFocus.Call(w.cancel)
+	} else if p.ok != "" {
 		procSetFocus.Call(w.ok)
 	}
 }
@@ -482,6 +543,13 @@ func wndProc(hwnd, message, wParam, lParam uintptr) uintptr {
 	case wmCommand:
 		switch wParam & 0xffff {
 		case idOK:
+			// IsDialogMessage can send IDOK for Enter while a checkbox has focus.
+			// Only an explicit activation of Uninstall can start removal (INV-13).
+			if w.safeDefault && lParam != w.ok {
+				if focused, _, _ := procGetFocus.Call(); focused != w.ok {
+					return 0
+				}
+			}
 			if !w.busy && w.onOK != nil {
 				w.onOK()
 			}
@@ -551,14 +619,9 @@ func setVisible(h uintptr, show bool) {
 	procShowWindow.Call(h, cmd)
 }
 
-// visible reports whether a control is shown (WS_VISIBLE).
-func visible(h uintptr) bool {
-	return windows.IsWindowVisible(windows.HWND(h))
-}
-
 // errorBox shows text in an error dialog.
 func errorBox(text string) {
-	windows.MessageBox(0, windows.StringToUTF16Ptr(text), windows.StringToUTF16Ptr(caption), windows.MB_OK|windows.MB_ICONERROR)
+	windows.MessageBox(0, windows.StringToUTF16Ptr(text), windows.StringToUTF16Ptr(setupText.InstallerCaption()), windows.MB_OK|windows.MB_ICONERROR)
 }
 
 // attachConsole gives -quiet output a place to go when setup (a GUI
@@ -576,19 +639,4 @@ func attachConsole() {
 	if f, err := os.OpenFile("CONOUT$", os.O_WRONLY, 0); err == nil {
 		os.Stdout, os.Stderr = f, f
 	}
-}
-
-// sentence turns a step or an error into a sentence for the window: first
-// letter upper case, ending in a full stop.
-func sentence(s string) string {
-	s = strings.TrimSpace(s)
-	if s == "" {
-		return s
-	}
-	r, n := utf8.DecodeRuneInString(s)
-	s = string(unicode.ToUpper(r)) + s[n:]
-	if last, _ := utf8.DecodeLastRuneInString(s); !strings.ContainsRune(".!?…", last) {
-		s += "."
-	}
-	return s
 }

@@ -78,6 +78,10 @@ const (
 	// overallFinished: every folder finished its last cycle, in a build
 	// whose file sync is not yet verified (fullSync is false): not green.
 	overallFinished
+	// Individual pauses and partially offline lists never report a global pause or a green check.
+	overallLimited
+	overallEmpty
+	overallQueued
 )
 
 // rateDetail formats live transferred bytes and transfer speed for a syncing
@@ -123,7 +127,8 @@ func overallFor(s syncd.Snapshot, accountID string) overall {
 			return overallNeedsYou
 		}
 	}
-	syncing, offline, any := false, true, false
+	var syncing, limited, queued, unknown, any bool
+	offline := true
 	for _, f := range s.Folders {
 		if !mine(f.AccountID) {
 			continue
@@ -134,6 +139,12 @@ func overallFor(s syncd.Snapshot, accountID string) overall {
 			return overallNeedsYou
 		case syncd.FolderSyncing:
 			syncing = true
+		case syncd.FolderOffline, syncd.FolderPaused:
+			limited = true
+		case syncd.FolderUpToDate:
+			queued = queued || f.Queued
+		default:
+			unknown = true
 		}
 		if f.Hydrating {
 			syncing = true
@@ -147,10 +158,21 @@ func overallFor(s syncd.Snapshot, accountID string) overall {
 		}
 	}
 	switch {
+	case !any:
+		if s.Folders == nil {
+			return overallUnknown
+		}
+		return overallEmpty
+	case unknown:
+		return overallUnknown
 	case syncing:
 		return overallSyncing
-	case offline && any:
+	case offline:
 		return overallOffline
+	case limited:
+		return overallLimited
+	case queued:
+		return overallQueued
 	case !s.Daemon.Capabilities["fullSync"]:
 		return overallFinished
 	}
@@ -172,6 +194,12 @@ func (o overall) word() string {
 		return L.StateUnknown()
 	case overallFinished:
 		return L.StateFinished()
+	case overallLimited:
+		return L.SyncLimited()
+	case overallEmpty:
+		return L.NoSyncFolders()
+	case overallQueued:
+		return L.FolderQueued()
 	}
 	return L.StateUpToDate()
 }
@@ -180,7 +208,7 @@ func (o overall) color(p *palette) style.Color {
 	switch o {
 	case overallSyncing:
 		return p.accentText
-	case overallPaused, overallOffline, overallUnknown, overallFinished:
+	case overallPaused, overallOffline, overallUnknown, overallFinished, overallLimited, overallEmpty, overallQueued:
 		return p.muted
 	case overallNeedsYou:
 		return p.warn

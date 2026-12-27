@@ -79,6 +79,8 @@ User state lives outside the program directory: SyncD profiles under `%LOCALAPPD
 
 ## Install and upgrade
 
+Setup and removal use the Windows display language, with English as the fallback for languages other than Simplified Chinese, Traditional Chinese and Japanese. Removal confirmation focuses Cancel first.
+
 On Windows, `setup.exe` and `uninstall.exe` compile as DPI-aware Windows GUI applications (`asInvoker` manifest plus embedded Nextcloud icon and version resources generated via `tools/pkg resources`) while also supporting headless CLI execution:
 
 | Flag | Behavior |

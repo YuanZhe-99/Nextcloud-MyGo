@@ -39,18 +39,32 @@ var (
 	errElevatedApp = errors.New("Nextcloud MyGo is running as administrator, so setup cannot close it. Quit Nextcloud MyGo from its tray icon (Quit and stop syncing), then run setup again")
 )
 
-// onStep, when set, also receives the text of each step; setup's window
-// shows it under the progress bar. It is set before the work starts.
-var onStep func(string)
+// setupStage reports coarse progress without passing console diagnostics to the window.
+type setupStage int
+
+const (
+	stageWaiting setupStage = iota
+	stageRelease
+	stageAccounts
+	stageRevocationPending
+	stageInstalling
+	stageRemoving
+)
+
+var onStep func(setupStage)
+
+// reportStage delivers a localized progress event only in interactive mode.
+func reportStage(stage setupStage) {
+	if onStep != nil {
+		onStep(stage)
+	}
+}
 
 // step prints one stage of the install or uninstall, in every mode, so the
 // in-app update's log keeps it too.
 func step(format string, args ...any) {
 	s := fmt.Sprintf(format, args...)
 	fmt.Println("- " + s)
-	if onStep != nil {
-		onStep(s)
-	}
 }
 
 // options are setup's command line.

@@ -74,7 +74,9 @@ func main() {
 
 	a := gui.New(client, dir)
 	gui.ApplyTheme(a.Prefs().Theme)
-	if lang := a.Prefs().Language; lang != "" {
+	// gui.json owns the choice, including an explicit return to system language.
+	// The display language alone cannot distinguish that from an explicit tag.
+	if lang := a.Prefs().Language; lang != mygo.App.ChosenLocale() {
 		mygo.App.SetLocale(lang)
 	}
 	mygo.App.OnSecondInstance(func([]string, string) { a.Focus() })

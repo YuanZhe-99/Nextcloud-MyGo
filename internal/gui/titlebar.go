@@ -36,7 +36,8 @@ func (a *App) windowButtons(key string, onScrim bool) {
 	if !chrome.OwnWindowButtons {
 		return
 	}
-	ui.Row().Key(key+"-buttons").Style(s.Gap(winButtonGap), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+	covered := follow(a, func() bool { return !onScrim && (a.settings.open || a.addr.open || a.rename.open) })
+	ui.Row().Key(key+"-buttons").AccessHidden(covered).Style(s.When(covered, s.Opacity(0)), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 		chrome.WindowButtons(key, a.window, onScrim,
 			chrome.Caption[string]{Minimize: L.WindowMinimize(), Maximize: L.WindowMaximize(), Restore: L.WindowRestore(), Close: L.WindowClose()},
 			chrome.Caption[*ui.SVG]{Minimize: winMin, Maximize: winMax, Restore: winRest, Close: winClose})
@@ -46,12 +47,15 @@ func (a *App) windowButtons(key string, onScrim bool) {
 // scrimWindowButtons keeps the caption above a sheet or dialog, following the
 // visible header even when a reconnect changes screens behind the sheet.
 func (a *App) scrimWindowButtons(key string, open *ui.Signal[bool]) {
-	chrome.ScrimWindowButtons(key, open, func() (top, right float32) {
-		a.rev.Get()
-		if !a.paneIsTitleBar() {
-			return (topBarH - winButtonH) / 2, paneMargin
-		}
-		// The pane's one-point border sits inside its margin.
-		return paneMargin + 1 + (paneHeaderH-winButtonH)/2, paneMargin + 1 + 8
-	}, a.windowButtons)
+	chrome.ScrimWindowButtons(key, open, a.captionPosition, a.windowButtons)
+}
+
+// captionPosition follows the visible header when the navigation layout changes.
+func (a *App) captionPosition() (top, right float32) {
+	a.rev.Get()
+	if !a.paneIsTitleBar() {
+		return (topBarH - winButtonH) / 2, paneMargin
+	}
+	// The pane's one-point border sits inside its margin.
+	return paneMargin + 1 + (paneHeaderH-winButtonH)/2, paneMargin + 1 + 8
 }

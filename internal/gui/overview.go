@@ -52,7 +52,14 @@ func (a *App) overviewPage() {
 	pageBody("ov-body", func() {
 		ui.Box().Style(s.Columns(s.Tracks(s.Fr(1.15), s.Fr(1))), s.Gap(12), s.Width(s.Fill)).Children(func() {
 			show(a, a.heroModel, heroCard)
-			a.throughCard()
+			ui.Column().Style(s.Width(s.Fill), s.MinWidth(0), s.Gap(8)).Children(func() {
+				show(a, func() int { return waitingCount(a.snap) }, func(n int) {
+					if n > 0 {
+						button("ov-attention", L.FilterAttention(n), icShieldWarn).Style(s.Width(s.Fill)).OnClick(a.act(func() { a.openReview("") }))
+					}
+				})
+				a.throughCard()
+			})
 		})
 		a.attentionList()
 		a.folderCards()
@@ -104,9 +111,19 @@ func (a *App) heroModel() hero {
 	switch {
 	case o == overallUnknown:
 		h.title, h.detail = L.OverviewUnknown(), L.DetailUnknown()
+		if sn.Daemon.Connected && stateKnown(sn) {
+			h.detail = L.UnknownFolderDetail()
+		}
 		moving, hydrating = nil, nil
 	case o == overallPaused:
 		h.title, h.detail = L.OverviewPaused(), L.DetailAllPaused()
+		moving, hydrating = nil, nil
+	case o == overallLimited:
+		h.title, h.detail = L.SyncLimited(), L.LimitedDetail()
+	case o == overallEmpty:
+		h.title, h.detail = L.NoSyncFolders(), L.NoFolders()
+	case o == overallQueued:
+		h.title, h.detail = L.FolderQueued(), L.FolderQueuedDetail()
 	case moving != nil:
 		h.title = L.OverviewSyncing()
 		switch moving.Phase {
@@ -138,8 +155,10 @@ func (a *App) heroModel() hero {
 	switch {
 	case o == overallUnknown || o == overallOffline:
 		h.icon, h.iconBg, h.iconFg = icCloudOff, p.tileBg, p.muted
-	case o == overallPaused:
+	case o == overallPaused || o == overallLimited:
 		h.icon, h.iconBg, h.iconFg = icPause, p.tileBg, p.muted
+	case o == overallQueued || o == overallEmpty:
+		h.icon, h.iconBg, h.iconFg = icFolder, p.tileBg, p.muted
 	case h.active:
 	case o == overallNeedsYou:
 		h.icon, h.iconBg, h.iconFg = icWarn, p.warnBg, p.warn
@@ -181,17 +200,15 @@ func heroCard(h hero) {
 }
 
 // through is what the card of the addresses in use shows: the account
-// shown (the first unless one was chosen), and a line per other account.
+// shown (the first unless one was chosen), with the selected account identity.
 type through struct {
 	shown, ok, live, auto, verified bool
-	accountID, name, host           string
+	accountID, account, name, host  string
 	why, chip, chipDetail           string
 	kind                            syncd.EndpointKind
-	others                          string
 }
 
-// throughCard is the address the account shown uses and why, and in a line
-// each the others'; a click opens that account's addresses.
+// throughCard is the address the account shown uses and why. A click opens its addresses.
 func (a *App) throughCard() {
 	p := pal()
 	show(a, func() through {
@@ -204,37 +221,23 @@ func (a *App) throughCard() {
 			acc = sn.Accounts[0]
 		}
 		e, n, ok := activeEndpoint(sn, acc.ID)
-		t := through{shown: true, ok: ok, live: sn.Daemon.Connected, auto: n.Policy == syncd.PolicyAuto, accountID: acc.ID,
+		t := through{shown: true, ok: ok, live: sn.Daemon.Connected, auto: n.Policy == syncd.PolicyAuto, accountID: acc.ID, account: accountName(acc),
 			name: e.Name, host: hostOf(e.URL), kind: e.Kind, verified: e.Verified == syncd.VerifyVerified}
-		t.why = L.OnlyAddress()
+		if slices.IndexFunc(sn.Endpoints, func(other syncd.Endpoint) bool { return other.AccountID == acc.ID && other.ID != e.ID }) < 0 {
+			t.why = L.OnlyAddress()
+		}
 		if at, reason := lastSwitch(sn, n); !at.IsZero() {
 			t.why = L.SwitchedAgo(ago(at, time.Now()), reasonSentence(reason))
 		}
 		if n.Switching || n.RequestedEndpointID != "" {
 			t.why = L.Switching()
 		}
-		if e.LatencyMs > 0 {
+		if e.LatencyMs > 0 && e.Reachable && !e.Blocked && t.verified {
 			t.chip, t.chipDetail = L.LatencyReachable(), L.LatencyMs(strconv.Itoa(e.LatencyMs))
 			if fastest(sn, e) {
 				t.chip = L.LatencyFastest()
 			}
 		}
-		var others []string
-		for _, o := range sn.Accounts {
-			if o.ID == acc.ID {
-				continue
-			}
-			line := accountName(o) + " — "
-			if oe, _, ok := activeEndpoint(sn, o.ID); ok && sn.Daemon.Connected && !needsSignIn(sn, o) {
-				line += oe.Name
-			} else if needsSignIn(sn, o) {
-				line += L.SidebarSignIn()
-			} else {
-				line += L.NoAddressInUse()
-			}
-			others = append(others, line)
-		}
-		t.others = fmt.Sprint(others)
 		return t
 	}, func(t through) {
 		if !t.shown {
@@ -251,15 +254,16 @@ func (a *App) throughCard() {
 					}
 					pill(word, p.tint, p.accentText)
 				})
+				muted(t.account, fontSmall).Style(s.Wrap(true))
 				if !t.live {
 					muted(L.StateUnknown(), fontBody)
 				} else if !t.ok {
 					muted(L.NoAddressInUse(), fontBody).Style(s.Wrap(true))
 				} else {
 					ui.Row().Style(s.Gap(12), s.Width(s.Fill), s.Align(s.Center)).Children(func() {
-						roundTile(kindIcon(t.kind), 36, p.successBg, p.success, s.Color{})
+						roundTile(kindIcon(t.kind), 32, p.tileBg, p.muted, s.Color{})
 						ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
-							ui.Text(t.name).Style(s.FontSize(18), s.FontWeight(s.Bold), s.Ellipsis("…"), s.MaxLines(1))
+							ui.Text(t.name).Tooltip(t.name).Style(s.FontSize(18), s.FontWeight(s.Bold), s.Ellipsis("…"), s.MaxLines(1))
 							if t.verified {
 								muted(L.VerifiedAs(t.host), fontSmall).Style(s.Ellipsis("…"), s.MaxLines(1))
 							}
@@ -268,21 +272,9 @@ func (a *App) throughCard() {
 							stateChip(t.chip, t.chipDetail, p.success, false, false)
 						}
 					})
-					ui.Box().Style(s.Width(s.Fill), s.Padding(9, 12), s.Radius(radiusCtl), s.Background(p.tileBg)).Children(func() {
-						ui.Text(t.why).Style(s.FontSize(13), s.Wrap(true))
-					})
-				}
-				sn := a.snap
-				for _, o := range sn.Accounts {
-					if o.ID == t.accountID {
-						continue
+					if t.why != "" {
+						muted(t.why, 13).Style(s.Wrap(true))
 					}
-					r := a.accountRowOf(o.ID)
-					ui.Row().Style(s.Gap(10), s.Width(s.Fill), s.Align(s.Center)).Children(func() {
-						accountAvatar(r, 20, false)
-						line := r.sub
-						muted(r.title+" — "+line, fontSmall).Style(s.Grow(1), s.MinWidth(0), s.Ellipsis("…"), s.MaxLines(1))
-					})
 				}
 				ui.Row().Style(s.Gap(2), s.AlignSelf(s.End), s.Align(s.Center)).Children(func() {
 					ui.Text(L.ActionAddresses()).Style(s.FontSize(fontSmall), s.TextColor(p.accentText))
@@ -316,7 +308,7 @@ func (a *App) attentionList() {
 		}
 		ui.Column().Style(s.Width(s.Fill), s.Gap(8), s.Margin(8, 0, 0, 0)).Children(func() {
 			sectionTitle(L.NeedsAttention(), strconv.Itoa(n))
-			a.attentionItems("ov", "")
+			a.attentionItems("ov")
 		})
 	})
 }
@@ -337,7 +329,7 @@ func (a *App) attentionKey() any {
 		}
 	}
 	return fmt.Sprint(sn.Decisions, signIn, accountsFull(sn), renewing, sn.Daemon.Connected, a.busyKey("d-", "login-"),
-		folderPaths(sn), a.account)
+		folderPaths(sn), sn.Accounts, a.account)
 }
 
 // folderPaths are the folders' names and local paths, which the cards of
@@ -350,27 +342,22 @@ func folderPaths(sn syncd.Snapshot) []string {
 	return out
 }
 
-// attentionItems are the cards of what needs the user, shared by Home,
-// an account's pane (accountID: that account's only) and Activity.
-func (a *App) attentionItems(key, accountID string) {
+// attentionItems puts deletion holds before conflicts, sign-in and quota messages.
+func (a *App) attentionItems(key string) {
 	p := pal()
 	sn := a.snap
-	mine := func(id string) bool { return accountID == "" || id == accountID }
-	for _, d := range sn.Decisions {
-		if !mine(d.AccountID) {
-			continue
-		}
-		f, _ := sn.Folder(d.FolderID)
-		switch d.Kind {
-		case syncd.DecisionBulkDeletions:
-			if key == "act" {
-				continue // Activity shows it in full
-			}
-			notice(false, icShieldWarn, p.warnBg, p.warnBorder, p.warn, L.ReviewTitle(d.Count), L.AttnDeletionsBody(f.Name), func() {
-				primary(key+"-review-"+d.ID, L.ActionReview(), nil).OnClick(a.act(func() { a.page = pageActivity }))
+	if key != "act" { // Activity already shows the full review cards.
+		for _, d := range reviews(sn) {
+			f, _ := sn.Folder(d.FolderID)
+			notice(false, icShieldWarn, p.warnBg, p.warnBorder, p.warn, L.ReviewTitle(d.Count), L.AttnDeletionsBody(folderScope(sn, f)), func() {
+				primary(key+"-review-"+d.ID, L.ActionReview(), nil).OnClick(a.act(func() { a.openReview(d.FolderID) }))
 			})
-		case syncd.DecisionConflict:
-			notice(false, icFiles, p.subtle, p.border, p.muted, L.AttnConflictTitle(d.File), L.AttnConflictBody(d.Copy, f.Name), func() {
+		}
+	}
+	for _, d := range sn.Decisions {
+		if d.Kind == syncd.DecisionConflict {
+			f, _ := sn.Folder(d.FolderID)
+			notice(false, icFiles, p.subtle, p.border, p.muted, L.AttnConflictTitle(d.File), L.AttnConflictBody(d.Copy, folderScope(sn, f)), func() {
 				button(key+"-show-"+d.ID, L.ActionShowInFolder(), icFolderOpen).OnClick(func() { a.openPath(f.LocalPath) })
 				button(key+"-resolve-"+d.ID, L.ActionMarkResolved(), nil).Disabled(!sn.Daemon.Connected || a.busy["d-"+d.ID]).OnClick(a.act(func() {
 					a.do("d-"+d.ID, func() error { return a.client.ResolveDecision(d.ID, d.Digest, syncd.ActionResolved) }, nil)
@@ -379,7 +366,7 @@ func (a *App) attentionItems(key, accountID string) {
 		}
 	}
 	for _, acc := range sn.Accounts {
-		if !mine(acc.ID) || !needsSignIn(sn, acc) {
+		if !needsSignIn(sn, acc) {
 			continue
 		}
 		_, body := authWords(acc)
@@ -390,9 +377,7 @@ func (a *App) attentionItems(key, accountID string) {
 	// A full server: the cycles finish, but nothing new is uploaded until
 	// the user frees space there; no button can do that for them.
 	for _, acc := range accountsFull(sn) {
-		if mine(acc.ID) {
-			notice(false, icCloudUp, p.warnBg, p.warnBorder, p.warn, L.AttnQuotaTitle(accountName(acc)), L.AttnQuotaBody(), nil)
-		}
+		notice(false, icCloudUp, p.warnBg, p.warnBorder, p.warn, L.AttnQuotaTitle(accountName(acc)), L.AttnQuotaBody(), nil)
 	}
 }
 
@@ -413,8 +398,7 @@ func (a *App) signInButtons(key, accountID string) {
 	}))
 }
 
-// notice is a card of something that needs the user (EasyTier MyGo's
-// notices): a round icon, a title and a sentence, and its buttons at the
+// notice presents an issue with a round icon, title, explanation and buttons at the
 // end, or under the words when stacked (a narrow column). bg and border
 // tint it: the warning colour for what waits on the user, the surface for
 // information.
@@ -424,9 +408,9 @@ func notice(stacked bool, icon *ui.SVG, bg, border, tone s.Color, title, body st
 	if bg == p.subtle || bg == p.pane {
 		round = p.tileBg
 	}
-	ui.Row().Style(s.Width(s.Fill), s.Gap(14), s.Padding(12, 14), s.Radius(radiusCard), s.Background(bg), s.BorderWidth(1), s.BorderColor(border), s.Align(s.Center)).Children(func() {
+	ui.Row().Style(s.Width(s.Fill), s.Gap(14), s.Padding(12, 14), s.Radius(radiusCard), s.Background(bg), s.BorderWidth(1), s.BorderColor(border), s.Wrap(true), s.Align(s.Center)).Children(func() {
 		roundTile(icon, 36, round, tone, s.Color{})
-		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+		ui.Column().Style(s.Grow(1), s.Basis(220), s.MinWidth(0), s.Gap(2)).Children(func() {
 			ui.Text(title).Style(s.FontWeight(s.Bold), s.Wrap(true))
 			if body != "" {
 				muted(body, 13).Style(s.Wrap(true))
@@ -436,7 +420,7 @@ func notice(stacked bool, icon *ui.SVG, bg, border, tone s.Color, title, body st
 			}
 		})
 		if !stacked && actions != nil {
-			ui.Row().Style(s.Gap(8), s.NoShrink(true)).Children(actions)
+			ui.Row().Style(s.Gap(8), s.MaxWidth(s.Fill), s.Wrap(true), s.MarginLeft(s.AutoMargin)).Children(actions)
 		}
 	})
 }
@@ -490,7 +474,7 @@ type folderTile struct {
 	path                        string
 }
 
-// folderCards are the folders, three to a row, as Kyokai's device cards:
+// folderCards lays out one to three cards per row, each showing
 // the folder and its account, its state, three figures while it moves or
 // rests, and its main action.
 func (a *App) folderCards() {
@@ -514,7 +498,16 @@ func (a *App) folderCards() {
 				muted(L.NoFolders(), fontBody)
 			}
 		})
-		ui.Box().Style(s.Columns(s.Repeat(3, s.Fr(1))), s.Gap(12), s.Width(s.Fill)).Children(func() {
+		show(a, func() bool {
+			return a.homeFilter.Get() == homeNeedsYou && stateKnown(a.snap) && len(a.snap.Folders) > 0 && !slices.ContainsFunc(a.snap.Folders, folderNeedsYou)
+		}, func(empty bool) {
+			if empty {
+				muted(L.NoFolderIssues(), fontBody)
+			}
+		})
+		grid := ui.Box().Style(s.Columns(s.Repeat(3, s.Fr(1))), s.Gap(12), s.Width(s.Fill))
+		sz := grid.Size()
+		grid.Style(s.When(func() bool { return sz.Get().Width < 780 }, s.Columns(s.Repeat(2, s.Fr(1)))), s.When(func() bool { return sz.Get().Width < 520 }, s.Columns(s.Repeat(1, s.Fr(1))))).Children(func() {
 			a.each(func() []string {
 				var ids []string
 				needs := a.homeFilter.Get() == homeNeedsYou
@@ -530,7 +523,7 @@ func (a *App) folderCards() {
 					f, _ := sn.Folder(id)
 					acc, _ := sn.Account(f.AccountID)
 					word, col, hollow := folderWord(f, sn, p)
-					t := folderTile{name: f.Name, account: acc.Server, word: word, col: col, hollow: hollow, active: sn.Daemon.Connected && folderActive(f),
+					t := folderTile{name: f.Name, account: accountName(acc), word: word, col: col, hollow: hollow, active: sn.Daemon.Connected && folderActive(f),
 						review: f.State == syncd.FolderNeedsReview, paused: f.UserPaused, path: f.LocalPath}
 					if modeShown(sn, f) {
 						t.account += " · " + modeWord(f)
@@ -569,8 +562,8 @@ func (a *App) folderCard(id string, t folderTile) {
 		ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
 			roundTile(icFolder, 36, tileBg, tileFg, s.Color{})
 			ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
-				ui.Text(t.name).Style(s.FontWeight(s.Bold), s.Ellipsis("…"), s.MaxLines(1))
-				muted(t.account, fontSmall).Style(s.Ellipsis("…"), s.MaxLines(1))
+				ui.Text(t.name).Tooltip(t.name).Style(s.FontWeight(s.Bold), s.Ellipsis("…"), s.MaxLines(1))
+				muted(t.account, fontSmall).Tooltip(t.account).Style(s.Ellipsis("…"), s.MaxLines(1))
 			})
 		})
 		ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
@@ -606,7 +599,7 @@ func (a *App) folderCard(id string, t folderTile) {
 		ui.Row().Style(s.Gap(8), s.Width(s.Fill)).Children(func() {
 			switch {
 			case t.review:
-				primary("ov-f-review-"+id, L.ActionReview(), nil).Style(s.Grow(1)).OnClick(a.act(func() { a.page = pageActivity }))
+				primary("ov-f-review-"+id, L.ActionReview(), nil).Style(s.Grow(1)).OnClick(a.act(func() { a.openReview(id) }))
 				button("ov-f-open-"+id, "", icFolderOpen).Label(L.ActionOpen()).Tooltip(L.ActionOpen()).OnClick(func() { a.openPath(t.path) })
 			case t.paused:
 				button("ov-f-resume-"+id, L.ActionResume(), icPlay).Style(s.Grow(1)).Disabled(follow(a, func() bool { return a.busy["f-"+id] || !a.snap.Daemon.Connected })).OnClick(a.act(func() {

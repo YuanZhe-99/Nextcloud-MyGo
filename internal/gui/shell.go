@@ -44,9 +44,8 @@ func (a *App) navigationLayout() chrome.Layout {
 	return chrome.Sidebar
 }
 
-// view is the main window (doc/en-us/gui.md, "Window"), as Kyokai and
-// EasyTier MyGo are: no system title bar; on the window's material the
-// navigation — the sidebar, its rail, or top tabs — and one rounded pane
+// view is the main window (doc/en-us/gui.md, "Window"). It presents
+// navigation (sidebar, rail or top tabs) and one rounded pane
 // whose header is the window's title bar. First-run setup and the status
 // pane take the window alone. Settings, dialogs and the toast go above.
 // It runs once; its regions follow App's state.
@@ -75,6 +74,15 @@ func (a *App) view() {
 			})
 		}
 	})
+	ui.Shortcut(ui.Cmd, ui.KeyComma, a.act(func() {
+		a.openSettings(spGeneral)
+	}))
+	ui.Shortcut(ui.Cmd, ui.KeyK, a.act(func() {
+		if !a.settings.open && !a.setupShown() {
+			a.openSettings(spGeneral)
+			a.settings.searchFocus = a.settings.open
+		}
+	}))
 	a.toastView()
 	a.settingsSheet()
 	a.addrDialog()
@@ -171,7 +179,7 @@ func (a *App) paneHeader(h paneHead) {
 				h.lead()
 			}
 			if h.title != "" {
-				ui.Text(h.title).Style(s.FontWeight(s.Bold), s.SingleLine(true), s.MaxWidth(paneTitleMax), s.NoShrink(true), s.Ellipsis("…")).Level(1)
+				ui.Text(h.title).Tooltip(h.title).Style(s.FontWeight(s.Bold), s.SingleLine(true), s.MaxWidth(paneTitleMax), s.MinWidth(0), s.Ellipsis("…")).Level(1)
 			}
 			if h.sub != "" {
 				ui.Text(h.sub).Style(s.FontSize(fontSmall), s.TextColor(p.muted), s.SingleLine(true), s.MinWidth(0), s.Shrink(1), s.Ellipsis("…"))
@@ -415,7 +423,7 @@ func (a *App) footButtons(key string) {
 	}, func(k [2]int) {
 		p := pal()
 		ui.Box().Children(func() {
-			iconButton(key+"-activity", icClock, L.NavActivity(), k[1] == 1).OnClick(a.act(func() { a.page = pageActivity }))
+			iconButton(key+"-activity", icClock, L.NavActivity(), k[1] == 1).OnClick(a.act(func() { a.reviewFolder = ""; a.page = pageActivity }))
 			if k[0] > 0 {
 				ui.Box().Style(s.Position(s.Absolute), s.Top(-3), s.Right(-4), s.MinWidth(16), s.Height(16), s.Padding(0, 4), s.Radius(8), s.Background(s.Palette.Warning),
 					s.BorderWidth(2), s.BorderColor(p.base), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
@@ -424,16 +432,7 @@ func (a *App) footButtons(key string) {
 			}
 		})
 	})
-	show(a, func() string { return a.prefs.Theme }, func(theme string) {
-		icon, next := icContrast, "light"
-		switch theme {
-		case "light":
-			icon, next = icSun, "dark"
-		case "dark":
-			icon, next = icMoon, "system"
-		}
-		iconButton(key+"-theme", icon, L.Appearance(), false).OnClick(a.act(func() { a.setTheme(next) }))
-	})
+	preferenceAppearance(key+"-theme", follow(a, func() string { return a.prefs.Theme }), func(v string) { a.setTheme(v); a.changed() })
 	iconButton(key+"-settings", icGear, L.NavSettings(), false).OnClick(a.act(func() { a.openSettings(spGeneral) }))
 }
 
@@ -627,7 +626,16 @@ func (a *App) toastView() {
 
 // openSettings opens the Settings sheet at a page.
 func (a *App) openSettings(pg settingsPage) {
+	if a.addr.open || a.rename.open || a.confirm.open.Peek() {
+		return
+	}
+	if a.settings.open && pg == spGeneral {
+		return
+	}
 	a.settings.open, a.settings.page = true, pg
+	a.settings.searchFocus = false
+	a.settings.returning = ""
+	a.settings.target.Set(settingTarget{})
 	a.settings.query.Set("")
 	if pg == spDiagnostics {
 		a.loadDiagnostics()

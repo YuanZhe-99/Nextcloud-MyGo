@@ -39,6 +39,7 @@ When no account is configured yet (or when you click **+** › **Add an account*
 ## 3. Managing Accounts and Synced Folders
 
 - **Home**: Shows aggregate account and folder counts, live sync phase (`Checking`, `Uploading`, `Downloading`) with completed file counts and transfer rates, the active server address, any items waiting for your attention, and quick **Pause sync / Resume sync** and **Check now** actions.
+- **Language and settings**. Choose the system language, English, 简体中文, 繁體中文 or 日本語 during setup or in **Settings › General**. Press Ctrl+, to open Settings or Ctrl+K in the main window to search for an option. On Mac, use ⌘ in place of Ctrl. Clicking outside keeps the panel open. Windows setup and uninstall windows follow your Windows display languages.
 - **Multiple accounts**: Click **+** in the sidebar (or **Settings › General › Add another account**) to connect additional Nextcloud accounts on the same server or different servers. Each account maintains independent folders, credentials, and network switching state.
 - **Folder actions**: Open an account in the sidebar and select the **Folders** tab. Each folder card provides **Open**, **Pause / Resume**, and a `⋯` menu with **Check now**, file availability options (Windows), and **Stop syncing** (which removes the sync mapping while leaving all local and remote files intact).
 
@@ -72,6 +73,8 @@ If you reach the same Nextcloud server over different addresses depending on whe
 - **Sign-in not accepted**: The address rejected the stored app password (`HTTP 401`) without failing TLS or identity checks.
 - **Security quarantine**: The address returned an invalid/changed TLS certificate, redirected to an untrusted host or plain HTTP, or answered with a different Nextcloud server/namespace. Quarantined addresses are **hard-blocked** and never retried automatically; only clicking **Verify again** after you inspect and fix the server lifts a quarantine.
 
+Open **Account details** to check the active address, folder modes, last check and sign-in. **Settings › Network** names the selected account. **Open Network** takes you to that account, and **Back to settings** restores your search. Editing a checked address clears consent and requires a new check.
+
 Every address card's `⋯` menu also lets you **Rename…** the address or change its kind, **Open in browser**, **Copy address**, or **Remove this address** (available for any non-primary address not currently in use).
 
 ## 5. Reviewing Bulk Deletions and File Conflicts
@@ -79,7 +82,7 @@ Every address card's `⋯` menu also lets you **Rename…** the address or chang
 Nextcloud MyGo never applies ambiguous or large destructive changes silently:
 
 - **Bulk deletion protection**: When a sync cycle detects a large batch of deletions (or when an external storage mount on the server disappears), SyncD holds propagation before deleting anything and posts a review card on **Home** and **Activity**:
-  - Inspect the direction (deletions on this computer vs. deletions on the server), total count, and affected top-level folder groups.
+  - Choose **Review** to see this folder first, even after filtering history. Check the account, folder, direction (deletions on this computer vs. deletions on the server), total count, and affected top-level folder groups.
   - Click **Open folder** to inspect local files, **Decide later** to keep holding, or **Allow the deletions** (which asks for explicit confirmation once; proposals expire automatically after 10 minutes or if the set of deleted files changes, triggering a fresh check).
 - **File conflicts**: When a file is modified on both your computer and the server between syncs, Nextcloud's engine downloads the server version and saves your local edit beside it as a conflict copy (`<name> (conflicted copy <date>)`) so zero work is lost. Open both files, merge what you need, and click **Mark as resolved** in **Activity**.
 
@@ -88,8 +91,8 @@ Nextcloud MyGo never applies ambiguous or large destructive changes silently:
 - **Background sync on window close**: Closing the main window hides Nextcloud MyGo to the Windows notification area or macOS menu bar while SyncD continues syncing in the background. On macOS, **Hide the Dock icon when the window is closed** (**Settings › General**, enabled by default) keeps your Dock clean until you reopen the window.
 - **Tray / menu-bar icon & flyout**:
   - Displays a crisp Nextcloud three-ring icon with a live status badge (checkmark when up to date, animated spinner during active transfers, warning triangle when action is needed, pause bars when paused, dimmed disconnected cross when offline). Logo color and status badge color can be customized independently in **Settings › General**.
-  - Clicking the icon opens the compact flyout showing overall status, items needing review, folder shortcuts, **Pause / Resume**, **Check now**, **Settings**, and **Quit and stop syncing**.
-- **Stopping sync completely**: Choose **Quit and stop syncing** in the tray flyout or context menu to shut down both the interface and SyncD cleanly.
+  - Clicking the icon opens the compact flyout showing overall status, items needing review, a scrollable folder list, **Show main window**, **Pause / Resume**, **Check now**, **Settings**, and **Quit and stop syncing**.
+- **Stopping sync completely**: **Quit and keep syncing** exits the interface while SyncD continues. Choose **Quit and stop syncing** in the tray flyout or context menu to shut down both the interface and SyncD cleanly.
 - **In-app updates**: Official GitHub Releases include Ed25519-signed update packages. Open **Settings › About & updates** to click **Check now** or enable **Check daily** (with manual install, **When idle**, or **Every day at 03:00**). Before applying an update, Nextcloud MyGo asks SyncD for a sync safe point, backs up the Control DB, and upgrades both the UI and SyncD together.
 
 ## 7. Command-Line and Installer Options

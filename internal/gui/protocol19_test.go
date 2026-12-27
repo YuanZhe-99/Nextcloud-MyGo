@@ -72,11 +72,12 @@ func TestAccountAuth(t *testing.T) {
 			a := snapApp(t, s)
 			a.page = pageFolders
 			tt := ui.NewTester(a.view, 1200, 780)
+			defer tt.Close()
 			tt.Frame()
 			if tt.HasText(L.ActionSignInBrowser()) != c.want {
 				t.Fatalf("Sign in in browser shown = %v, want %v", !c.want, c.want)
 			}
-			if c.words != nil && !tt.HasText(c.words()) {
+			if c.words != nil && (!tt.HasExactText(c.words()) || !tt.HasExactText(L.AttnSignInTitle(accountName(s.Accounts[0])))) {
 				t.Fatalf("the account does not say why it waits")
 			}
 		})

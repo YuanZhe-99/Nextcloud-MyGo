@@ -2,7 +2,7 @@
 
 ## 1. 范围
 
-`doc/en-us/` 是权威英文文档树，`doc/zh-cn/` 是其完整对应的简体中文镜像。用户界面文案独立存放在 ARB 本地化词表中（`locales/en.json` 与 `locales/zh-Hans.json`，由 `go tool mygo i18n check` 自动校验）。
+`doc/en-us/` 是权威英文文档树，`doc/zh-cn/` 是其完整对应的简体中文镜像。用户界面文案独立存放在 ARB 本地化词表中（`locales/en.json`、`locales/zh-Hans.json`、`locales/zh-Hant.json` 与 `locales/ja.json`，由 `go tool mygo i18n check` 自动校验）。
 
 ## 2. 结构一致性
 

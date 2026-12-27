@@ -21,36 +21,38 @@
 
   <div class="scrim"></div>
   <div class="sheet">
-    <div class="sheet-head"><span class="t">Settings</span><button class="icon-btn" title="Close"><i data-icon="x"></i></button></div>
+    <div class="sheet-head"><span class="t">Settings</span><button class="icon-btn" title="Close settings"><i data-icon="x"></i></button></div>
     <div class="sheet-main">
       <nav class="sheet-nav">
-        <div class="field" style="height:32px"><i data-icon="search" class="muted" data-size="14"></i><span class="ph">Search settings</span></div>
+        <div class="field" style="height:34px"><i data-icon="search" class="muted" data-size="14"></i><span class="ph">Search settings</span></div>
         <div class="grp">Preferences</div>
-        <a class="nv on" href="Settings.html"><i data-icon="gear"></i>General</a>
+        <a class="nv on" href="Settings.html"><i data-icon="adjust"></i>General</a>
         <span class="nv"><i data-icon="bell"></i>Notifications</span>
-        <div class="grp" data-mac="This Mac">This PC</div>
+        <div class="grp" data-mac="This Mac">This computer</div>
         <span class="nv"><i data-icon="drive"></i>Sync and storage</span>
         <span class="nv"><i data-icon="globe"></i>Network</span>
-        <span class="nv"><i data-icon="log"></i>Diagnostics</span>
         <div class="grp">Nextcloud MyGo</div>
+        <span class="nv"><i data-icon="log"></i>Diagnostics</span>
         <a class="nv" href="SettingsAbout.html"><i data-icon="info"></i>About &amp; updates</a>
       </nav>
       <div class="sheet-page"><div class="inner">
         <h1>General</h1>
-        <p class="lead">How Nextcloud MyGo looks, starts and closes.</p>
+        <p class="lead">Choose a language, appearance and startup behavior.</p>
 
-        <div class="sgroup">Language and look</div>
+        <div class="sgroup">Language and appearance</div>
         <div class="list">
-          <div class="srow"><span class="tile"><i data-icon="language"></i></span><div class="col grow"><span class="t">Language</span><span class="s" data-mac="Follows macOS unless you choose one.">Follows Windows unless you choose one.</span></div><span class="field select" style="min-width:200px"><span>System</span><i data-icon="chevron-down" data-size="14"></i></span></div>
-          <div class="srow"><span class="tile"><i data-icon="contrast"></i></span><div class="col grow"><span class="t">Appearance</span><span class="s">The button at the bottom of the sidebar switches it too.</span></div><span class="seg"><span class="on">System</span><span>Light</span><span>Dark</span></span></div>
-          <div class="srow"><span class="tile"><i data-icon="layout"></i></span><div class="col grow"><span class="t">Navigation</span><span class="s">Accounts in the sidebar or in a bar of tabs at the top.</span></div><span class="seg"><span class="on">Sidebar</span><span>Top tabs</span></span></div>
+          <div class="srow"><span class="tile"><i data-icon="language"></i></span><div class="col grow"><span class="t">Language</span><span class="s">This only changes the language of this app.</span></div><select class="field select" aria-label="Language"><option>Use system language</option><option>English</option><option>简体中文</option><option>繁體中文</option><option>日本語</option></select></div>
+          <div class="srow"><span class="tile"><i data-icon="contrast"></i></span><div class="col grow"><span class="t">Appearance</span></div><span class="seg"><span class="on">System</span><span>Light</span><span>Dark</span></span></div>
+          <div class="srow"><span class="tile"><i data-icon="layout"></i></span><div class="col grow"><span class="t">Navigation layout</span><span class="s">Show the sidebar or use tabs at the top.</span></div><span class="seg"><span class="on">Sidebar</span><span>Top tabs</span></span></div>
+          <div class="srow"><span class="tile"><i data-icon="window"></i></span><div class="col grow"><span class="t" data-mac="Menu bar icon">Tray icon</span></div><select class="field select" aria-label="Icon color"><option data-mac="Follow wallpaper">Follow taskbar</option><option>White</option><option>Color</option></select></div>
+          <div class="srow"><span class="tile"><i data-icon="circle-check"></i></span><div class="col grow"><span class="t">Status indicator color</span></div><span class="seg"><span class="on">Color</span><span>Follow icon</span></span></div>
         </div>
 
-        <div class="sgroup">Start and close</div>
+        <div class="sgroup">Startup and closing</div>
         <div class="list">
           <div class="srow"><span class="tile"><i data-icon="power"></i></span><div class="col grow"><span class="t">Open at login</span><span class="s" data-mac="Starts syncing as soon as you log in to your Mac.">Starts syncing as soon as you sign in to Windows.</span></div><span class="switch on"></span></div>
           <div class="srow"><span class="tile"><i data-icon="window"></i></span><div class="col grow"><span class="t" data-mac="Start in the menu bar">Start in the tray</span><span class="s" data-mac="When opened at login, show no window, only the menu bar icon.">When opened at login, show no window, only the tray icon.</span></div><span class="switch on"></span></div>
-          <div class="srow"><span class="tile"><i data-icon="x"></i></span><div class="col grow"><span class="t">The close button</span><span class="s">Either way your files keep syncing. Only Quit and stop syncing stops it.</span></div><span class="seg"><span class="on" data-mac="Keeps it in the menu bar">Keeps it in the tray</span><span>Closes the window</span></span></div>
+          <div class="srow"><span class="tile"><i data-icon="x"></i></span><div class="col grow"><span class="t">When closing the main window</span><span class="s">Either way your files keep syncing. Only Quit and stop syncing stops it.</span></div><select class="field select" aria-label="When closing the main window"><option data-mac="Keep in menu bar">Keep in tray</option><option>Quit the interface</option></select></div>
           <div class="srow mac-only"><span class="tile"><i data-icon="dock"></i></span><div class="col grow"><span class="t">Hide the Dock icon</span><span class="s">While the window is closed, Nextcloud MyGo stays in the menu bar only.</span></div><span class="switch on"></span></div>
         </div>
 

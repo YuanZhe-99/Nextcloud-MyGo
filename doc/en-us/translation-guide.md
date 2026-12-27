@@ -2,7 +2,7 @@
 
 ## 1. Scope
 
-`doc/en-us/` is the primary English documentation tree and `doc/zh-cn/` is its complete Simplified Chinese mirror. User-interface strings live separately in the ARB localization catalogs (`locales/en.json` and `locales/zh-Hans.json`, verified via `go tool mygo i18n check`).
+`doc/en-us/` is the primary English documentation tree and `doc/zh-cn/` is its complete Simplified Chinese mirror. User-interface strings live separately in the ARB localization catalogs (`locales/en.json`, `locales/zh-Hans.json`, `locales/zh-Hant.json` and `locales/ja.json`, verified via `go tool mygo i18n check`).
 
 ## 2. Structural parity
 

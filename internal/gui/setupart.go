@@ -14,7 +14,7 @@ import (
 )
 
 // The first run's illustrations (doc/en-us/gui.md, "First-run setup"),
-// drawn as EasyTier MyGo's tour draws its own: this computer seen from the
+// show this computer seen from the
 // front left above — a Windows Dev Kit, a Mac mini — with the system's mark
 // lying square on its top, the server above it, and what the step is about
 // between them. Each is drawn in an artW×artH space and scaled to fit.
@@ -72,7 +72,8 @@ type artPainter struct {
 // setupArt is the step's illustration beside the setup pane, on the
 // window's material.
 func (a *App) setupArt() {
-	ui.Box().Key("setup-art").Style(style.Width(380), style.NoShrink(true), style.Height(style.Fill)).DragWindow().Children(func() {
+	size := ui.Current().Size()
+	ui.Box().Key("setup-art").Style(style.Width(func() float32 { return min(380, size.Get().Width*.34) }), style.NoShrink(true), style.Height(style.Fill)).DragWindow().Children(func() {
 		show(a, func() artState {
 			server := hostOf(a.setup.server.Peek())
 			if acc, ok := a.snap.Account(a.setup.accountID); ok {

@@ -3,6 +3,7 @@ package gui
 import (
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -30,6 +31,21 @@ func reviews(sn syncd.Snapshot) []syncd.Decision {
 		}
 	}
 	return out
+}
+
+// openReview reveals the requested folder even after a history-only filter was used.
+func (a *App) openReview(folderID string) {
+	a.filter.Set(filterAttention)
+	a.reviewFolder = folderID
+	a.page = pageActivity
+}
+
+// folderScope distinguishes folders with the same name on different accounts.
+func folderScope(sn syncd.Snapshot, f syncd.Folder) string {
+	if acc, ok := sn.Account(f.AccountID); ok {
+		return accountName(acc) + " · " + f.Name
+	}
+	return f.Name
 }
 
 // activityPage is the deletion reviews, what else needs the user, what
@@ -70,7 +86,11 @@ func (a *App) activityPage() {
 				}
 				var ids []string
 				for _, d := range reviews(a.snap) {
-					ids = append(ids, d.ID)
+					if d.FolderID == a.reviewFolder {
+						ids = append([]string{d.ID}, ids...)
+					} else {
+						ids = append(ids, d.ID)
+					}
 				}
 				return ids
 			}, a.reviewCard)
@@ -95,15 +115,15 @@ func (a *App) attentionSection() {
 		if k == nil || waitingCount(a.snap) == len(reviews(a.snap)) {
 			return
 		}
-		ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() { a.attentionItems("act", "") })
+		ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() { a.attentionItems("act") })
 	})
 }
 
 // review is what a deletion review's card shows.
 type review struct {
-	d                  syncd.Decision
-	folder, path, host string
-	busy               bool
+	d            syncd.Decision
+	folder, path string
+	busy         bool
 }
 
 // reviewCard is a deletion proposal: how many files, which way each
@@ -116,8 +136,8 @@ func (a *App) reviewCard(id string) {
 		for _, d := range sn.Decisions {
 			if d.ID == id {
 				f, _ := sn.Folder(d.FolderID)
-				acc, _ := sn.Account(d.AccountID)
-				return review{d: d, folder: f.Name, path: f.LocalPath, host: acc.Server, busy: a.busy["d-"+id] || !sn.Daemon.Connected}, true
+
+				return review{d: d, folder: folderScope(sn, f), path: f.LocalPath, busy: a.busy["d-"+id] || !sn.Daemon.Connected}, true
 			}
 		}
 		return review{}, false
@@ -132,88 +152,80 @@ func (a *App) reviewCard(id string) {
 	})
 }
 
-// reviewView shows a review: the proposal, the two sides as tiles, what
+// reviewView shows a review: the proposal, the counts by direction, what
 // would be deleted as a list, and the answers.
 func (a *App) reviewView(r review) {
 	p := pal()
 	d := r.d
-	ui.Column().Key("review-"+d.ID).Style(s.Width(s.Fill), s.Background(p.pane), s.BorderWidth(1), s.BorderColor(p.warnBorder), s.Radius(radiusCard), s.Padding(18), s.Gap(14), s.MinWidth(0)).Children(func() {
+	ui.Column().Key("review-"+d.ID).Style(s.Width(s.Fill), s.Background(p.pane), s.BorderWidth(1), s.BorderColor(p.warnBorder), s.Radius(radiusCard), s.Padding(16), s.Gap(10), s.MinWidth(0)).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Gap(14), s.Align(s.Start)).Children(func() {
 			roundTile(icShieldWarn, 36, p.warnBg, p.warn, s.Color{})
 			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
-				ui.Text(L.ProtectionLabel(r.folder)).Style(s.FontSize(fontSmall), s.FontWeight(s.Bold), s.TextColor(p.warn))
+				ui.Text(L.ProtectionLabel(r.folder)).Style(s.FontSize(fontSmall), s.FontWeight(s.Bold), s.TextColor(p.warn), s.Wrap(true))
 				ui.Text(L.ReviewTitle(d.Count)).Style(s.FontSize(fontSection), s.FontWeight(s.Bold)).Level(2)
 				muted(L.ReviewBody(r.folder), 13).Style(s.Wrap(true))
 			})
-			if !d.Expires.IsZero() {
-				pill(L.ReviewExpires(d.Expires.Local().Format("15:04")), p.warnBg, p.warn)
-			}
 		})
-		// A tile per direction: which side lost the files, and where the
-		// deletion would be carried.
-		direction := func(key string, from, to *ui.SVG, fromName, toName, count string) {
-			ui.Row().Key(key).Style(s.Width(s.Fill), s.Gap(10), s.Align(s.Center)).Children(func() {
-				side := func(icon *ui.SVG, name, line string) {
-					cardRow().Style(s.Grow(1), s.Padding(12, 14), s.Gap(12), s.Align(s.Center)).Children(func() {
-						tile(icon, 28, p.tileBg, p.muted)
-						ui.Column().Style(s.MinWidth(0)).Children(func() {
-							muted(name, fontSmall).Style(s.Ellipsis("…"), s.MaxLines(1))
-							if line != "" {
-								ui.Text(line).Style(s.FontWeight(s.Bold), s.TextColor(p.warn), s.Wrap(true))
-							}
-						})
-					})
-				}
-				side(from, fromName, "")
-				ui.Icon(icArrowRight).Style(s.Width(16), s.Height(16), s.TextColor(p.warn), s.NoShrink(true))
-				side(to, toName, count)
+		if !d.Expires.IsZero() {
+			muted(L.ReviewExpires(d.Expires.Local().Format("15:04")), fontSmall).Style(s.Wrap(true))
+		}
+		// Keep the same account, folder and directional counts in the final confirmation.
+		var directions []string
+		direction := func(key string, icon *ui.SVG, detail string) {
+			directions = append(directions, detail)
+			ui.Row().Key(key).Style(s.Width(s.Fill), s.Gap(10), s.Padding(8, 12), s.Align(s.Center), s.Radius(radiusCtl), s.Background(p.warnBg)).Children(func() {
+				ui.Icon(icon).Style(s.Size(16), s.NoShrink(true), s.TextColor(p.warn))
+				ui.Text(detail).Style(s.Grow(1), s.MinWidth(0), s.Wrap(true), s.FontWeight(600), s.TextColor(p.warn))
 			})
 		}
 		if d.RemoteDeletes > 0 {
-			direction("rv-remote", icMonitor, icCloud, platformText(L.ThisPC, L.ThisMac), r.host, L.ReviewWouldDeleteServer(d.RemoteDeletes))
+			direction("rv-remote", icCloud, L.ReviewWouldDeleteServer(d.RemoteDeletes))
 		}
 		if d.LocalDeletes > 0 {
-			direction("rv-local", icCloud, icMonitor, r.host, platformText(L.ThisPC, L.ThisMac), L.ReviewWouldDeletePC(d.LocalDeletes))
+			direction("rv-local", icMonitor, L.ReviewWouldDeletePC(d.LocalDeletes))
 		}
 		if len(d.Groups) > 0 {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
 				muted(L.ReviewWhat(), fontSmall).Style(s.FontWeight(s.Bold))
-				listBox().Children(func() {
-					for i, g := range d.Groups {
-						ui.Row().Style(s.Width(s.Fill), s.Gap(12), s.Padding(10, 14), s.Align(s.Center), listRule(i == 0)).Children(func() {
-							// SyncD names a group by a representative path and counts
-							// its files; a size only when it sends one (1.9 does not).
-							icon, name, what := icFolder, g.Name, L.ReviewFiles(g.Files)
-							if g.Bytes > 0 {
-								what = L.ReviewGroup(g.Files, size(g.Bytes))
-							}
-							if g.Loose {
-								icon, name, what = icFile, L.ReviewLoose(g.Files, g.Name), ""
+				ui.ScrollView().Style(s.Width(s.Fill), s.MaxHeight(160)).Children(func() {
+					listBox().Children(func() {
+						for i, g := range d.Groups {
+							ui.Row().Style(s.Width(s.Fill), s.Gap(12), s.Padding(10, 14), s.Align(s.Center), listRule(i == 0)).Children(func() {
+								// SyncD names a group by a representative path and counts
+								// its files; a size only when it sends one (1.9 does not).
+								icon, name, what := icFolder, g.Name, L.ReviewFiles(g.Files)
 								if g.Bytes > 0 {
-									what = size(g.Bytes)
+									what = L.ReviewGroup(g.Files, size(g.Bytes))
 								}
-							}
-							tile(icon, 28, p.tileBg, p.muted)
-							ui.Text(name).Style(s.Grow(1), s.MinWidth(0), s.Ellipsis("…"), s.MaxLines(1))
-							if what != "" {
-								muted(what, fontSmall).Style(s.NoShrink(true), s.FontFeatures("tnum"))
-							}
-						})
-					}
+								if g.Loose {
+									icon, name, what = icFile, L.ReviewLoose(g.Files, g.Name), ""
+									if g.Bytes > 0 {
+										what = size(g.Bytes)
+									}
+								}
+								tile(icon, 28, p.tileBg, p.muted)
+								ui.Text(name).Style(s.Grow(1), s.MinWidth(0), s.Wrap(true))
+								if what != "" {
+									muted(what, fontSmall).Style(s.NoShrink(true), s.FontFeatures("tnum"))
+								}
+							})
+						}
+					})
 				})
 			})
 		}
 		muted(L.ReviewKeep(), 13).Style(s.Wrap(true))
-		ui.Row().Style(s.Width(s.Fill), s.Gap(10), s.Align(s.Center)).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Gap(10), s.Wrap(true), s.Align(s.Center)).Children(func() {
 			primary("rv-later-"+d.ID, L.ActionDecideLater(), nil).Disabled(r.busy).OnClick(a.act(func() {
 				a.answer(d, syncd.ActionLater, "")
 				a.page = pageOverview
 			}))
 			button("rv-open-"+d.ID, L.ActionOpenFolder(), icFolderOpen).OnClick(func() { a.openPath(r.path) })
-			ui.Spacer()
+		})
+		ui.Row().Style(s.Width(s.Fill), s.Gap(10), s.Align(s.Center), s.Wrap(true), s.Justify(s.End), s.BorderWidth(1, 0, 0, 0), s.BorderColor(p.border), s.Padding(10, 0, 0, 0)).Children(func() {
 			muted(L.AllowAsksAgain(), fontSmall)
 			dangerButton("rv-delete-"+d.ID, L.ActionAllowDeletions(d.Count), icTrash).Disabled(r.busy).OnClick(a.act(func() {
-				a.ask(L.ConfirmDeleteTitle(d.Count), L.ConfirmDeleteBody(r.folder), L.ConfirmDelete(), func() {
+				a.ask(L.ConfirmDeleteTitle(d.Count), L.ConfirmDeleteBody(r.folder)+"\n"+strings.Join(directions, "\n"), L.ConfirmDelete(), func() {
 					a.answer(d, syncd.ActionApproveDeletion, L.ToastAllowed())
 				})
 			}))
