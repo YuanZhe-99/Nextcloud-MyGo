@@ -1,0 +1,39 @@
+{
+  "slug": "nextcloud-mygo",
+  "artifacts": [
+    "package-x64",
+    "package-ARM64",
+    "package-macos-arm64"
+  ],
+  "targets": [
+    "windows-amd64",
+    "windows-arm64",
+    "darwin-arm64"
+  ],
+  "downloads": [
+    [
+      "Nextcloud-MyGo-{v}-x64-setup.exe",
+      "nextcloud-mygo-{v}-windows-amd64-setup.exe",
+      "Windows x64 · 安装包 / Setup"
+    ],
+    [
+      "Nextcloud-MyGo-{v}-arm64-setup.exe",
+      "nextcloud-mygo-{v}-windows-arm64-setup.exe",
+      "Windows ARM64 · 安装包 / Setup"
+    ],
+    [
+      "Nextcloud-MyGo-{v}-macos-arm64.dmg",
+      "nextcloud-mygo-{v}-darwin-arm64-installer.dmg",
+      "macOS · Apple Silicon"
+    ]
+  ],
+  "product": "Nextcloud-MyGo",
+  "display": "Nextcloud MyGo",
+  "bundle": "Nextcloud MyGo.app",
+  "cmake": "NextcloudMyGoSyncD",
+  "updates": {
+    "windows-amd64": "Nextcloud-MyGo-{v}-x64-update.zip",
+    "windows-arm64": "Nextcloud-MyGo-{v}-arm64-update.zip",
+    "darwin-arm64": "Nextcloud-MyGo-{v}-macos-arm64-update.zip"
+  }
+}

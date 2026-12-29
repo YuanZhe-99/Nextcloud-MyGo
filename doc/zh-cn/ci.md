@@ -4,9 +4,9 @@ GitHub Actions 工作流定义在 `.github/workflows/` 目录下，在 **Windows
 
 | 工作流 | 触发条件 | 用途说明 |
 |---|---|---|
-| `.github/workflows/ci.yml` | 任意分支推送、拉取请求、手动触发 | 调用 `build.yml` 在全部三类原生硬件运行器上执行合并前质量验证。 |
+| `.github/workflows/ci.yml` | 推送至 `main`、拉取请求、手动 | 按变更分类，代码改动在三个原生平台运行 `build.yml`。 |
 | `.github/workflows/build.yml` | 由 `ci.yml` 与 `release.yml` 复用的核心工作流 | 执行 Go 与文档门禁、引导并缓存原生 C++/Qt 依赖树、编译打补丁的 Nextcloud Desktop 引擎与 SyncD、运行快速验证层（含 macOS 临时签名实包测试）；当传入 `package: true` 时额外产出安装程序、`.dmg` 映像、签名更新包与许可证包。 |
-| `.github/workflows/release.yml` | 推送 `v*` 版本标签 | 校验标签、Go、`mygo.json` 与 `backend/CMakeLists.txt` 版本号完全一致，以 `package: true` 调用 `build.yml`，从 `doc/en-us/version-history.md` 提取当次更新说明，计算 `SHA256SUMS` 并正式发布 GitHub Release。 |
+| `.github/workflows/release.yml` | 版本标签或预览 | 核对产品版本，以 `package: true` 运行 `build.yml` 并检查双语说明与分发文件。只有推送标签才能发布。 |
 
 ## 运行器
 
@@ -16,6 +16,8 @@ GitHub Actions 工作流定义在 `.github/workflows/` 目录下，在 **Windows
 macOS 应用包测试在暂停同步后强制结束独立测试配置下的 SyncD，确认套接字残留，再由桌面客户端重新启动服务。CI 要求恢复后仍保持暂停，明确停止后释放套接字和配置档案锁。另一项测试确认锁被占用时不会启动新服务。
 
 ## `build.yml` 执行步骤
+
+Windows 使用独立的 PowerShell 任务并行执行 Go 检查和原生依赖准备。两者均成功后才开始原生编译。macOS 的快速测试层包含静态检查，并使用实际的 SyncD 再次运行测试。
 
 1. **Go、界面、本地化与文档门禁**：依次运行 `gofmt -l`、`go vet ./...`、`go test ./...`、`CGO_ENABLED=0 go test ./...`、`go tool mygo vet .`、`go tool mygo i18n check` 与 `go run ./tools/checkdocs`。
 2. **原生依赖引导**：执行 `tools/bootstrap-deps.ps1`（Windows）或 `tools/bootstrap-deps-macos.sh`（macOS），将依赖安装至 `.dev/deps`。
@@ -55,11 +57,11 @@ CI 按目标架构分层保存三组缓存，每完成一个阶段即刻保存�
 
 在推送发布提交之后推送带注释的 `vX.Y.Z` 标签，即可触发 `.github/workflows/release.yml`：
 
-1. **版本一致性与更新日志提取**：核实 `vX.Y.Z` 与 `internal/version/version.go`、`mygo.json` 及 `backend/CMakeLists.txt` 中的版本号完全相等，并从 `doc/en-us/version-history.md` 提取对应的 `## X.Y.Z` 章节。
+1. 核对附注标签与 Go、JSON、CMake 版本及双语版本记录，确认同一提交的完整 CI 已通过。
 2. **全平台原生构建与签名**：
    - 在 macOS 运行器上将 `MACOS_CERT_P12`（`MACOS_CERT_PASSWORD`）导入一次性临时钥匙串（在 `always()` 清理步骤中强制销毁），使用持久化的 Apple Development 证书对 `Nextcloud MyGo.app` 与 `.dmg` 签名（未经过 Apple 公证；Windows 安装器无 Authenticode 签名）。
    - 仅向打包步骤传入 `MYGO_UPDATER_PRIVATE_KEY`（`tools/pkg sign-update`），为全部三个平台目标生成 Ed25519 签名更新归档与 `update-<goos>-<goarch>.json` 清单（[packaging.md](packaging.md#签名更新)）。
-3. **发布制品上传**：发布 `Nextcloud-MyGo-X.Y.Z-arm64-setup.exe`、`Nextcloud-MyGo-X.Y.Z-x64-setup.exe`、`Nextcloud-MyGo-X.Y.Z-macos-arm64.dmg`、`Nextcloud-MyGo-X.Y.Z-licenses.zip`、三个目标成套的签名更新文件（若不完整则直接令流水线失败）以及覆盖全部产物的 `SHA256SUMS`。附带签名更新源的发布标记为 **Latest** 正式版，无更新密钥的构建标记为 **Pre-release** 预发布版。
+3. 根据 `.github/distribution.json` 发布 Windows 安装器和 Apple Silicon 磁盘映像。保留签名更新文件名、许可证压缩包和 `SHA256SUMS`，拒绝不完整的更新集合。
 
 ### 许可证包
 
@@ -72,3 +74,21 @@ CI 按目标架构分层保存三组缓存，每完成一个阶段即刻保存�
 - `licenses/Go/`（含 Go 工具链许可证及所有实际链接的 Go 模块许可证文件）。
 
 该许可证包同时内嵌在每一个安装器与 `.app` 应用包内接受清单 SHA-256 校验（[packaging.md](packaging.md#许可证文本)），并随 GitHub Release 独立提供 `Nextcloud-MyGo-X.Y.Z-licenses.zip` 下载。
+
+## 持续集成与发布验证
+
+`CI` 检查拉取请求、推送到 `main` 的提交和手动运行。`Result` 按变更分类检查各任务的结果。普通文档改动可跳过平台任务。基准不明、修改版本历史或手动检查时运行完整矩阵。`GOWORK=off` 隔离当前模块。CI 执行 `python3 -B -m unittest discover -s .github/scripts`，并使用经过摘要校验的 actionlint 检查工作流语法。
+
+手动运行 `Release` 可预览发布结果，无需正式签名密钥，也不会公开版本。修改交付脚本的拉取请求同样会生成预览。仅推送附注标签 `vX.Y.Z` 才能发布。先推送提交，等待 `main` 的完整 CI 通过，再推送标签。预检核对同一提交、版本号和两种语言的版本历史。发布时检查远端草稿和公开后的文件，不覆盖有冲突的草稿或已公开版本。可在 `release-preview` 产物中查看双语页面。
+
+`.github/distribution.json` 定义平台目标和手动下载文件名。分发阶段仅调整独立安装程序、磁盘映像与便携 ZIP 的公开名称。历史版本仍沿用原名。应用继续读取原有的 `update-<os>-<arch>.json` 清单。每个签名更新包均须通过目标、地址、字节数和签名检查。发布页包含平台下载表、签名状态、校验清单及对应标签的源码链接。
+
+默认 `MYGO_RELEASE_CHANNEL=stable` 要求三个签名 ZIP 更新源齐全。无更新源的测试标签需显式选择 `prerelease`，下次正式发布前恢复默认配置。缺少凭据时正式版不会自动降为预发布版。许可包、`SOURCE.txt`、`SHA256SUMS` 及签名 ZIP 的内部结构保持不变。
+
+### 运行器选择
+
+默认使用 GitHub 托管运行器。`MYGO_MACOS_ARM64_RUNNER`、`MYGO_MACOS_X64_RUNNER` 和 `MYGO_LINUX_ARM64_RUNNER` 可为已有目标选择 `github` 或 `self-hosted`。有签名需求时，`MYGO_MACOS_RELEASE_RUNNER` 单独选择发布用 Mac。自建机清单查询需要只读的 `MYGO_RUNNER_READ_TOKEN`。派发前若找不到符合条件的空闲主机，默认的 `MYGO_RUNNER_FALLBACK=github` 会选择同平台托管机。设为 `stop` 则停止。任务派发后由 GitHub 排队，主机中途离线时需要取消并重跑。
+
+自建机应使用隔离的一次性环境，仅对受信任的工作流开放。在系统、架构及 `self-hosted` 标签外，测试机使用 `mygo-native`，签名机使用 `mygo-release`，独立的 Linux ARM64 实验任务使用 `mygo-apple-lab`。仅靠标签无法限制访问。注册前需配置访问控制，来自外部的拉取请求继续使用托管环境。
+
+`MYGO_MACOS_UNDER_LINUX` 默认 `off`。`manual` 允许在 `main` 手动试验，`shadow` 还会随 `main` 推送并行运行。实验先执行无需 Apple SDK 的 Darwin 交叉编译。只有在授权条件满足、独立 Linux 运行器已部署适配程序并设置 `MYGO_APPLE_LAB_APPROVED=true` 时，才执行 `/opt/mygo-lab/bin/macos-under-linux`，传入 `--source`、`--output`、`--commit`。发布流程不读取实验产物，仍须通过原生检查。

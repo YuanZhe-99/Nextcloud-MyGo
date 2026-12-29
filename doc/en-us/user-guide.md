@@ -8,9 +8,9 @@ Download the package matching your operating system and processor architecture f
 
 | Platform | Package | How to Install |
 |---|---|---|
-| **Windows 11 ARM64** | `Nextcloud-MyGo-<version>-arm64-setup.exe` | Run the installer as your standard desktop user and click **Install**. Installs per-user under `%LOCALAPPDATA%\Programs\Nextcloud-MyGo` without administrator elevation. |
-| **Windows 11 x64** | `Nextcloud-MyGo-<version>-x64-setup.exe` | Same per-user installation on 64-bit Intel/AMD PCs (refuses to run under emulation on ARM64 PCs so you always get native binaries). |
-| **macOS 14.4+ (Apple Silicon)** | `Nextcloud-MyGo-<version>-macos-arm64.dmg` | Open the `.dmg` disk image and drag **Nextcloud MyGo** into `Applications`. |
+| **Windows 11 ARM64** | `nextcloud-mygo-<version>-windows-arm64-setup.exe` | Run the installer as your standard desktop user and click **Install**. Installs per-user under `%LOCALAPPDATA%\Programs\Nextcloud-MyGo` without administrator elevation. |
+| **Windows 11 x64** | `nextcloud-mygo-<version>-windows-amd64-setup.exe` | Same per-user installation on 64-bit Intel/AMD PCs (refuses to run under emulation on ARM64 PCs so you always get native binaries). |
+| **macOS 14.4+ (Apple Silicon)** | `nextcloud-mygo-<version>-darwin-arm64-installer.dmg` | Open the `.dmg` disk image and drag **Nextcloud MyGo** into `Applications`. |
 
 ### First-Launch Security Prompts
 
@@ -109,9 +109,9 @@ Nextcloud MyGo never applies ambiguous or large destructive changes silently:
 
 | Command | Behavior |
 |---|---|
-| `Nextcloud-MyGo-<version>-<arch>-setup.exe` | Opens the graphical per-user install / upgrade window. |
-| `Nextcloud-MyGo-<version>-<arch>-setup.exe -quiet` | Performs a silent console install or safe-point upgrade and launches the updated app. |
-| `Nextcloud-MyGo-<version>-<arch>-setup.exe -quiet -no-launch` | Performs a silent install or upgrade without starting the app afterward. |
+| `nextcloud-mygo-<version>-windows-<arch>-setup.exe` | Opens the graphical per-user install / upgrade window. |
+| `nextcloud-mygo-<version>-windows-<arch>-setup.exe -quiet` | Performs a silent console install or safe-point upgrade and launches the updated app. |
+| `nextcloud-mygo-<version>-windows-<arch>-setup.exe -quiet -no-launch` | Performs a silent install or upgrade without starting the app afterward. |
 | `uninstall.exe -uninstall` | Opens the graphical uninstaller: cleanly unregisters all Windows Cloud Files on-demand folders first (converting downloaded files back to normal files and removing online-only placeholders locally while server files stay untouched), then removes the application. |
 | `uninstall.exe -uninstall -remove-user-data` | Pre-selects **Also remove my accounts and settings** (or executes it directly when paired with `-quiet`), revoking stored app passwords and deleting local Nextcloud MyGo profile settings while still preserving your synced local files. |
 

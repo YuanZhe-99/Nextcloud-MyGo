@@ -12,8 +12,8 @@ It lets you bind one Nextcloud account to multiple verified addresses of the sam
 
 | Platform | Architectures | Package Format | File Sync Modes & OS Integration |
 |---|---|---|---|
-| **Windows 11** | Native ARM64, x64 | Per-user installer (`Nextcloud-MyGo-<version>-<arch>-setup.exe`) | Full local files & Windows Cloud Files (`CFAPI`) on-demand placeholders, Windows Credential Manager, File Explorer navigation integration |
-| **macOS 14.4+** | Apple Silicon (`arm64`) | Disk image (`Nextcloud-MyGo-<version>-macos-arm64.dmg` with `Nextcloud MyGo.app`) | Full local files, macOS Keychain Services, FSEvents watcher, menu bar & optional Dock-hiding background mode |
+| **Windows 11** | Native ARM64, x64 | Per-user installer (`nextcloud-mygo-<version>-windows-<arch>-setup.exe`) | Full local files & Windows Cloud Files (`CFAPI`) on-demand placeholders, Windows Credential Manager, File Explorer navigation integration |
+| **macOS 14.4+** | Apple Silicon (`arm64`) | Disk image (`nextcloud-mygo-<version>-darwin-arm64-installer.dmg` with `Nextcloud MyGo.app`) | Full local files, macOS Keychain Services, FSEvents watcher, menu bar & optional Dock-hiding background mode |
 
 Every binary and shared library in each package is strictly native to its target architecture (verified automatically during packaging; no x64 emulation or hybrid binaries in ARM64 packages beyond Microsoft's ARM64X Visual C++ runtime on Windows).
 
@@ -38,8 +38,8 @@ Every binary and shared library in each package is strictly native to its target
 
 Download the package matching your OS and CPU architecture from [GitHub Releases](https://github.com/YuanZhe-99/Nextcloud-MyGo/releases) and verify its digest against `SHA256SUMS`:
 
-- **Windows 11 (`arm64` or `x64`)**: Run `Nextcloud-MyGo-<version>-<arch>-setup.exe` as your normal desktop user (do not select *Run as administrator*). Windows installers are not Authenticode-signed, so Windows SmartScreen may show a first-run prompt (*More info* → *Run anyway*).
-- **macOS 14.4+ (`arm64`)**: Open `Nextcloud-MyGo-<version>-macos-arm64.dmg` and drag **Nextcloud MyGo** to `Applications`. Release builds are signed with an Apple Development certificate rather than Apple-notarized; if Gatekeeper blocks first launch, allow it in **System Settings › Privacy & Security** or clear quarantine in Terminal:
+- **Windows 11 (`arm64` or `x64`)**: Run `nextcloud-mygo-<version>-windows-<arch>-setup.exe` as your normal desktop user (do not select *Run as administrator*). Windows installers are not Authenticode-signed, so Windows SmartScreen may show a first-run prompt (*More info* → *Run anyway*).
+- **macOS 14.4+ (`arm64`)**: Open `nextcloud-mygo-<version>-darwin-arm64-installer.dmg` and drag **Nextcloud MyGo** to `Applications`. Release builds are signed with an Apple Development certificate rather than Apple-notarized; if Gatekeeper blocks first launch, allow it in **System Settings › Privacy & Security** or clear quarantine in Terminal:
   ```bash
   xattr -dr com.apple.quarantine "/Applications/Nextcloud MyGo.app"
   ```
@@ -63,8 +63,8 @@ NEXTCLOUD_MYGO_MOCK=1 Nextcloud-MyGo
 
 ```powershell
 # Silent per-user install, upgrade without auto-launch, or full uninstall on Windows
-Nextcloud-MyGo-<version>-<arch>-setup.exe -quiet
-Nextcloud-MyGo-<version>-<arch>-setup.exe -quiet -no-launch
+nextcloud-mygo-<version>-windows-<arch>-setup.exe -quiet
+nextcloud-mygo-<version>-windows-<arch>-setup.exe -quiet -no-launch
 "$env:LOCALAPPDATA\Programs\Nextcloud-MyGo\uninstall.exe" -uninstall -quiet
 "$env:LOCALAPPDATA\Programs\Nextcloud-MyGo\uninstall.exe" -uninstall -remove-user-data -quiet
 ```

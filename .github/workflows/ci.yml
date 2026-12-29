@@ -1,20 +1,90 @@
-# Checks every push and pull request natively on Windows x64 and ARM64: the Go checks of AGENTS.md, the
-# SyncD build and the fast test tier. The server tier needs a Linux container and stays local (doc/en-us/ci.md).
 name: CI
 
 on:
   push:
-    branches: ['**']
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
+env:
+  GOWORK: 'off'
+
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    name: Changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+      android: ${{ steps.diff.outputs.android }}
+      rust: ${{ steps.diff.outputs.rust }}
+      runners: ${{ steps.route.outputs.runners }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Classify changes
+        id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: python3 -B .github/scripts/ci.py changes
+      - name: Select runners
+        id: route
+        env:
+          MYGO_MACOS_ARM64_RUNNER: ${{ vars.MYGO_MACOS_ARM64_RUNNER }}
+          MYGO_RUNNER_FALLBACK: ${{ vars.MYGO_RUNNER_FALLBACK }}
+          GH_TOKEN: ${{ (github.ref == 'refs/heads/main' && github.event_name != 'pull_request') && secrets.MYGO_RUNNER_READ_TOKEN || '' }}
+        run: python3 -B .github/scripts/ci.py ci
+      - name: Check delivery contracts
+        run: python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'
+      - name: Lint workflows
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o actionlint.tar.gz https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          echo '8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  actionlint.tar.gz' | sha256sum -c -
+          tar -xzf actionlint.tar.gz actionlint
+          cd "$GITHUB_WORKSPACE"
+          "$RUNNER_TEMP/actionlint" -shellcheck= -pyflakes= .github/workflows/*.yml
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: steps.diff.outputs.code == 'false'
+        with:
+          go-version-file: go.mod
+      - name: Documentation mirror
+        if: steps.diff.outputs.code == 'false'
+        run: go run ./tools/checkdocs
+
   build:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     uses: ./.github/workflows/build.yml
+    with:
+      macos: ${{ toJSON(fromJSON(needs.changes.outputs.runners)['macos-latest']) }}
+
+  result:
+    name: Result
+    needs: [changes, build]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Verify expected jobs
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          EXPECTED: '{"build":"code"}'
+        run: python3 -B .github/scripts/ci.py result
+      - name: Full verification
+        if: needs.changes.outputs.code == 'true' && needs.changes.outputs.rust == 'true' && needs.changes.outputs.android == 'true'
+        run: echo 'Full verification passed.' >> "$GITHUB_STEP_SUMMARY"

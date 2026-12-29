@@ -5,6 +5,10 @@ name: Build
 on:
   workflow_call:
     inputs:
+      macos:
+        description: JSON runner selected by the trusted caller.
+        type: string
+        required: true
       package:
         description: Build, check and upload the per-architecture installers and license bundles.
         type: boolean
@@ -76,19 +80,6 @@ jobs:
           fltmc instances -f cldflt
           $global:LASTEXITCODE = 0
 
-      - name: Go checks
-        run: |
-          $bad = gofmt -l cmd internal tools
-          if ($bad) { $bad; throw 'gofmt reports files' }
-          go vet ./...;               if ($LASTEXITCODE) { throw 'go vet' }
-          go test ./...;              if ($LASTEXITCODE) { throw 'go test' }
-          $env:CGO_ENABLED = '0'
-          go test ./...;              if ($LASTEXITCODE) { throw 'go test without cgo' }
-          Remove-Item env:CGO_ENABLED
-          go tool mygo vet .;         if ($LASTEXITCODE) { throw 'mygo vet' }
-          go tool mygo i18n check;    if ($LASTEXITCODE) { throw 'i18n check' }
-          go run ./tools/checkdocs;   if ($LASTEXITCODE) { throw 'checkdocs' }
-
       # Keys follow what each cache holds: Qt's archives the Qt version and the bootstrap script; the native
       # prefix also the recorded dependencies and the compiler; the upstream build also the snapshot commit,
       # the patch hashes and the build script.
@@ -124,10 +115,34 @@ jobs:
             .dev/deps/env-*.json
           key: ${{ steps.keys.outputs.deps }}
 
-      - name: Bootstrap dependencies
+      - name: Go checks and native dependency bootstrap
         run: |
-          $file = ./tools/bootstrap-deps.ps1 -Architecture ${{ matrix.arch }} -Prefix $env:DEPS | Select-Object -Last 1
-          "DEPS_ENV=$file" >> $env:GITHUB_ENV
+          $checks = Start-Job -WorkingDirectory $PWD.Path -ScriptBlock {
+              $ErrorActionPreference = 'Stop'
+              $env:GOMAXPROCS = '2'
+              $bad = gofmt -l cmd internal tools
+              if ($bad) { $bad; throw 'gofmt reports files' }
+              if ($env:RUNNER_ARCH -eq 'X64') {
+                  go mod tidy -diff; if ($LASTEXITCODE) { throw 'go mod tidy' }
+                  go mod verify; if ($LASTEXITCODE) { throw 'go mod verify' }
+              }
+              go vet ./...;               if ($LASTEXITCODE) { throw 'go vet' }
+              python -B .github/scripts/ci.py test ./...;              if ($LASTEXITCODE) { throw 'go test' }
+              $env:CGO_ENABLED = '0'
+              python -B .github/scripts/ci.py test ./...;              if ($LASTEXITCODE) { throw 'go test without cgo' }
+              Remove-Item env:CGO_ENABLED
+              go tool mygo vet .;         if ($LASTEXITCODE) { throw 'mygo vet' }
+              go tool mygo i18n check;    if ($LASTEXITCODE) { throw 'i18n check' }
+              go run ./tools/checkdocs;   if ($LASTEXITCODE) { throw 'checkdocs' }
+          }
+          try {
+              $file = ./tools/bootstrap-deps.ps1 -Architecture ${{ matrix.arch }} -Prefix $env:DEPS | Select-Object -Last 1
+              "DEPS_ENV=$file" >> $env:GITHUB_ENV
+              Receive-Job $checks -Wait -ErrorAction Stop
+              if ($checks.State -ne 'Completed') { throw "Go checks failed ($($checks.State))" }
+          } finally {
+              Remove-Job $checks -Force
+          }
 
       - name: Save Qt archives
         if: steps.qt.outputs.cache-hit != 'true'
@@ -216,7 +231,7 @@ jobs:
 
   macos:
     name: macOS ARM64
-    runs-on: macos-latest
+    runs-on: ${{ github.event_name == 'pull_request' && 'macos-latest' || fromJSON(inputs.macos) }}
     timeout-minutes: 120
     env:
       DEPS: ${{ github.workspace }}/.dev/deps
@@ -256,14 +271,9 @@ jobs:
       - name: Go checks
         run: |
           set -euo pipefail
-          bad="$(gofmt -l cmd internal tools)"
-          if [ -n "$bad" ]; then echo "$bad"; exit 1; fi
-          go vet ./...
-          go test ./...
-          CGO_ENABLED=0 go test ./...
-          go tool mygo vet .
-          go tool mygo i18n check
-          go run ./tools/checkdocs
+          # The fast tier also checks formatting, vet, catalogs, docs and live IPC.
+          python3 -B .github/scripts/ci.py test ./...
+          CGO_ENABLED=0 python3 -B .github/scripts/ci.py test ./...
 
       - name: Cache keys
         id: keys
@@ -378,6 +388,12 @@ jobs:
           grep -q '^--- PASS: TestRealProfilePermissionINV11 ' "$log"
           grep -q '^--- PASS: TestRealPipeINV12INV13 ' "$log"
 
+      - name: Save macOS keychain settings
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          security default-keychain -d user | sed -E 's/^ *"(.*)"$/\1/' > "$RUNNER_TEMP/original-default"
+          security list-keychains -d user | sed -E 's/^ *"(.*)"$/\1/' > "$RUNNER_TEMP/original-list"
       - name: Import macOS signing certificate
         if: inputs.package
         env:
@@ -425,6 +441,9 @@ jobs:
           version="$(jq -r .version mygo.json)"
           go run ./tools/pkg check -os darwin -arch ARM64 "build/package/macos-arm64/Nextcloud MyGo.app"
           mkdir -p build/release
+          mode=adhoc
+          if [ -n "${MACOS_SIGNING_IDENTITY:-}" ]; then mode=certificate; fi
+          echo "$mode" > build/release/mac-signing.txt
           cp -R build/package/macos-arm64/notices build/release/licenses-macos-arm64
           cp "build/package/Nextcloud-MyGo-$version-macos-arm64.dmg" build/release/
           if [ -d build/package/update-macos-arm64 ]; then
@@ -437,6 +456,21 @@ jobs:
           rm -f "$RUNNER_TEMP/cert.p12" "$RUNNER_TEMP/AppleWWDRCAG3.cer"
           if [ -f "$RUNNER_TEMP/build-signing.keychain-db" ]; then
             security delete-keychain "$RUNNER_TEMP/build-signing.keychain-db" || true
+          fi
+      - name: Restore macOS keychains
+        if: always() && runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -f "$RUNNER_TEMP/cert.p12" "$RUNNER_TEMP/cert.pem"
+          if [ -f "$RUNNER_TEMP/build-signing.keychain-db" ]; then security delete-keychain "$RUNNER_TEMP/build-signing.keychain-db"; fi
+          if [ -s "$RUNNER_TEMP/original-list" ]; then
+            list=()
+            while IFS= read -r keychain; do list+=("$keychain"); done < "$RUNNER_TEMP/original-list"
+            security list-keychains -d user -s "${list[@]}"
+          fi
+          if [ -s "$RUNNER_TEMP/original-default" ]; then
+            security default-keychain -d user -s "$(cat "$RUNNER_TEMP/original-default")"
           fi
 
       - name: Upload package

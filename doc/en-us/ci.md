@@ -4,9 +4,9 @@ GitHub Actions workflows live in `.github/workflows/` and build, test, and packa
 
 | Workflow | Trigger | Purpose |
 |---|---|---|
-| `.github/workflows/ci.yml` | Push to any branch, pull requests, manual | Invokes `build.yml` across all three native hardware runners to validate every change before merge. |
+| `.github/workflows/ci.yml` | Push to `main`, PRs, manual | Classifies changes and runs `build.yml` on three native platforms for code changes. |
 | `.github/workflows/build.yml` | Reusable workflow called by `ci.yml` and `release.yml` | Executes the Go & docs gate, bootstraps cached native C++/Qt dependencies, builds the patched Nextcloud Desktop engine and SyncD, runs the fast verification tier (and macOS ad-hoc bundle smoke tests), and — when `package: true` — produces installers, `.dmg` images, signed update archives, and license bundles. |
-| `.github/workflows/release.yml` | Tag push `v*` | Verifies version parity across tag, Go, `mygo.json`, and `backend/CMakeLists.txt`, calls `build.yml` with `package: true`, extracts the release notes from `doc/en-us/version-history.md`, computes `SHA256SUMS`, and publishes the GitHub Release. |
+| `.github/workflows/release.yml` | Version tag or preview | Checks version parity, runs `build.yml` with `package: true` and verifies bilingual notes and distribution files. Only tag pushes can publish. |
 
 ## Runners
 
@@ -16,6 +16,8 @@ GitHub Actions workflows live in `.github/workflows/` and build, test, and packa
 The macOS bundle tests kill a disposable SyncD after pausing sync, check that its socket remains, and use the desktop client to restart it. CI requires the recovered service to preserve pause and to release the socket and profile on explicit shutdown. A separate test checks that an occupied lock blocks recovery.
 
 ## Steps of `build.yml`
+
+On Windows, an isolated PowerShell job runs Go checks alongside dependency bootstrap. The native build requires both to succeed. On macOS, the fast tier includes the static checks and runs the tests again with the real SyncD executable.
 
 1. **Go, UI, i18n, and documentation gate**: `gofmt -l`, `go vet ./...`, `go test ./...`, `CGO_ENABLED=0 go test ./...`, `go tool mygo vet .`, `go tool mygo i18n check`, and `go run ./tools/checkdocs`.
 2. **Native dependency bootstrap**: `tools/bootstrap-deps.ps1` (Windows) or `tools/bootstrap-deps-macos.sh` (macOS) into `.dev/deps`.
@@ -55,11 +57,11 @@ CI saves three layered caches per target architecture immediately after each sta
 
 Pushing an annotated `vX.Y.Z` tag after pushing its release commit triggers `.github/workflows/release.yml`:
 
-1. **Version & changelog check**: Confirms `vX.Y.Z` matches `internal/version/version.go`, `mygo.json`, and `backend/CMakeLists.txt`, and extracts the `## X.Y.Z` section from `doc/en-us/version-history.md`.
+1. Check that the annotated tag matches the Go, JSON and CMake versions, both histories and a successful full CI run on the same commit.
 2. **Native builds & signing**:
    - Imports `MACOS_CERT_P12` (`MACOS_CERT_PASSWORD`) into an ephemeral macOS runner keychain when configured (deleted in an `always()` cleanup step) to sign `Nextcloud MyGo.app` and the `.dmg` with a persistent Apple Development identity (without Apple notarization; Windows installers are not Authenticode-signed).
    - Passes `MYGO_UPDATER_PRIVATE_KEY` exclusively to the packaging step (`tools/pkg sign-update`) to emit Ed25519-signed update archives and `update-<goos>-<goarch>.json` manifests across all three targets ([packaging.md](packaging.md#signed-updates)).
-3. **Publication**: Publishes `Nextcloud-MyGo-X.Y.Z-arm64-setup.exe`, `Nextcloud-MyGo-X.Y.Z-x64-setup.exe`, `Nextcloud-MyGo-X.Y.Z-macos-arm64.dmg`, `Nextcloud-MyGo-X.Y.Z-licenses.zip`, the three targets' signed update archives/manifests (failing if only a partial update set was produced), and `SHA256SUMS`. Releases carrying signed update feeds publish as **Latest**; unsigned test tags publish as **Pre-release**.
+3. Publish the Windows installers and Apple Silicon disk image using `.github/distribution.json`. Keep the signed update filenames, license archive and `SHA256SUMS` unchanged. Reject partial update sets.
 
 ### License bundle
 
@@ -72,3 +74,21 @@ Pushing an annotated `vX.Y.Z` tag after pushing its release commit triggers `.gi
 - `licenses/Go/` containing the Go toolchain license and every linked Go module's license file.
 
 This bundle is embedded and SHA-256-verified inside every installer and `.app` bundle ([packaging.md](packaging.md#license-texts)) and published alongside release downloads in `Nextcloud-MyGo-X.Y.Z-licenses.zip`.
+
+## CI and release verification
+
+`CI` runs on pull requests, pushes to `main` and manual dispatch. The `Result` job checks the expected jobs against the change classification. Ordinary documentation edits can omit platform jobs. An unknown base, a change to the version history or a manual check runs the full matrix. `GOWORK=off` isolates the module. CI runs `python3 -B -m unittest discover -s .github/scripts` and validates the workflow syntax with a checksum-pinned actionlint binary.
+
+Run `Release` manually for a preview without production signing keys or publication. Pull requests that change delivery scripts also get a preview. Only a pushed annotated `vX.Y.Z` tag can publish. Push the commit first, let the full `main` CI pass, then push the tag. Preflight checks the exact commit, the version and both histories. Publication verifies the remote draft and the published files. A conflicting draft or a public release is never overwritten. The `release-preview` artifact contains the bilingual page.
+
+`.github/distribution.json` lists the platform targets and the mapping from build outputs to manual downloads. Only the public names of standalone installers, disk images and portable ZIPs change during staging. Older releases keep their original names. The application continues to read the existing `update-<os>-<arch>.json` feed. Every signed update must have a matching target, URL, byte count and signature. The release publishes the platform download table, signing status, checksums and links to the tagged sources.
+
+The default `MYGO_RELEASE_CHANNEL=stable` requires all three signed ZIP feeds. Explicitly select `prerelease` for a test tag without updater feeds and restore the default before the next stable tag. Missing credentials never demote a stable release automatically. The license bundle, `SOURCE.txt`, `SHA256SUMS` and the signed ZIP layout are preserved.
+
+### Runner selection
+
+Hosted runners are the default. `MYGO_MACOS_ARM64_RUNNER`, `MYGO_MACOS_X64_RUNNER` and `MYGO_LINUX_ARM64_RUNNER` select `github` or `self-hosted` for existing targets. `MYGO_MACOS_RELEASE_RUNNER` selects a separate signing Mac where applicable. Provide a read-only `MYGO_RUNNER_READ_TOKEN` for the repository runner inventory. Before dispatch, `MYGO_RUNNER_FALLBACK=github` chooses the matching hosted platform if no eligible runner is available. Set `stop` to fail instead. After dispatch, GitHub queues the selected job. Cancel and rerun it if the machine goes offline.
+
+Use isolated ephemeral workers restricted to trusted workflows. Standard self-hosted labels must include OS, architecture and `mygo-native` for tests, `mygo-release` for signing or `mygo-apple-lab` for the isolated Linux ARM64 job. Labels alone cannot restrict access. Keep untrusted pull requests on hosted runners. Configure access controls before registering a worker.
+
+`MYGO_MACOS_UNDER_LINUX` defaults to `off`. `manual` accepts a manual experiment on `main`, and `shadow` also runs alongside pushes to `main`. The experiment cross-compiles for Darwin without an Apple SDK. Only an authorized, separately provisioned Linux worker with `MYGO_APPLE_LAB_APPROVED=true` can run the optional `/opt/mygo-lab/bin/macos-under-linux` adapter. It receives `--source`, `--output` and `--commit`. No release consumes these outputs. Native checks remain required.

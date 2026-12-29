@@ -1,137 +1,113 @@
-# Publishes a v* tag as a GitHub release: Windows (x64, ARM64) installers, macOS (ARM64) disk image,
-# SHA256SUMS and the license bundle. With the MYGO_UPDATER_PRIVATE_KEY secret each package also gets
-# its signed update (archive and update-<os>-<goarch>.json), and the release becomes the latest one,
-# which installed apps read; without it there are no update files and the release stays a pre-release.
-# Windows installers are not Authenticode-signed; macOS builds use a persistent Apple Development
-# certificate when MACOS_CERT_P12 is configured (not notarized). See doc/en-us/ci.md.
 name: Release
 
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/release.yml'
+      - '.github/workflows/build.yml'
+      - '.github/scripts/**'
+      - '.github/distribution.json'
+      - 'packaging/**'
+      - 'scripts/build*.sh'
+      - 'tools/package*'
 
 permissions:
   contents: read
+  actions: read
+
+env:
+  GOWORK: 'off'
+  CHANNEL: ${{ vars.MYGO_RELEASE_CHANNEL || 'stable' }}
 
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  version:
-    name: Tag matches the version
+  preflight:
+    name: Preflight
     runs-on: ubuntu-latest
+    timeout-minutes: 70
+    outputs:
+      runners: ${{ steps.route.outputs.runners }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Compare
-        shell: bash
-        run: |
-          tag="${GITHUB_REF_NAME#v}"
-          go=$(sed -n 's/^var Version = "\(.*\)"$/\1/p' internal/version/version.go)
-          json=$(jq -r .version mygo.json)
-          cmake=$(sed -n 's/^project(NextcloudMyGoSyncD VERSION \([^ ]*\).*/\1/p' backend/CMakeLists.txt)
-          echo "tag $tag, internal/version $go, mygo.json $json, backend/CMakeLists.txt $cmake"
-          [[ "$tag" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::tag $GITHUB_REF_NAME is not vX.Y.Z"; exit 1; }
-          [[ "$tag" == "$go" && "$tag" == "$json" && "$tag" == "$cmake" ]] || { echo "::error::tag, internal/version, mygo.json and backend/CMakeLists.txt disagree"; exit 1; }
+          fetch-depth: 0
+      - name: Check version, tag and main CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B .github/scripts/release.py preflight
+      - name: Select runners
+        id: route
+        env:
+          MYGO_MACOS_RELEASE_RUNNER: ${{ vars.MYGO_MACOS_RELEASE_RUNNER }}
+          MYGO_RUNNER_FALLBACK: ${{ vars.MYGO_RUNNER_FALLBACK }}
+          GH_TOKEN: ${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) && secrets.MYGO_RUNNER_READ_TOKEN || '' }}
+        run: python3 -B .github/scripts/ci.py release
 
   build:
-    needs: version
+    needs: preflight
     uses: ./.github/workflows/build.yml
     with:
       package: true
+      macos: ${{ toJSON(fromJSON(needs.preflight.outputs.runners)['macos-latest']) }}
     secrets:
-      MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
-      MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
-      MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+      MYGO_UPDATER_PRIVATE_KEY: ${{ github.event_name == 'push' && vars.MYGO_RELEASE_CHANNEL != 'prerelease' && secrets.MYGO_UPDATER_PRIVATE_KEY || '' }}
+      MACOS_CERT_P12: ${{ github.event_name == 'push' && secrets.MACOS_CERT_P12 || '' }}
+      MACOS_CERT_PASSWORD: ${{ github.event_name == 'push' && secrets.MACOS_CERT_PASSWORD || '' }}
 
-  publish:
-    name: Publish pre-release
+  preview:
+    name: Preview
+    if: github.event_name != 'push'
     needs: build
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
+    timeout-minutes: 15
     steps:
-      # Only the version history, for the release notes.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          sparse-checkout: doc/en-us/version-history.md
-          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: package-*
+          pattern: 'package-*'
           path: artifacts
+          merge-multiple: false
+      - name: Verify packages and render release preview
+        run: python3 -B .github/scripts/release.py preview
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          if-no-files-found: error
+          name: release-preview
+          path: ${{ runner.temp }}/delivery/preview.md
+          retention-days: 7
 
-      - name: Assemble
-        shell: bash
-        run: |
-          set -euo pipefail
-          version="${GITHUB_REF_NAME#v}"
-          mkdir -p release licenses
-          cp artifacts/package-*/Nextcloud-MyGo-*-setup.exe release/
-          cp artifacts/package-macos-arm64/Nextcloud-MyGo-*-macos-arm64.dmg release/
-          for arch in ARM64 x64; do cp -r "artifacts/package-$arch/licenses-$arch" "licenses/$arch"; done
-          cp -r artifacts/package-macos-arm64/licenses-macos-arm64 licenses/macos-arm64
-          (cd licenses && zip -qr "../release/Nextcloud-MyGo-$version-licenses.zip" .)
-          # The signed updates: all three targets or none.
-          updates=$(find artifacts -mindepth 2 -maxdepth 2 -type d -name update | wc -l)
-          case "$updates" in
-            0) echo "No MYGO_UPDATER_PRIVATE_KEY: no updates published." ;;
-            3) cp artifacts/package-*/update/* release/
-               for f in update-windows-arm64.json update-windows-amd64.json update-darwin-arm64.json \
-                        "Nextcloud-MyGo-$version-arm64-update.zip" \
-                        "Nextcloud-MyGo-$version-x64-update.zip" \
-                        "Nextcloud-MyGo-$version-macos-arm64-update.zip"; do
-                 [ -f "release/$f" ] || { echo "::error::missing $f"; exit 1; }
-               done ;;
-            *) echo "::error::expected 0 or 3 signed update directories, found $updates"; exit 1 ;;
-          esac
-          echo "UPDATES=$updates" >> "$GITHUB_ENV"
-          (cd release && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)
-          [ "$(ls release/*-setup.exe | wc -l)" -eq 2 ] || { echo "::error::expected two Windows installers"; exit 1; }
-          [ "$(ls release/*-macos-arm64.dmg | wc -l)" -eq 1 ] || { echo "::error::expected one macOS ARM64 disk image"; exit 1; }
-
-      - name: Create GitHub release
+  publish:
+    name: Publish and audit
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    concurrency:
+      group: publish-${{ github.repository }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: 'package-*'
+          path: artifacts
+          merge-multiple: false
+      - name: Verify assets, stage draft and audit publication
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          version="${GITHUB_REF_NAME#v}"
-          if [ "$UPDATES" = 3 ]; then
-            updates="Installed copies update in the app (Settings, About & updates; off until you turn it on):
-          it reads \`update-<os>-<arch>.json\` of the latest release and installs only an update archive
-          signed with the project's update key."
-            flags=(--latest)
-            title="Nextcloud MyGo $version (test build, not notarized / not Authenticode-signed)"
-          else
-            updates="This release carries no signed updates, so installed copies cannot update in the app."
-            flags=(--prerelease)
-            title="Nextcloud MyGo $version (unsigned test build)"
-          fi
-          cat > notes.md <<EOF
-          **Test build.** Nextcloud MyGo $version:
-          - **Windows 11**: one per-user installer per architecture: \`arm64\` for Windows on Arm (native ARM64 only), \`x64\` for x64 PCs. Installers are not Authenticode-signed, so Windows SmartScreen warns on the first install.
-          - **macOS (Apple Silicon, macOS 14.4+)**: \`Nextcloud-MyGo-$version-macos-arm64.dmg\` (native ARM64 only, full-file sync; File Provider on-demand files require a paid Apple Developer account and remain future work). Signed with a persistent Apple Development certificate so macOS Keychain trust persists across updates, but not notarized by Apple; if Gatekeeper blocks the first launch, allow it in System Settings → Privacy & Security.
-
-          Check each download against \`SHA256SUMS\`.
-
-          $updates
-
-          All three packages were built and passed the fast test tier natively on GitHub's Windows x64,
-          Windows ARM64 and macOS ARM64 runners, and every PE/Mach-O binary passed the architecture and
-          dependency closure check. The real-server test tier runs outside GitHub Actions.
-
-          Licenses: Nextcloud MyGo is GPL-3.0. \`Nextcloud-MyGo-$version-licenses.zip\` holds the
-          license texts of Nextcloud Desktop, Qt, OpenSSL, SQLite, zlib, QtKeychain, KArchive, libp11
-          and the Go modules, and \`SOURCE.txt\` names the corresponding source: this tag of the
-          repository, its \`third_party/nextcloud\` submodule and the patches in \`patches/nextcloud/\`.
-          EOF
-          # What is in this version and its known limitations: its section of the version history.
-          section=$(awk -v v="## $version" 'index($0, v) == 1 { f = 1; next } /^## / { f = 0 } f' doc/en-us/version-history.md)
-          [ -n "$section" ] || { echo "::error::doc/en-us/version-history.md has no section for $version"; exit 1; }
-          printf '\n## In this version\n%s\n' "$section" >> notes.md
-          gh release create "$GITHUB_REF_NAME" release/* --verify-tag "${flags[@]}" \
-            --title "$title" --notes-file notes.md
+        run: python3 -B .github/scripts/release.py publish

@@ -8,9 +8,9 @@
 
 | 平台 | 安装包 | 安装方式 |
 |---|---|---|
-| **Windows 11 ARM64** | `Nextcloud-MyGo-<version>-arm64-setup.exe` | 以日常桌面用户身份直接运行安装程序并点击**安装**。无需管理员提权，默认按当前用户安装至 `%LOCALAPPDATA%\Programs\Nextcloud-MyGo`。 |
-| **Windows 11 x64** | `Nextcloud-MyGo-<version>-x64-setup.exe` | 在 64 位 Intel/AMD 电脑上执行相同的当前用户安装（拒绝在 ARM64 电脑上通过仿真安装，确保始终运行原生二进制）。 |
-| **macOS 14.4+（Apple Silicon）** | `Nextcloud-MyGo-<version>-macos-arm64.dmg` | 打开 `.dmg` 磁盘映像，将 **Nextcloud MyGo** 拖入 `Applications`（应用程序）。 |
+| **Windows 11 ARM64** | `nextcloud-mygo-<version>-windows-arm64-setup.exe` | 以日常桌面用户身份直接运行安装程序并点击**安装**。无需管理员提权，默认按当前用户安装至 `%LOCALAPPDATA%\Programs\Nextcloud-MyGo`。 |
+| **Windows 11 x64** | `nextcloud-mygo-<version>-windows-amd64-setup.exe` | 在 64 位 Intel/AMD 电脑上执行相同的当前用户安装（拒绝在 ARM64 电脑上通过仿真安装，确保始终运行原生二进制）。 |
+| **macOS 14.4+（Apple Silicon）** | `nextcloud-mygo-<version>-darwin-arm64-installer.dmg` | 打开 `.dmg` 磁盘映像，将 **Nextcloud MyGo** 拖入 `Applications`（应用程序）。 |
 
 ### 首次启动安全提示
 
@@ -109,9 +109,9 @@ Nextcloud MyGo 绝不会静默执行大规模或高风险的破坏性变更：
 
 | 命令 | 行为说明 |
 |---|---|
-| `Nextcloud-MyGo-<version>-<arch>-setup.exe` | 打开图形化当前用户安装 / 升级窗口。 |
-| `Nextcloud-MyGo-<version>-<arch>-setup.exe -quiet` | 在控制台静默执行安装或安全时机升级，并在完成后启动新版本。 |
-| `Nextcloud-MyGo-<version>-<arch>-setup.exe -quiet -no-launch` | 静默完成安装或升级，完成后不自动启动界面。 |
+| `nextcloud-mygo-<version>-windows-<arch>-setup.exe` | 打开图形化当前用户安装 / 升级窗口。 |
+| `nextcloud-mygo-<version>-windows-<arch>-setup.exe -quiet` | 在控制台静默执行安装或安全时机升级，并在完成后启动新版本。 |
+| `nextcloud-mygo-<version>-windows-<arch>-setup.exe -quiet -no-launch` | 静默完成安装或升级，完成后不自动启动界面。 |
 | `uninstall.exe -uninstall` | 打开图形化卸载窗口：先通知 SyncD 安全释放所有 Windows Cloud Files 按需目录（已下载文件恢复为普通本地文件，仅在线占位文件在本地移除，服务器文件保留不变），再移除程序文件。 |
 | `uninstall.exe -uninstall -remove-user-data` | 预先勾选**同时移除我的账户和设置**（配合 `-quiet` 时直接静默执行），吊销已保存的应用密码并删除本地配置档案，同时完整保留已同步的本地文件。 |
 
