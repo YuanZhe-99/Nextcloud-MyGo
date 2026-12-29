@@ -17,7 +17,7 @@ macOS 应用包测试在暂停同步后强制结束独立测试配置下的 Sync
 
 ## `build.yml` 执行步骤
 
-Windows 使用独立的 PowerShell 任务并行执行 Go 检查和原生依赖准备。两者均成功后才开始原生编译。macOS 的快速测试层包含静态检查，并使用实际的 SyncD 再次运行测试。
+Windows 使用独立的 PowerShell 任务并行执行 Go 检查和原生依赖准备。日志保留依赖下载进度与翻译统计，检查结果以各工具的退出码为准。两者均成功后才开始原生编译。macOS 的快速测试层包含静态检查，并使用实际的 SyncD 再次运行测试。
 
 1. **Go、界面、本地化与文档门禁**：依次运行 `gofmt -l`、`go vet ./...`、`go test ./...`、`CGO_ENABLED=0 go test ./...`、`go tool mygo vet .`、`go tool mygo i18n check` 与 `go run ./tools/checkdocs`。
 2. **原生依赖引导**：执行 `tools/bootstrap-deps.ps1`（Windows）或 `tools/bootstrap-deps-macos.sh`（macOS），将依赖安装至 `.dev/deps`。

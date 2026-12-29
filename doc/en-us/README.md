@@ -34,7 +34,7 @@ Go, MyGo, and Nextcloud follow their latest stable releases rather than staying 
 | Component | Policy | Current Verified Baseline | Source of Truth |
 |---|---|---|---|
 | Go | Latest stable release | 1.27.5 | `go.mod` |
-| MyGo | Latest tag | v1.0.0-beta.17 | `go.mod` |
+| MyGo | Latest tag | v1.0.0-beta.18 | `go.mod` |
 | MyGo-UI | Published tag | v0.3.1 | `go.mod` |
 | Nextcloud Desktop (`libsync`) | Latest stable release tag | v35.0.7 (23 patches) | `third_party/nextcloud`, `build-lock.json` |
 | Nextcloud Server (test baseline) | Latest stable + previous major | 35.0.4 / 34.0.7 | `build-lock.json`, `tools/test-server.ps1` |

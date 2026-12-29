@@ -120,20 +120,22 @@ jobs:
           $checks = Start-Job -WorkingDirectory $PWD.Path -ScriptBlock {
               $ErrorActionPreference = 'Stop'
               $env:GOMAXPROCS = '2'
+              # Receive-Job treats native stderr as PowerShell errors. Keep tool
+              # progress visible and use the actual exit code for each check.
               $bad = gofmt -l cmd internal tools
-              if ($bad) { $bad; throw 'gofmt reports files' }
+              if ($LASTEXITCODE -or $bad) { $bad; throw 'gofmt failed or reports files' }
               if ($env:RUNNER_ARCH -eq 'X64') {
-                  go mod tidy -diff; if ($LASTEXITCODE) { throw 'go mod tidy' }
-                  go mod verify; if ($LASTEXITCODE) { throw 'go mod verify' }
+                  go mod tidy -diff 2>&1; if ($LASTEXITCODE) { throw 'go mod tidy' }
+                  go mod verify 2>&1; if ($LASTEXITCODE) { throw 'go mod verify' }
               }
-              go vet ./...;               if ($LASTEXITCODE) { throw 'go vet' }
-              python -B .github/scripts/ci.py test ./...;              if ($LASTEXITCODE) { throw 'go test' }
+              go vet ./... 2>&1; if ($LASTEXITCODE) { throw 'go vet' }
+              python -B .github/scripts/ci.py test ./... 2>&1; if ($LASTEXITCODE) { throw 'go test' }
               $env:CGO_ENABLED = '0'
-              python -B .github/scripts/ci.py test ./...;              if ($LASTEXITCODE) { throw 'go test without cgo' }
+              python -B .github/scripts/ci.py test ./... 2>&1; if ($LASTEXITCODE) { throw 'go test without cgo' }
               Remove-Item env:CGO_ENABLED
-              go tool mygo vet .;         if ($LASTEXITCODE) { throw 'mygo vet' }
-              go tool mygo i18n check;    if ($LASTEXITCODE) { throw 'i18n check' }
-              go run ./tools/checkdocs;   if ($LASTEXITCODE) { throw 'checkdocs' }
+              go tool mygo vet . 2>&1; if ($LASTEXITCODE) { throw 'mygo vet' }
+              go tool mygo i18n check 2>&1; if ($LASTEXITCODE) { throw 'i18n check' }
+              go run ./tools/checkdocs 2>&1; if ($LASTEXITCODE) { throw 'checkdocs' }
           }
           try {
               $file = ./tools/bootstrap-deps.ps1 -Architecture ${{ matrix.arch }} -Prefix $env:DEPS | Select-Object -Last 1

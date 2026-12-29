@@ -17,7 +17,7 @@ The macOS bundle tests kill a disposable SyncD after pausing sync, check that it
 
 ## Steps of `build.yml`
 
-On Windows, an isolated PowerShell job runs Go checks alongside dependency bootstrap. The native build requires both to succeed. On macOS, the fast tier includes the static checks and runs the tests again with the real SyncD executable.
+On Windows, an isolated PowerShell job runs Go checks alongside dependency bootstrap. Download progress and localization statistics remain visible in the log. Each tool’s exit status determines whether the job succeeds. The native build requires both tasks to succeed. On macOS, the fast tier includes the static checks and runs the tests again with the real SyncD executable.
 
 1. **Go, UI, i18n, and documentation gate**: `gofmt -l`, `go vet ./...`, `go test ./...`, `CGO_ENABLED=0 go test ./...`, `go tool mygo vet .`, `go tool mygo i18n check`, and `go run ./tools/checkdocs`.
 2. **Native dependency bootstrap**: `tools/bootstrap-deps.ps1` (Windows) or `tools/bootstrap-deps-macos.sh` (macOS) into `.dev/deps`.
