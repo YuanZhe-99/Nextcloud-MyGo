@@ -6,7 +6,7 @@
 
 ## 2. Structural parity
 
-Every language directory under `doc/` must contain the exact same Markdown files, with identical heading counts, identical table row counts, and byte-identical fenced code blocks. `go run ./tools/checkdocs` enforces this automatically in local verification and CI.
+Every language directory under `doc/` must contain the exact same Markdown files, with identical heading level sequences, identical table row counts, and byte-identical fenced code blocks. `go run ./tools/checkdocs` enforces structural parity automatically in local verification and CI.
 
 ## 3. Never translated
 
@@ -22,6 +22,7 @@ Write clear, natural sentences aimed at users and external developers rather tha
 |---|---|
 | user guide | 用户指南 |
 | architecture | 架构设计 |
+| Function Explanation Layer | 函数说明层 |
 | invariant | 不变量 |
 | sync | 同步 |
 | sync root | 同步根 |
@@ -37,6 +38,8 @@ Write clear, natural sentences aimed at users and external developers rather tha
 | service recovery | 服务连接恢复 |
 | retry startup / reconnect | 重试启动 / 重新连接 |
 | paired executable | 配对程序 |
+| peer credentials | 对端凭据 |
+| trust anchor | 信任锚点 |
 | endpoint | 端点（服务器地址） |
 | origin | origin（源） |
 | canonical URL / primary address | 规范地址 / 主地址 |
@@ -76,8 +79,10 @@ Write clear, natural sentences aimed at users and external developers rather tha
 | Use on-demand files (conversion pass) | 改用按需文件（转换流程） |
 | navigation pane entry (File Explorer) | 导航窗格条目（文件资源管理器） |
 | Merge and continue | 合并并继续 |
+| first-run tour | 首次启动引导 |
 | Home (main page) | 主页 |
-| sidebar / rail | 侧边栏 / 窄栏 |
+| navigation island | 导航岛 |
+| sidebar / side rail | 侧边导航栏 / 窄栏 |
 | top tabs | 顶部标签 |
 | pane (content pane) | 面板（内容面板） |
 | region / signal (MyGo UI) | 区域 / 信号 |
@@ -90,6 +95,7 @@ Write clear, natural sentences aimed at users and external developers rather tha
 | support bundle | 诊断支持包 |
 | dependency bootstrap | 依赖引导 |
 | runner (CI) | 运行器 |
+| annotated tag | 附注标签 |
 | application bundle (`.app`) | 应用包（`.app`） |
 | disk image (`.dmg`) | 磁盘映像（`.dmg`） |
 | stale socket | 残留套接字 |
@@ -107,4 +113,4 @@ Write clear, natural sentences aimed at users and external developers rather tha
 
 - `go run ./tools/checkdocs` passes (identical file list, heading counts, table row counts, and byte-identical fenced code blocks).
 - Glossary terms are applied consistently and read naturally in idiomatic Chinese.
-- Internal document and section links inside `doc/zh-cn/` point to their corresponding Chinese files and translated heading anchors.
+- Internal document links, `#anchor` fragments, and cross-repository documentation links inside `doc/zh-cn/` point to their corresponding `doc/zh-cn/` files and translated heading anchors.

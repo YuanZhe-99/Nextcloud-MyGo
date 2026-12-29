@@ -10,7 +10,7 @@ Nextcloud MyGo 按目标平台与架构分发自包含的全原生安装包，�
 |---|---|---|
 | **打包入口脚本** | `tools/package.ps1`、`tools/package-macos.sh` | 编译图形界面、收集开源许可证包、提取动态库运行时闭包、校验二进制架构并生成 `.exe` 安装器或 `.app` / `.dmg`（配置签名密钥时同步产出签名更新包）。 |
 | **收集与架构校验工具** | `tools/pkg` | 计算 Windows DLL 与 macOS 框架/动态库依赖闭包、生成 `manifest.json` 与 Windows `.syso` COFF 资源、检查 PE 与 Mach-O 架构纯度并签发 Ed25519 更新清单。 |
-| **Windows 安装 / 卸载程序** | `packaging/windows/setup` | 支持图形界面与 `-quiet` 命令行静默模式的当前用户安装器、安全时机升级器及 Cloud Files 感知卸载器。 |
+| **Windows 安装 / 卸载程序** | `packaging/windows/setup` | 支持英语、简体中文、繁体中文与日语四语界面及 `-quiet` 命令行静默模式的当前用户安装器、安全时机升级器与 Cloud Files 感知卸载器。 |
 | **发布清单与自更新运行时** | `internal/release` | 安装清单校验、Ed25519 更新包验签、Windows `setup.exe -update` 交接以及 macOS `.app` 应用包原子替换。 |
 | **Windows 实装冒烟测试** | `tools/package-smoke.ps1` | 在隔离配置档案下执行真实的当前用户安装、覆盖重装、跨版本安全时机升级、本地回环签名更新与彻底卸载验证。 |
 
@@ -26,16 +26,16 @@ go run ./tools/pkg check -arch ARM64 build/package/ARM64/Nextcloud-MyGo-*-ARM64
 ./tools/package-smoke.ps1 -Setup build/package/Nextcloud-MyGo-*-arm64-setup.exe
 ```
 
-`tools/package.ps1` 自动解析 `build/syncd-<Arch>/CMakeCache.txt` 以定位 SyncD 实际链接的打补丁上游构建树与 Qt/vcpkg 前缀，仅收集运行所需的动态库闭包（含 `qopensslbackend.dll`、`qsqlite.dll`、OpenSSL `libssl-3` / `libcrypto-3`、`nextcloudsync_vfs_cfapi.dll` 及对应 Visual C++ 运行时），生成 `qt.conf` 将 Qt 插件搜索范围严格锁定在版本目录内，执行 `nextcloud-mygo-syncd.exe --version` 核对版本号、协议版本与数据库 schema 与 `manifest.json` 完全一致后，输出 `build/package/Nextcloud-MyGo-<version>-<arch>-setup.exe`。
+`tools/package.ps1` 自动解析 `build/syncd-<Arch>/CMakeCache.txt` 以定位 SyncD 实际链接的打补丁上游构建树与 Qt/vcpkg 前缀，仅收集运行所需的动态库闭包（含 `qopensslbackend.dll`、`qsqlite.dll`、OpenSSL `libssl-3` / `libcrypto-3`、`nextcloudsync_vfs_cfapi.dll` 及对应 Visual C++ 运行时），生成 `qt.conf` 将 Qt 插件搜索范围严格锁定在版本目录内，执行 `nextcloud-mygo-syncd.exe --version` 核对版本号、协议版本与数据库 schema 与 `manifest.json` 完全一致后，在本地输出 `build/package/Nextcloud-MyGo-<version>-<arch>-setup.exe`（发布至 GitHub Release 时按 `.github/distribution.json` 映射为 `nextcloud-mygo-<version>-windows-amd64-setup.exe` 与 `nextcloud-mygo-<version>-windows-arm64-setup.exe`）。
 
 ### 测试版本
 
 向 `tools/package.ps1` 传入 `-TestVersion X.Y.Z` 可在不修改已提交的 `internal/version/version.go`、`mygo.json` 或 `backend/CMakeLists.txt` 的前提下，于独立的 `build/syncd-<Arch>-testversion` 构建树中生成供跨版本升级测试使用的安装包（`Nextcloud-MyGo-X.Y.Z-testversion-<arch>-setup.exe`，清单标注 `testVersion: true`）：
 
 ```powershell
-./tools/package.ps1 -Arch ARM64 -TestVersion 0.3.1
-./tools/package-smoke.ps1 -Setup build/package/Nextcloud-MyGo-0.3.0-arm64-setup.exe `
-    -UpgradeTo build/package/Nextcloud-MyGo-0.3.1-testversion-arm64-setup.exe
+./tools/package.ps1 -Arch ARM64 -TestVersion 0.3.6
+./tools/package-smoke.ps1 -Setup build/package/Nextcloud-MyGo-0.3.5-arm64-setup.exe `
+    -UpgradeTo build/package/Nextcloud-MyGo-0.3.6-testversion-arm64-setup.exe
 ```
 
 ### 许可证文本
@@ -48,9 +48,9 @@ go run ./tools/pkg check -arch ARM64 build/package/ARM64/Nextcloud-MyGo-*-ARM64
 
 ```text
 %LOCALAPPDATA%\Programs\Nextcloud-MyGo\
-  install.json                 {"current": "versions/0.3.0-1a2b3c4d"}
+  install.json                 {"current": "versions/0.3.5-1a2b3c4d"}
   uninstall.exe                current version's uninstaller
-  versions\0.3.0-1a2b3c4d\
+  versions\0.3.5-1a2b3c4d\
     Nextcloud-MyGo.exe         UI client
     nextcloud-mygo-syncd.exe   SyncD daemon
     Qt6*.dll, nextcloudsync.dll, nextcloud_csync.dll, nextcloudsync_vfs_cfapi.dll,
@@ -79,9 +79,7 @@ go run ./tools/pkg check -arch ARM64 build/package/ARM64/Nextcloud-MyGo-*-ARM64
 
 ## 安装与升级
 
-安装和卸载窗口按 Windows 显示语言选择英语、简体中文、繁体中文或日语，其他语言回退到英语。卸载确认默认聚焦“取消”。
-
-在 Windows 上，`setup.exe` 与 `uninstall.exe` 均为支持每显示器高 DPI 的原生图形窗口程序（内嵌 `asInvoker` 清单及由 `tools/pkg resources` 编译的 Nextcloud 图标与版本信息），同时完整支持命令行静默控制：
+在 Windows 上，`setup.exe` 与 `uninstall.exe` 均为支持每显示器高 DPI 的原生图形窗口程序（内嵌 `asInvoker` 清单及由 `tools/pkg resources` 编译的 Nextcloud 图标与版本信息），同时完整支持命令行静默控制。安装与卸载窗口自动跟随 Windows 系统显示语言匹配英语、简体中文、繁体中文或日语（其他系统语言回退为英语），且卸载确认窗口默认将键盘焦点置于**取消**按钮以防止误触：
 
 | 参数 | 行为说明 |
 |---|---|
@@ -127,7 +125,7 @@ go run ./tools/pkg check -arch ARM64 build/package/ARM64/Nextcloud-MyGo-*-ARM64
 
 ## macOS 应用包与 DMG
 
-`tools/package-macos.sh --arch arm64` 构建面向 macOS 14.4+ Apple Silicon 的自包含应用包与 `Nextcloud-MyGo-<version>-macos-arm64.dmg`（附带 `/Applications` 拖拽安装符号链接）：
+`tools/package-macos.sh --arch arm64` 在本地构建面向 macOS 14.4+ Apple Silicon 的自包含应用包与 `Nextcloud-MyGo-<version>-macos-arm64.dmg`（附带 `/Applications` 拖拽安装符号链接；发布至 GitHub Release 时按 `.github/distribution.json` 映射为 `nextcloud-mygo-<version>-darwin-arm64-installer.dmg`）：
 
 ```text
 Nextcloud MyGo.app/

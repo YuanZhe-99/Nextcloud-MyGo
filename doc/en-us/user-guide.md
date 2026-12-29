@@ -1,6 +1,6 @@
 # User Guide
 
-This guide covers installing Nextcloud MyGo on Windows and macOS, signing in to your Nextcloud server, managing synced and on-demand folders, configuring multiple server addresses (WAN, LAN, and VPN), reviewing bulk deletions and file conflicts, and troubleshooting common issues.
+This guide covers installing Nextcloud MyGo on Windows and macOS, signing in to your Nextcloud server, managing synced and on-demand folders, configuring multiple server addresses (WAN, LAN, and VPN), reviewing bulk deletions and file conflicts, managing local data, updates, and uninstallation, and troubleshooting common issues.
 
 ## 1. Installation
 
@@ -39,8 +39,8 @@ When no account is configured yet (or when you click **+** › **Add an account*
 ## 3. Managing Accounts and Synced Folders
 
 - **Home**: Shows aggregate account and folder counts, live sync phase (`Checking`, `Uploading`, `Downloading`) with completed file counts and transfer rates, the active server address, any items waiting for your attention, and quick **Pause sync / Resume sync** and **Check now** actions.
-- **Language and settings**. Choose the system language, English, 简体中文, 繁體中文 or 日本語 during setup or in **Settings › General**. Press Ctrl+, to open Settings or Ctrl+K in the main window to search for an option. On Mac, use ⌘ in place of Ctrl. Clicking outside keeps the panel open. Windows setup and uninstall windows follow your Windows display languages.
-- **Multiple accounts**: Click **+** in the sidebar (or **Settings › General › Add another account**) to connect additional Nextcloud accounts on the same server or different servers. Each account maintains independent folders, credentials, and network switching state.
+- **Language, navigation & Settings shortcuts**: Choose the system language, **English**, **简体中文**, **繁體中文**, or **日本語** during first-run setup or under **Settings › General** (Windows setup and uninstall windows also follow your Windows display language across those four languages). Press `Ctrl+,` (`⌘,` on macOS) to open Settings, or `Ctrl+K` (`⌘K` on macOS) in the main window to search preferences directly; clicking outside the Settings sheet keeps your current page and search query open. Switch between **Sidebar** (collapsible to an icon rail) and **Top tabs** under **Settings › General › Navigation layout**.
+- **Multiple accounts**: Click **+** in the sidebar (or **Settings › General › Add another account**) to connect additional Nextcloud accounts on the same server or different servers. Each account maintains independent folders, credentials, and network switching state. Expand **Account details** on any account page to inspect the active address, folder modes, last full check, and OS credential store.
 - **Folder actions**: Open an account in the sidebar and select the **Folders** tab. Each folder card provides **Open**, **Pause / Resume**, and a `⋯` menu with **Check now**, file availability options (Windows), and **Stop syncing** (which removes the sync mapping while leaving all local and remote files intact).
 
 ### Windows On-Demand Files & Availability
@@ -56,26 +56,23 @@ On Windows 11, synced folders (both on-demand and full-file) add a **Nextcloud M
 
 ## 4. Multi-Address Network Switching
 
-If you reach the same Nextcloud server over different addresses depending on where you are — for example `https://cloud.example.com` outside, `https://nc.lan.example.com` at home, and `https://nc.vpn.example.com` over EasyTier, Tailscale, or WireGuard — open the account's **Network** tab:
+If you reach the same Nextcloud server over different addresses depending on where you are — for example `https://cloud.example.com` outside, `https://nc.lan.example.com` at home, and `https://nc.vpn.example.com` over EasyTier, Tailscale, or WireGuard — open the account's **Network** tab (or jump there from **Settings › Network**, where **Open Network** opens the selected account and **Back to settings** restores your Settings search):
 
 ### Adding a Trusted Address
 1. Click **Add an address**, enter the alternate HTTPS URL, and label where it leads (**Home network**, **VPN**, or **Internet**; labels set default automatic preference order — Home > VPN > Internet — and never bypass security checks).
-2. Review the server's TLS certificate details and click to approve sending this account's credentials to that exact HTTPS origin.
+2. Review the server's TLS certificate details and click to approve sending this account's credentials to that exact HTTPS origin (going back to edit a checked address clears prior consent and requires a fresh check).
 3. SyncD verifies that the address authenticates the exact same Nextcloud user UID and exposes the exact same WebDAV root and folder identities (`oc:id`) before allowing it to sync.
 
 ### Automatic vs. Fixed Address Policy
 - **Automatic**: SyncD monitors network changes, sleep/wake transitions, and endpoint latency in the background. When a higher-priority or meaningfully faster verified address is stably reachable — or when the active address becomes unreachable — SyncD waits for any active sync cycle or file hydration to finish, drains old connections, and switches all folders of the account together.
 - **Always use one address**: Pins the account to a single chosen address (or open any address card's `⋯` menu and click **Switch to this address** / **Always use this address**). If a requested manual switch cannot reach a safe point within 30 seconds because a large transfer is still running, SyncD leaves the current transfer undisturbed and records the postponed attempt in **Activity › Network**.
 
-### Understanding Address Trust States
+### Understanding Address Trust States & Actions
 - **Verified**: Ready for automatic or manual use.
 - **Waiting for verification**: Approved by you, currently unreachable or awaiting namespace verification; SyncD re-checks automatically when connectivity changes.
 - **Sign-in not accepted**: The address rejected the stored app password (`HTTP 401`) without failing TLS or identity checks.
 - **Security quarantine**: The address returned an invalid/changed TLS certificate, redirected to an untrusted host or plain HTTP, or answered with a different Nextcloud server/namespace. Quarantined addresses are **hard-blocked** and never retried automatically; only clicking **Verify again** after you inspect and fix the server lifts a quarantine.
-
-Open **Account details** to check the active address, folder modes, last check and sign-in. **Settings › Network** names the selected account. **Open Network** takes you to that account, and **Back to settings** restores your search. Editing a checked address clears consent and requires a new check.
-
-Every address card's `⋯` menu also lets you **Rename…** the address or change its kind, **Open in browser**, **Copy address**, or **Remove this address** (available for any non-primary address not currently in use).
+- **Per-address `⋯` menu**: Every address card also lets you **Rename…** the display name or kind, **Open in browser**, **Copy address**, or **Remove this address** (for any non-primary address not currently active).
 
 ## 5. Reviewing Bulk Deletions and File Conflicts
 
@@ -86,14 +83,13 @@ Nextcloud MyGo never applies ambiguous or large destructive changes silently:
   - Click **Open folder** to inspect local files, **Decide later** to keep holding, or **Allow the deletions** (which asks for explicit confirmation once; proposals expire automatically after 10 minutes or if the set of deleted files changes, triggering a fresh check).
 - **File conflicts**: When a file is modified on both your computer and the server between syncs, Nextcloud's engine downloads the server version and saves your local edit beside it as a conflict copy (`<name> (conflicted copy <date>)`) so zero work is lost. Open both files, merge what you need, and click **Mark as resolved** in **Activity**.
 
-## 6. System Tray, Menu Bar, and Updates
+## 6. System Tray and Menu Bar
 
 - **Background sync on window close**: Closing the main window hides Nextcloud MyGo to the Windows notification area or macOS menu bar while SyncD continues syncing in the background. On macOS, **Hide the Dock icon when the window is closed** (**Settings › General**, enabled by default) keeps your Dock clean until you reopen the window.
 - **Tray / menu-bar icon & flyout**:
   - Displays a crisp Nextcloud three-ring icon with a live status badge (checkmark when up to date, animated spinner during active transfers, warning triangle when action is needed, pause bars when paused, dimmed disconnected cross when offline). Logo color and status badge color can be customized independently in **Settings › General**.
-  - Clicking the icon opens the compact flyout showing overall status, items needing review, a scrollable folder list, **Show main window**, **Pause / Resume**, **Check now**, **Settings**, and **Quit and stop syncing**. Double-click the icon to open the main window directly. Right-click to open the menu.
-- **Stopping sync completely**: **Quit and keep syncing** exits the interface while SyncD continues. Choose **Quit and stop syncing** in the tray flyout or context menu to shut down both the interface and SyncD cleanly.
-- **In-app updates**: Official GitHub Releases include Ed25519-signed update packages. Open **Settings › About & updates** to click **Check now** or enable **Check daily** (with manual install, **When idle**, or **Every day at 03:00**). Before applying an update, Nextcloud MyGo asks SyncD for a sync safe point, backs up the Control DB, and upgrades both the UI and SyncD together.
+  - **Single-click** the icon to open the compact flyout showing overall status, items needing review, a scrollable folder list, **Show main window**, **Pause / Resume**, **Check now**, **Settings**, **Quit and keep syncing**, and **Quit and stop syncing**. **Double-click** the icon to open the main window directly, or **right-click** to open the native OS context menu.
+- **Stopping sync completely**: **Quit and keep syncing** exits the graphical interface while SyncD continues running. Choose **Quit and stop syncing** in the tray flyout or context menu to shut down both the interface and SyncD cleanly.
 
 ## 7. Command-Line and Installer Options
 
@@ -115,14 +111,29 @@ Nextcloud MyGo never applies ambiguous or large destructive changes silently:
 | `uninstall.exe -uninstall` | Opens the graphical uninstaller: cleanly unregisters all Windows Cloud Files on-demand folders first (converting downloaded files back to normal files and removing online-only placeholders locally while server files stay untouched), then removes the application. |
 | `uninstall.exe -uninstall -remove-user-data` | Pre-selects **Also remove my accounts and settings** (or executes it directly when paired with `-quiet`), revoking stored app passwords and deleting local Nextcloud MyGo profile settings while still preserving your synced local files. |
 
-On **macOS** (which uses full-file sync without File Provider registrations), quit the app via **Quit and stop syncing**, then drag `Nextcloud MyGo.app` from `Applications` to Trash. Optional user configuration lives under `~/Library/Application Support/Nextcloud-MyGo` and socket caches under `~/Library/Caches/Nextcloud-MyGo`.
+## 8. Local Data, Credentials, Updates and Uninstallation
 
-## 8. Troubleshooting and Diagnostics
+### Local Storage & Credential Custody
+- **Application passwords**: Stored exclusively in **Windows Credential Manager** or **macOS Keychain Services** (`Nextcloud-MyGo`). Choose **Sign in again** from an account's `⋯` menu to rotate credentials cleanly, or **Remove this account** to detach folders, delete local vault secrets, and request server app-password revocation while keeping local files intact.
+- **Control DB & sync journals**:
+  - **Windows**: `%LOCALAPPDATA%\Nextcloud-MyGo\syncd\<profile-hash>\` (`control.sqlite`, `journals/<folder-id>.sqlite`, and exported `diagnostics/`).
+  - **macOS**: `~/Library/Application Support/Nextcloud-MyGo/syncd/<profile-hash>/` (with the `0700`-restricted local Unix socket under `~/Library/Caches/Nextcloud-MyGo/`).
+  - **Never delete or hand-edit `journals/<folder-id>.sqlite`** — SyncD relies on each folder's journal to track synced file baselines safely across address switches.
+- **UI display preferences**: Stored in `gui.json` under `%APPDATA%\Nextcloud-MyGo\` (Windows) or `~/Library/Application Support/Nextcloud-MyGo/` (macOS).
+
+### Signed Safe-Point Updates
+Official GitHub Releases ship Ed25519-signed full-package update archives so the UI and SyncD always upgrade together as a verified pair. Open **Settings › About & updates** to click **Check now** or enable **Check daily** (with manual installation, **When idle**, or **Every day at 03:00**). Before applying an update, Nextcloud MyGo requests a sync safe point from SyncD (`daemon.prepareUpdate`), writes a pre-update Control DB backup, shuts SyncD down cleanly, and swaps versions atomically.
+
+### Clean Uninstallation
+- **Windows**: Run **Uninstall Nextcloud MyGo** from Windows **Settings › Apps › Installed apps** (or run `%LOCALAPPDATA%\Programs\Nextcloud-MyGo\uninstall.exe -uninstall`). The uninstaller releases all Windows Cloud Files sync roots first (turning hydrated files back into regular local files and clearing online-only placeholders without touching server copies) and removes File Explorer navigation entries; check **Also remove my accounts and settings** if you also want to delete OS credentials and profile databases.
+- **macOS**: Choose **Quit and stop syncing** from the menu-bar icon, then drag `Nextcloud MyGo.app` from `Applications` to Trash. If you also want to erase saved accounts and preferences, remove `~/Library/Application Support/Nextcloud-MyGo`, `~/Library/Caches/Nextcloud-MyGo`, and any `Nextcloud-MyGo` entries in **Keychain Access**.
+
+## 9. Troubleshooting and Diagnostics
 
 - **Service cannot connect at startup**: Open **Settings › Diagnostics** (also reachable directly from the startup status card whenever SyncD is unavailable):
   - **Missing or unpaired service**: Reinstall Nextcloud MyGo from an official release package so the UI and its paired `nextcloud-mygo-syncd` match.
   - **Access denied or elevated process**: Make sure neither Nextcloud MyGo nor SyncD was started as Administrator; quit any elevated instance and relaunch as your regular user.
-  - **After a Mac restart**: If the previous service left a socket behind, the app checks whether it is still in use and retries startup automatically. You can also choose **Retry startup**. Keep the socket and lock files in place. If a stop cannot be confirmed, check **Diagnostics** before assuming sync has stopped.
+  - **After a Mac restart**: If the previous service left a socket behind, the app checks whether it is still in use and retries startup automatically. You can also choose **Retry startup**. Keep the socket and lock files in place; if a stop cannot be confirmed, check **Diagnostics** before assuming sync has stopped.
   - **Profile busy**: Another instance of SyncD is already serving this profile, or an upgrade is finishing; wait a few seconds and click **Reconnect** or **Retry startup**.
   - **Diagnostic mode**: If SyncD entered crash backoff or diagnostic mode, **Settings › Diagnostics** displays SyncD's startup self-check report and offers **Restart sync service** while preserving your profile and sync journals.
 - **Exporting a support bundle**: Open **Settings › Diagnostics** and click **Export support bundle** to write a sanitized local JSON snapshot (versions, capabilities, epochs, folder states, reason codes, and aggregate request counters). Support bundles never include passwords, tokens, URLs, filenames, local file paths, or file contents, and are never uploaded automatically.

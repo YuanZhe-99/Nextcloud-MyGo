@@ -21,16 +21,20 @@ Nextcloud MyGo 支持在 **Windows 11（`ARM64` 与 `x64`）** 和 **macOS 14.4+
 
 ### 1. Go、界面、本地化与文档门禁
 
-每次修改代码或文档后，在仓库根目录运行完整的 Go 与文档镜像验证门禁：
+日常迭代修改时，优先从覆盖当前改动的最小包级测试起步（例如 `GOWORK=off go test ./internal/gui`），并保持 Go 编译与测试缓存温热——避免常规性执行 `go clean -cache` 或全仓 `-count=1` 测试，临时文件统一使用 `t.TempDir()`。完成修改前，在仓库根目录运行完整的 Go、界面、本地化与文档验证门禁：
 
 ```bash
+export GOWORK=off
 gofmt -l cmd internal tools packaging
+go mod tidy -diff
+go mod verify
 go vet ./...
 go test ./...
 CGO_ENABLED=0 go test ./...
 go tool mygo vet .
 go tool mygo i18n check
 go run ./tools/checkdocs           # verifies doc/en-us and doc/zh-cn structural parity
+python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'
 ```
 
 ### 2. 原生依赖引导、引擎、SyncD 与打包（Windows）
@@ -62,7 +66,7 @@ go run ./tools/pkg check -arch ARM64 build/package/ARM64/Nextcloud-MyGo-*-ARM64
 ./tools/package-smoke.ps1 -Setup build/package/Nextcloud-MyGo-*-arm64-setup.exe
 ```
 
-如需在 Windows 上运行上游 Nextcloud Desktop 自身的测试套件（`101` 个 CTest 目标），请在测试终端中设置 `$env:QT_QUICK_CONTROLS_STYLE = 'Universal'` 后执行 `-Mode tests`（确保上游离屏 QML 向导在多语种标签宽度下正常通过断言）。脚本默认自动排除会修改宿主机开机启动项的 `UtilityTest`，而上游 Cloud Files 测试则通过 `./tools/test-cfapi-upstream.ps1 -Build <build/at-fingerprint>` 独立运行并强制核查零残留。
+如需在 Windows 上运行上游 Nextcloud Desktop 自身的测试套件（`101` 个 CTest 目标），请在测试终端中设置 `$env:QT_QUICK_CONTROLS_STYLE = 'Universal'` 后执行 `-Mode tests`（确保上游离屏 QML 向导在多语种标签宽度下正常通过断言）。脚本默认自动排除会修改宿主机开机启动项的 `UtilityTest`，而上游 Cloud Files 测试则通过 `./tools/test-cfapi-upstream.ps1 -Build <build/at-fingerprint>` 独立运行并强制核查零残留。在开发机上执行任何上游 CTest（如 `SyncCfApiTest`、`RemoteWipeTest`）、Cloud Files 集成测试或安装器冒烟测试后，均应确认系统中未残留任何测试写入的 `HKCU` 开机启动项、文件资源管理器 `Desktop\NameSpace` / `CLSID` 导航项或 `Nextcloud-MyGo!` / 测试 Cloud Files 同步根。
 
 ### 3. 原生依赖引导、引擎、SyncD 与打包（macOS Apple Silicon）
 
@@ -114,7 +118,7 @@ go tool mygo generate
 
 ## 测试原则
 
-- `syncd_network_tests --idle` 对三个目录执行 180 次成功检查，同时触发探活和订阅读取，测量测试库完成检查点后的 SQLite 行变更数与 WAL 字节数。`SyncEngineTest idleJournalWrites` 测量十次完整发现，并验证后续服务器变更仍能同步。临时服务器的 `data-safety` journal 用例与 Windows 云文件套件会检查真实周期内 journal 的字节内容和修改时间是否保持不变。
-- 优先编写表格驱动测试，严格守护产品不变量（`INV-01`–`INV-15`）、安全边界、IPC 协议模式与故障恢复状态机，并在测试注释中注明所覆盖的不变量或[验收矩阵](acceptance.md)用例编号。
-- 所有依赖时间的逻辑（串行调度、端点评分、防抖、断路器恢复、`Retry-After` 限流）均运行在可控注入时钟之上；每次修复缺陷必须同步补充回归测试。
-- 不编写绑定具体界面文案措辞（由 `go tool mygo i18n check` 统一校验词表）或私有内部状态细节的脆弱测试；涉及 WebDAV、文件锁或分块上传语义的验收绝不用 HTTP 模拟桩替代真实 Nextcloud Server。
+- **空载零落盘损耗**：`syncd_network_tests --idle` 对三个目录执行 180 次成功检查并同时触发健康探活与订阅读取，测量测试库完成检查点后的 SQLite 行变更数与 WAL 字节数；`SyncEngineTest idleJournalWrites` 测量十次完整发现并验证后续服务器变更仍能正常同步；临时服务器的 `data-safety` journal 用例与 Windows Cloud Files 套件则校验真实空载周期内 journal 的字节内容与修改时间保持不变。
+- **不变量驱动覆盖**：优先编写表格驱动测试，严格守护产品不变量（`INV-01`–`INV-15`）、安全边界、IPC 协议模式与故障恢复状态机，并在测试注释中注明所覆盖的不变量或[验收矩阵](acceptance.md)用例编号。
+- **确定性时钟与回归覆盖**：所有依赖时间的逻辑（串行调度、端点评分、防抖、断路器恢复、`Retry-After` 限流）均运行在可控注入时钟之上；每次修复缺陷必须同步补充回归测试。
+- **真实边界与宿主机零污染**：不编写绑定具体界面文案措辞（由 `go tool mygo i18n check` 统一校验词表）或私有内部状态细节的脆弱测试；涉及 WebDAV、文件锁或分块上传语义的验收绝不用 HTTP 模拟桩替代真实 Nextcloud Server；每项测试在成功与失败路径下均须清理自身的临时目录、`HKCU` 注册表项与 Cloud Files 同步根。

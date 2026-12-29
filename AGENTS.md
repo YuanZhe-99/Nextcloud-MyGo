@@ -28,13 +28,14 @@ request: plan, implement, verify, report.
 4. **Keep changes scoped.** Do not revert or disturb unrelated work in the tree.
 5. **Update documentation in the same change set** per
    [Documentation standards and maintenance](#documentation-standards-and-maintenance).
-6. **Verify** per [Verification](#verification).
+6. **Verify** per [Verification](#verification), including [Windows test cleanup](#windows-test-cleanup)
+   before reporting completion or publishing a release.
 7. **Report briefly, in English and Chinese**, covering what `PLAN.md` §19.3 asks: what changed,
    the invariants (`INV-xx`) and tests it covers, upstream patches added and why, what was verified
    where (with concrete evidence), what is still unverified, any deviation from the plan, the
    current version, and the configured remotes (masked per
    [Remotes, secrets, and licensing](#remotes-secrets-and-licensing)).
-8. **Ask before pushing.** The user decides when to commit, tag, and release.
+8. **Ask before pushing.** Never commit, tag, push, or release without explicit user confirmation.
 
 ## Reading order
 
@@ -58,7 +59,7 @@ about to change, verify against the code, then fix the docs in the same commit.
 | Active design plan, milestones, and unimplemented work (only while `PLAN.md` is active) | `PLAN.md` |
 | Interface screens, wording, and design tokens (reference for the MyGo UI) | `design/` |
 | Documentation map and tracked upstream versions | `doc/en-us/README.md` |
-| Installation, everyday usage, folder modes, address switching, CLI/installer flags, troubleshooting | `doc/en-us/user-guide.md` |
+| Installation, everyday usage, folder modes, address switching, CLI/installer flags, local data & uninstallation, troubleshooting | `doc/en-us/user-guide.md` |
 | Two-process topology, storage boundaries, endpoint epochs, cross-cutting invariants (`INV-01`…`INV-15`) | `doc/en-us/architecture.md` |
 | Package-by-package and module-by-module directory of roles and entry declarations | `doc/en-us/functions/INDEX.md` |
 | The interface: threads/signals, pages, setup tour, Settings, tray, closing, updates, languages, Mock | `doc/en-us/gui.md` |
@@ -73,83 +74,93 @@ about to change, verify against the code, then fix the docs in the same commit.
 | Product verification matrix (`S01`–`S21`, `N01`–`N23`, `R01`–`R22`, `P01`–`P09`) and capability gates | `doc/en-us/acceptance.md` |
 | Build prerequisites, verification commands, fast/server test tiers, and local UI dev loop | `doc/en-us/development.md` |
 | Windows setup/uninstaller, macOS `.app`/`.dmg`, manifest, PE/Mach-O architecture checks, signed updates | `doc/en-us/packaging.md` |
-| GitHub Actions CI, native dependency bootstrap, caches, release pipeline, and license bundle | `doc/en-us/ci.md` |
+| GitHub Actions CI, runner routing & Linux Darwin checks, dependency bootstrap, caches, release pipeline, license bundle | `doc/en-us/ci.md` |
 | Structural mirror rules and English→Simplified Chinese glossary | `doc/en-us/translation-guide.md` |
 | Past releases and the upstream versions they used | `doc/en-us/version-history.md` |
 | Shared window, form, tray, and tour controls (`MyGo-UI`) | [Working with shared Go modules](#working-with-shared-go-modules), `doc/en-us/gui.md` |
 
-When adding a new concept doc with the code it describes, add its row here and in
-`doc/*/README.md` in the same commit.
+When adding, merging, or reorganizing a concept doc, update its row here and in `doc/*/README.md`
+in the same commit.
 
 ## Documentation standards and maintenance
 
 **Docs are the primary artifact. Update them first, and never let them drift.** Put product and
-architecture explanations in `doc/`, never in `AGENTS.md`.
+architecture explanations in `doc/`, never in `AGENTS.md`. Follow these 12 long-term maintenance
+rules on every change:
 
-### Audience, tone, and platform neutrality
-
-- **Write for general users and external developers — never as progress reports to the maintainer.**
-  Never write status-report banners, debug diaries, dated experiment logs, QA run transcripts, or
-  phrases like `"on this test machine"` / `"by the user's decision of <date>"` in `README.md` or
-  `doc/`.
-- **Treat all supported platforms objectively.** Windows 11 (ARM64 and x64) and macOS 14.4+ (Apple
-  Silicon ARM64) are supported targets. Never label one operating system as the "primary development
-  platform" or dismiss another as an "experimental backend". State each platform's concrete OS
-  mechanisms (such as Windows Cloud Files on-demand sync vs. full-file sync on macOS while File
-  Provider remains future work) and actual runtime or verification limitations objectively in
-  `platform-notes.md`.
-
-### Document roles and hygiene
-
-- **Root `README.md`**: Public landing page for users and contributors — clear product overview,
-  supported platforms table, grouped core features, installation & quick start, concise CLI and
-  installer flag reference, source build instructions, network & privacy transparency, and
-  documentation links. Do not paste release notes, bilingual status blurbs, or troubleshooting
-  diaries into `README.md`.
-- **`doc/*/user-guide.md`**: Task-oriented end-user guide (installation, first-run setup, folder
-  modes & availability, network addresses & switching, bulk deletion reviews & conflicts, tray/menu
-  bar, CLI & installer options, troubleshooting & diagnostics). Update it whenever user-facing
-  workflows or flags change.
-- **Concept, architecture, and developer docs**: Authoritative, timeless specifications of
-  **current** design and behavior.
-  - **Integrate edits cleanly into their proper sections.** Never prepend or append raw commit
-    summaries, patch changelogs, or follow-up notes to the top or bottom of a file.
-  - **No inline changelog accumulation.** Do not narrate version or protocol progression inside
-    concept docs (avoid `"In 0.1.3..."`, `"From 0.2.0..."`, `"Until 0.1.2..."`, `"Protocol 1.11
-    adds..."`); historical progression belongs solely in `version-history.md`.
-  - **No `PLAN.md` internal IDs.** Never cite `PLAN.md` section numbers, milestone IDs, or work
-    package codes (`PLAN.md §16.2`, `M0`, `M6`, `B09`, `B14`, `§20.2`) inside `README.md` or `doc/`.
-    Invariant IDs (`INV-01`…`INV-15`, defined in `architecture.md`) and verification test IDs
-    (`S01`…`S21`, `N01`…`N23`, `R01`…`R22`, `P01`…`P09`, defined in `acceptance.md`) are stable
-    developer identifiers and may be referenced where helpful.
-  - **`platform-notes.md`** summarizes per-platform OS mechanisms, automated and live verification
-    coverage, and current known limitations — never dated lab-notebook run logs.
-- **`doc/*/functions/INDEX.md`**: Strictly **one row per package or module** (`cmd/*`, `internal/*`,
-  `locales`, `packaging/windows/setup`, `backend`, `backend/platform/*`, `protocol`,
-  `patches/nextcloud`, `tools/*`), stating its responsibility and primary entry declarations. Never
-  add multi-package rows, per-`.cpp`-file rows, or commit-scoped rows; merge new declarations into
-  their owning package or module row.
-- **`PLAN.md`**: Active plan (written in Chinese with the user), never copied into `doc/` or
-  `README.md`. Its design decisions change only when the user decides; record a deviation you need
-  as a question to the user, not as a silent edit. When a milestone is done, move its long-lived
-  contracts into the concept docs and shrink completed plan sections to a pointer. When the plan is
-  complete, delete `PLAN.md`.
-- **`doc/*/version-history.md`**: Add a `## X.Y.Z` entry for each release (parsed directly by
-  `.github/workflows/release.yml`), recording checked upstream versions (including `"checked,
-  unchanged"`). Documentation-only commits do not bump versions or create tags.
-
-### Synchronization, anchors, and bilingual parity
-
-- Any change to a behavior, a data format, the IPC protocol, the Control DB schema, an upstream
-  patch, or a user-visible feature updates the affected docs and the `functions/INDEX.md` row in
-  the **same commit**.
-- Preserve existing section heading anchors referenced by source comments, `version-history.md`, or
-  sibling docs (or update all incoming links in the same commit).
-- Every language directory under `doc/` (currently `en-us` and `zh-cn`) mirrors the others exactly:
-  identical file names, heading counts, table row counts, and byte-identical fenced code blocks.
-  `doc/en-us/` is authoritative: translate updates into natural, idiomatic prose in every language
-  directory in the same commit per `doc/en-us/translation-guide.md`, adding new domain terms to its
-  glossary. `go run ./tools/checkdocs` must pass.
+1. **Distinct document roles**:
+   - **Root `README.md`**: Public landing page for users and evaluators — clear product overview
+     and use cases, supported platforms table, grouped core capabilities, download/install & quick
+     start, CLI/shortcut/installer flag reference, source build instructions, network & privacy
+     transparency, documentation navigation, acknowledgements, and license/trademark notices. Do
+     not paste release notes, bilingual status blurbs, or troubleshooting diaries into `README.md`.
+   - **`doc/*/user-guide.md`**: Task-oriented end-user guide covering installation, first-run setup
+     & Login Flow v2 sign-in, folder modes & availability, network addresses & switching, bulk
+     deletion reviews & conflicts, tray/menu bar, CLI & installer options, local data/credentials/
+     updates/uninstallation, and troubleshooting & diagnostics.
+   - **Topic, architecture, and audit docs (`architecture.md`, `gui.md`, `ipc.md`, `accounts.md`,
+     `engine.md`, `on-demand.md`, `url-usage-audit.md`, `upstream.md`, `third-party.md`,
+     `platform-notes.md`, `acceptance.md`)**: Authoritative, timeless specifications of **current**
+     design, protocols, upstream contracts, verification scope, and licensing.
+   - **Developer, packaging, CI, and translation docs (`development.md`, `packaging.md`, `ci.md`,
+     `translation-guide.md`)**: Build prerequisites, test tiers, installer/bundle layouts, CI/CD
+     delivery pipelines, and bilingual terminology rules.
+   - **`doc/*/version-history.md`**: Chronological release changelog (`## X.Y.Z`, parsed directly
+     by `.github/workflows/release.yml`) recording checked upstream versions (including `"checked,
+     unchanged"`).
+2. **Audience and tone**: Write for general users and external developers — never as progress
+   reports to the maintainer. Never write status-report banners, work summaries, debug diaries,
+   dated experiment logs, QA run transcripts, AI conversation artifacts, or phrases like `"on this
+   test machine"` / `"by the user's decision of <date>"` in `README.md` or `doc/`.
+3. **Platform neutrality and source-verified accuracy**: Windows 11 (native `ARM64` and `x64`) and
+   macOS 14.4+ (Apple Silicon `ARM64`) are supported targets. Never label one operating system as
+   the "primary development platform" or dismiss another as an "experimental backend". State each
+   platform's concrete OS mechanisms (such as Windows Cloud Files on-demand sync vs. full-file sync
+   on macOS while File Provider remains future work) and actual runtime or verification limitations
+   objectively in `platform-notes.md`, verifying every documented flag, path, schema, and workflow
+   against actual source code.
+4. **No patch-summary accumulation, `PLAN.md` leaks, or inline changelogs**: Never prepend or append
+   raw commit summaries, patch changelogs, or follow-up notes to the top or bottom of a file, and
+   never narrate version or protocol progression inside concept docs (avoid `"In 0.1.3..."`,
+   `"From 0.2.0..."`, `"Until 0.1.2..."`, `"Protocol 1.11 adds..."`). Never cite `PLAN.md` section
+   numbers, milestone IDs, or work-package codes (`PLAN.md §16.2`, `M0`, `M6`, `B09`, `B14`,
+   `§20.2`) inside `README.md` or `doc/` (invariant IDs `INV-01`…`INV-15` in `architecture.md` and
+   test IDs `S01`…`S21`, `N01`…`N23`, `R01`…`R22`, `P01`…`P09` in `acceptance.md` remain stable
+   developer identifiers). Keep `PLAN.md` separate (written in Chinese with the user); change its
+   decisions only when the user decides, shrink completed milestones to pointers as contracts move
+   into `doc/`, and delete `PLAN.md` when the plan is complete.
+5. **`doc/*/functions/INDEX.md` single-unit-per-row rule**: Maintain strictly **one row per
+   repository-owned package, setup package, C++ module, protocol directory, patch directory, or
+   tool** (`cmd/*`, `internal/*`, `locales`, `packaging/windows/setup`, `backend`,
+   `backend/platform/*`, `protocol`, `patches/nextcloud`, `tools/*`, `tools`), reconciled against
+   actual directories and real source declarations or files. Never add multi-package rows,
+   per-`.cpp`-file rows, commit-scoped rows, or external `MyGo-*` module rows.
+6. **Complete `doc/en-us/` ↔ `doc/zh-cn/` structural mirroring and terminology**: Every language
+   directory under `doc/` (`en-us` and `zh-cn`) must mirror the others exactly: identical relative
+   file paths, identical heading counts and heading level sequences (`#`–`####`), identical
+   pipe-table row counts, and byte-identical fenced code blocks. `doc/en-us/` is authoritative;
+   write natural, idiomatic Simplified Chinese technical prose in `doc/zh-cn/` per
+   `doc/*/translation-guide.md`, adding new domain terms to its glossary in the same commit.
+7. **Link, anchor, and source-comment compatibility**: Preserve existing section heading anchors
+   referenced by source comments, `version-history.md`, or sibling docs (or update all incoming
+   links in the same commit), and ensure `doc/zh-cn/` links point to `doc/zh-cn/` files and
+   translated Chinese heading anchors.
+8. **Mandatory same-commit code-to-doc synchronization**: Any change to behavior, data formats, the
+   IPC protocol, the Control DB schema, an upstream patch, platform support, dependency versions,
+   build/CI/release pipelines, or user-visible features must update the affected docs and the
+   `functions/INDEX.md` row in the **same commit**.
+9. **Mandatory navigation index synchronization**: Whenever adding, merging, or reorganizing topic
+   documents, update both `doc/*/README.md` and [Where to read what](#where-to-read-what) in
+   `AGENTS.md` in the same commit.
+10. **Read full sections before editing**: Always read the target section (and surrounding file
+    structure) in full before editing documentation, integrating new facts cleanly into existing
+    sections rather than dropping unintegrated paragraphs at section boundaries.
+11. **Mandatory documentation verification gate**: Always run `go run ./tools/checkdocs` and verify
+    links/anchors before finishing any documentation edit. Never weaken, skip, or bypass
+    `tools/checkdocs`.
+12. **No version bumps or tags on documentation-only commits**: Documentation-only commits never
+    bump `internal/version/version.go`, `mygo.json`, or `backend/CMakeLists.txt`, never create Git
+    tags, and never trigger formal releases.
 
 ## Division of work and repository layout
 
@@ -240,8 +251,9 @@ stands in for real WebDAV, locking, or chunked-upload behavior in an acceptance 
 - Interface copy is written in plain language for everyday users. Never surface internal error
   codes, operation IDs, epochs, hashes, or internal paths in the main interface; technical details
   belong only in **Settings › Diagnostics** and exported support bundles.
-- All interface strings go through the ARB catalogs (`locales/*.json`); `go tool mygo i18n check`
-  must pass.
+- All interface strings go through the four ARB catalogs (`locales/en.json`,
+  `locales/zh-Hans.json`, `locales/zh-Hant.json`, `locales/ja.json`); `go tool mygo i18n check`
+  must pass, and `go tool mygo generate` updates `locales/catalog_gen.go`.
 - The user-facing product name is **Nextcloud MyGo** (window title, tray/menu bar, About, setup,
   Start menu shortcut, Apps list, `.app` bundle, release material). Technical identifiers keep
   **Nextcloud-MyGo** (repository, Go module path, executables, install and data directories,
@@ -279,8 +291,8 @@ For shared fixes, add a regression test in the library repository first and use 
 `go.work` for local trials while keeping the module cache read-only. With release authorization,
 publish the dependency on both remotes and verify branch and tag CI before recording `go.mod` and
 `go.sum` here. Confirm `<nil>` for `.Replace`, run [Verification](#verification) with a matching
-SyncD, inspect both languages, and verify the packaged MIT license. A skipped real-IPC test still
-requires running the native test tier.
+SyncD, inspect all supported languages, and verify the packaged MIT license. A skipped real-IPC
+test still requires running the native test tier.
 
 ## Behavior contract
 
@@ -356,16 +368,25 @@ the tracked version table in `doc/*/README.md` current.
 
 ## Verification
 
+During edits, run cacheable tests for the changed layer, e.g. `go test ./internal/gui`.
+Include both sides for protocol changes. Keep Go caches by default and reserve `-count=1`
+for targeted checks. Avoid routine uncached `./...` runs. Use `t.TempDir()` for scratch
+sync trees. Full verification, CI and release requirements remain unchanged.
+
 ```bash
 gofmt -l cmd internal tools packaging
+go mod tidy -diff
+go mod verify
 go vet ./...
 go test ./...
 CGO_ENABLED=0 go test ./...
 go tool mygo vet .
 go tool mygo i18n check
 go run ./tools/checkdocs
+python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'
 ```
 
+- Set `GOWORK=off` when running standalone checks if a parent directory contains a `go.work` file.
 - Run the native SyncD and patched-upstream build and test suites (`tools/build-upstream*`,
   `tools/build-syncd*`, `tools/test-all.ps1` on Windows x64 and ARM64, `tools/test-all-macos.sh` on
   macOS ARM64; see `doc/en-us/development.md`) whenever C++, CMake, patches, or IPC contracts
@@ -383,6 +404,28 @@ go run ./tools/checkdocs
   a change touches build scripts or packaging.
 - **Never claim "verified" without executing the check;** state clearly what ran, on which OS and
   architecture, and what could not be run locally.
+
+### Windows test cleanup
+
+- Before running upstream CTest, Cloud Files or installer tests, record the existing Explorer
+  windows and tabs, navigation entries, sync roots and test directories. Use a unique temporary
+  directory for the run when possible. Arrange cleanup before starting, including on failure,
+  timeout and interruption. Check for leftovers from an interrupted run before retrying.
+- `RemoteWipeTest` can leave a pinned shortcut to `%TEMP%\Nextcloud-…`. Check the current user's
+  `Explorer\Desktop\NameSpace`, both `Software\Classes\CLSID` and `Software\Classes\Wow6432Node\CLSID`,
+  and the matching `HideDesktopIcons\NewStartPanel` value. Confirm the target, test executable
+  in `DefaultIcon` and lack of live sync-root references before removing a test entry. Notify
+  Explorer of the change.
+- `SyncCfApiTest` can open Explorer windows even with the known Explorer case excluded. Check
+  `Shell.Application.Windows()` against the run's logged paths, including deleted paths. Close
+  only test-owned tabs or windows still showing those paths. Preserve user windows, profiles,
+  official-client entries and live sync roots. Never stop Explorer or follow links during cleanup.
+- Permission and local discovery tests can leave deletion-denied directories and directory
+  symlinks. Confirm ownership and check for live writers and user edits. Remove links themselves.
+  Undo only test-created deny rules on verified fixtures. Never bulk-delete by name prefix.
+- Recheck Explorer, both registry views, `SyncRootManager` and temporary directories after each
+  run. Passing tests and an empty `OC-TEST` list alone do not establish cleanup. Report anything
+  left behind whose ownership or safe removal could not be confirmed.
 
 ## Release, versioning, and git policy
 
@@ -405,10 +448,12 @@ release version and authorizes pushing. Once confirmed:
    Desktop, Nextcloud Server), and re-run full [Verification](#verification).
 3. Commit, including the new `doc/en-us/version-history.md` section (`## X.Y.Z`) and its
    `doc/zh-cn/` mirror.
-4. Create an annotated tag `vX.Y.Z`.
-5. Push **the commit first**, then the tag, to both `origin` and `github`. Pushing a `v*` tag to
-   `github` triggers `.github/workflows/release.yml` to build, verify, sign updates, and publish
-   the release artifacts.
+4. Push **the commit first** to `main` on both `origin` and `github`, and wait for the full `main`
+   CI workflow to succeed on that exact commit (`release.yml` preflight enforces `main` CI
+   certification).
+5. Create an annotated tag `vX.Y.Z` and push the tag to both `origin` and `github`. Pushing an
+   annotated `vX.Y.Z` tag to `github` triggers `.github/workflows/release.yml` to build, verify,
+   sign updates, and publish the release artifacts.
 
 Signing keys and certificates live exclusively in GitHub Secrets and the maintainer's offline copy.
 

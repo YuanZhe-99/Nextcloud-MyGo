@@ -10,7 +10,7 @@ On Windows, Nextcloud MyGo uses a dedicated native Go installer (`packaging/wind
 |---|---|---|
 | **Package scripts** | `tools/package.ps1`, `tools/package-macos.sh` | Compile the UI, collect license bundles, stage runtime dependency closures, verify binaries, and emit `.exe` installers or `.app` / `.dmg` bundles (plus signed update archives when configured). |
 | **Stager & binary verifier** | `tools/pkg` | Computes Windows DLL and macOS framework/dylib closures, generates `manifest.json` and Windows `.syso` COFF resources, verifies PE and Mach-O architecture purity, and signs Ed25519 update manifests. |
-| **Windows installer / uninstaller** | `packaging/windows/setup` | Windowed and `-quiet` CLI per-user installer, safe-point upgrader, and Cloud Files-aware uninstaller. |
+| **Windows installer / uninstaller** | `packaging/windows/setup` | Windowed and `-quiet` CLI per-user installer, safe-point upgrader, and Cloud Files-aware uninstaller localized across English, Simplified Chinese, Traditional Chinese, and Japanese. |
 | **Release & updater runtime** | `internal/release` | Manifest verification, Ed25519 update signature checks, Windows `setup.exe -update` handover, and atomic macOS `.app` bundle replacement. |
 | **Windows install smoke test** | `tools/package-smoke.ps1` | Executes real per-user install, reinstall, two-version safe-point upgrade, signed loopback update, and clean uninstall checks under an isolated profile. |
 
@@ -26,16 +26,16 @@ go run ./tools/pkg check -arch ARM64 build/package/ARM64/Nextcloud-MyGo-*-ARM64
 ./tools/package-smoke.ps1 -Setup build/package/Nextcloud-MyGo-*-arm64-setup.exe
 ```
 
-`tools/package.ps1` inspects `build/syncd-<Arch>/CMakeCache.txt` to locate the exact patched-upstream and Qt/vcpkg prefixes SyncD linked against, stages only required runtime DLLs (plus `qopensslbackend.dll`, `qsqlite.dll`, OpenSSL `libssl-3` / `libcrypto-3`, `nextcloudsync_vfs_cfapi.dll`, and the matching Visual C++ runtime), writes `qt.conf` to confine Qt plugin loading to the version directory, executes `nextcloud-mygo-syncd.exe --version` to verify exact version/protocol/schema parity with `manifest.json`, and builds `build/package/Nextcloud-MyGo-<version>-<arch>-setup.exe`.
+`tools/package.ps1` inspects `build/syncd-<Arch>/CMakeCache.txt` to locate the exact patched-upstream and Qt/vcpkg prefixes SyncD linked against, stages only required runtime DLLs (plus `qopensslbackend.dll`, `qsqlite.dll`, OpenSSL `libssl-3` / `libcrypto-3`, `nextcloudsync_vfs_cfapi.dll`, and the matching Visual C++ runtime), writes `qt.conf` to confine Qt plugin loading to the version directory, executes `nextcloud-mygo-syncd.exe --version` to verify exact version/protocol/schema parity with `manifest.json`, and builds `build/package/Nextcloud-MyGo-<version>-<arch>-setup.exe` locally (published on GitHub Releases as `nextcloud-mygo-<version>-windows-amd64-setup.exe` and `nextcloud-mygo-<version>-windows-arm64-setup.exe` per `.github/distribution.json`).
 
 ### Test version
 
 Passing `-TestVersion X.Y.Z` to `tools/package.ps1` builds an isolated upgrade-test package (`Nextcloud-MyGo-X.Y.Z-testversion-<arch>-setup.exe` with `testVersion: true` in `manifest.json`) in `build/syncd-<Arch>-testversion` without dirtying `internal/version/version.go`, `mygo.json`, or `backend/CMakeLists.txt`:
 
 ```powershell
-./tools/package.ps1 -Arch ARM64 -TestVersion 0.3.1
-./tools/package-smoke.ps1 -Setup build/package/Nextcloud-MyGo-0.3.0-arm64-setup.exe `
-    -UpgradeTo build/package/Nextcloud-MyGo-0.3.1-testversion-arm64-setup.exe
+./tools/package.ps1 -Arch ARM64 -TestVersion 0.3.6
+./tools/package-smoke.ps1 -Setup build/package/Nextcloud-MyGo-0.3.5-arm64-setup.exe `
+    -UpgradeTo build/package/Nextcloud-MyGo-0.3.6-testversion-arm64-setup.exe
 ```
 
 ### License texts
@@ -48,9 +48,9 @@ On **Windows**, installations use immutable versioned subdirectories so a runnin
 
 ```text
 %LOCALAPPDATA%\Programs\Nextcloud-MyGo\
-  install.json                 {"current": "versions/0.3.0-1a2b3c4d"}
+  install.json                 {"current": "versions/0.3.5-1a2b3c4d"}
   uninstall.exe                current version's uninstaller
-  versions\0.3.0-1a2b3c4d\
+  versions\0.3.5-1a2b3c4d\
     Nextcloud-MyGo.exe         UI client
     nextcloud-mygo-syncd.exe   SyncD daemon
     Qt6*.dll, nextcloudsync.dll, nextcloud_csync.dll, nextcloudsync_vfs_cfapi.dll,
@@ -79,9 +79,7 @@ User state lives outside the program directory: SyncD profiles under `%LOCALAPPD
 
 ## Install and upgrade
 
-Setup and removal use the Windows display language, with English as the fallback for languages other than Simplified Chinese, Traditional Chinese and Japanese. Removal confirmation focuses Cancel first.
-
-On Windows, `setup.exe` and `uninstall.exe` compile as DPI-aware Windows GUI applications (`asInvoker` manifest plus embedded Nextcloud icon and version resources generated via `tools/pkg resources`) while also supporting headless CLI execution:
+On Windows, `setup.exe` and `uninstall.exe` compile as per-monitor DPI-aware Windows GUI applications (`asInvoker` manifest plus embedded Nextcloud icon and version resources generated via `tools/pkg resources`) while also supporting headless CLI execution. Both setup and removal windows automatically follow the Windows display language across English, Simplified Chinese, Traditional Chinese, and Japanese (falling back to English for other locales), and the removal confirmation dialog places initial keyboard focus on **Cancel** to prevent accidental uninstallation:
 
 | Flag | Behavior |
 |---|---|
@@ -127,7 +125,7 @@ User-visible shortcuts, window titles, and Apps entries display **Nextcloud MyGo
 
 ## macOS application bundle and DMG
 
-`tools/package-macos.sh --arch arm64` assembles a self-contained Apple Silicon application bundle (`macos 14.4+`) and `Nextcloud-MyGo-<version>-macos-arm64.dmg` (with `/Applications` drag-install symlink):
+`tools/package-macos.sh --arch arm64` assembles a self-contained Apple Silicon application bundle (`macOS 14.4+`) and `Nextcloud-MyGo-<version>-macos-arm64.dmg` locally with an `/Applications` drag-install symlink (published on GitHub Releases as `nextcloud-mygo-<version>-darwin-arm64-installer.dmg` per `.github/distribution.json`):
 
 ```text
 Nextcloud MyGo.app/

@@ -8,7 +8,7 @@ Nextcloud MyGo is a network-aware native desktop client for [Nextcloud](https://
 
 | Document | Audience | Covers |
 |---|---|---|
-| [user-guide.md](user-guide.md) | Users | Installation, first-run setup, folder modes & availability, multi-address network switching, bulk deletion reviews & conflicts, tray/menu bar, CLI & installer flags, troubleshooting |
+| [user-guide.md](user-guide.md) | Users | Installation, first-run setup, folder modes & availability, multi-address network switching, bulk deletion reviews & conflicts, tray/menu bar, CLI & installer flags, local data & uninstallation, troubleshooting |
 | [platform-notes.md](platform-notes.md) | Users & Developers | OS-specific implementation details for Windows 11 (x64 & ARM64) and macOS 14.4+ (Apple Silicon), verification coverage, known limitations |
 | [architecture.md](architecture.md) | Developers | Two-process topology, storage boundaries, endpoint epochs & quiescent switching lifecycle, cross-cutting security and data-integrity invariants (`INV-01`–`INV-15`) |
 | [functions/INDEX.md](functions/INDEX.md) | Developers | One-row-per-package and per-module directory of responsibilities and primary entry declarations |
@@ -23,7 +23,7 @@ Nextcloud MyGo is a network-aware native desktop client for [Nextcloud](https://
 | [acceptance.md](acceptance.md) | Developers | Product verification matrix (`S01`–`S21`, `N01`–`N23`, `R01`–`R22`, `P01`–`P09`), capability gates, and current test boundaries |
 | [development.md](development.md) | Developers | Build prerequisites, native dependency bootstrap, upstream & SyncD build commands, fast and real-server test tiers, local UI development |
 | [packaging.md](packaging.md) | Developers | Windows per-user GUI/CLI installer, macOS `.app` & `.dmg` packaging, PE & Mach-O architecture checks, safe-point upgrades, Ed25519 signed updates, coexistence with the official client |
-| [ci.md](ci.md) | Maintainers | GitHub Actions workflows, native Windows x64/ARM64 & macOS ARM64 runners, dependency bootstrap & caches, release publishing, license bundle generation |
+| [ci.md](ci.md) | Maintainers | GitHub Actions workflows, runner routing & Linux-hosted Darwin checks, native Windows x64/ARM64 & macOS ARM64 builds, caches, release staging & publishing, license bundle generation |
 | [translation-guide.md](translation-guide.md) | Contributors | Structural mirror rules between `doc/en-us/` and `doc/zh-cn/`, prose style guidelines, and English–Simplified Chinese glossary |
 | [version-history.md](version-history.md) | Users & Developers | Release changelog and tracked upstream versions across releases |
 
@@ -33,10 +33,11 @@ Go, MyGo, and Nextcloud follow their latest stable releases rather than staying 
 
 | Component | Policy | Current Verified Baseline | Source of Truth |
 |---|---|---|---|
+| Nextcloud MyGo | Product & SyncD version | 0.3.5 (IPC protocol `1.13`, Control schema `13`) | `internal/version/version.go`, `mygo.json`, `backend/CMakeLists.txt`, `protocol/contract.json` |
 | Go | Latest stable release | 1.27.5 | `go.mod` |
 | MyGo | Latest tag | v1.0.0-beta.18 | `go.mod` |
-| MyGo-UI | Published tag | v0.3.1 | `go.mod` |
-| Nextcloud Desktop (`libsync`) | Latest stable release tag | v35.0.7 (23 patches) | `third_party/nextcloud`, `build-lock.json` |
+| MyGo-UI / `purego` / `golang.org/x/sys` | Published tags | v0.3.1 / v0.11.3 / v0.51.0 | `go.mod` |
+| Nextcloud Desktop (`libsync`) | Latest stable release tag | v35.0.7 (23 patches: `0001`–`0005`, `0007`–`0024`) | `third_party/nextcloud`, `build-lock.json` |
 | Nextcloud Server (test baseline) | Latest stable + previous major | 35.0.4 / 34.0.7 | `build-lock.json`, `tools/test-server.ps1` |
 | Qt / QtKeychain | Recorded native prefix | 6.12.0 / 0.14.0 | `build-lock.json` |
 | OpenSSL / SQLite / zlib | Recorded vcpkg ports | 3.6.5 / 3.54.1 / 1.3.2 | `build-lock.json` |

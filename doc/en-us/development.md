@@ -21,16 +21,20 @@ Nextcloud MyGo builds natively on **Windows 11 (`ARM64` and `x64`)** and **macOS
 
 ### 1. Go, UI, Localization, and Documentation Gate
 
-Run the fast Go and documentation verification gate from the repository root on every change:
+During iterative editing, start with the smallest package test covering your change (for example `GOWORK=off go test ./internal/gui`) and keep Go build and test caches warm — avoid routine `go clean -cache` or repo-wide `-count=1` test runs, and use `t.TempDir()` for temporary files. Before finishing a change, run the full Go, UI, localization, and documentation gate from the repository root:
 
 ```bash
+export GOWORK=off
 gofmt -l cmd internal tools packaging
+go mod tidy -diff
+go mod verify
 go vet ./...
 go test ./...
 CGO_ENABLED=0 go test ./...
 go tool mygo vet .
 go tool mygo i18n check
 go run ./tools/checkdocs           # verifies doc/en-us and doc/zh-cn structural parity
+python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'
 ```
 
 ### 2. Native Dependency Bootstrap, Engine, SyncD, and Packaging (Windows)
@@ -62,7 +66,7 @@ go run ./tools/pkg check -arch ARM64 build/package/ARM64/Nextcloud-MyGo-*-ARM64
 ./tools/package-smoke.ps1 -Setup build/package/Nextcloud-MyGo-*-arm64-setup.exe
 ```
 
-To run upstream Nextcloud Desktop's own test suite on Windows (`101` CTest targets), build `-Mode tests` with `$env:QT_QUICK_CONTROLS_STYLE = 'Universal'` (which satisfies upstream QML offscreen label-width checks across translations). `UtilityTest` is excluded automatically so tests never write host startup entries, and Windows Cloud Files upstream tests run in isolation via `./tools/test-cfapi-upstream.ps1 -Build <build/at-fingerprint>`.
+To run upstream Nextcloud Desktop's own test suite on Windows (`101` CTest targets), build `-Mode tests` with `$env:QT_QUICK_CONTROLS_STYLE = 'Universal'` (which satisfies upstream QML offscreen label-width checks across translations). `UtilityTest` is excluded automatically so tests never write host startup entries, and Windows Cloud Files upstream tests run in isolation via `./tools/test-cfapi-upstream.ps1 -Build <build/at-fingerprint>`. Whenever running upstream CTest (`SyncCfApiTest`, `RemoteWipeTest`), Cloud Files integration suites, or installer tests on a developer workstation, verify afterward that no `HKCU` startup values, Explorer `Desktop\NameSpace` / `CLSID` registrations, or `Nextcloud-MyGo!` / test Cloud Files sync roots remain registered.
 
 ### 3. Native Dependency Bootstrap, Engine, SyncD, and Packaging (macOS Apple Silicon)
 
@@ -114,7 +118,7 @@ go tool mygo generate
 
 ## Testing principles
 
-- `syncd_network_tests --idle` exercises 180 successful folder checks, probes and subscribed reads with three folders. It measures SQLite row changes and WAL bytes after the fixture checkpoint. `SyncEngineTest idleJournalWrites` measures ten full discoveries and checks that a subsequent server change still syncs. The disposable server's `data-safety` journal case and Windows Cloud Files suite check unchanged journal bytes and modification times across real cycles.
-- Write table-driven tests protecting product invariants (`INV-01`–`INV-15`), security boundaries, IPC schemas, and recovery state machines, naming the invariant or [acceptance matrix](acceptance.md) case each test covers.
-- Run all time-dependent logic (scheduling, endpoint scoring, debounce, circuit recovery, Retry-After throttling) on a controllable clock, and include a regression test for every bug fix.
-- Do not write brittle tests asserting exact UI prose strings (`go tool mygo i18n check` validates catalogs) or unexported internal details, and never substitute an HTTP mock for a real Nextcloud Server when verifying WebDAV, locking, or chunked-upload semantics.
+- **Zero idle storage churn**: `syncd_network_tests --idle` exercises 180 successful folder checks, probes, and subscribed reads across three folders while measuring SQLite row changes and WAL bytes after the fixture checkpoint; `SyncEngineTest idleJournalWrites` measures ten full discoveries and confirms that a subsequent server change still synchronizes; and both the disposable server's `data-safety` journal case and the Windows Cloud Files suite assert unchanged journal bytes and modification times across real idle cycles.
+- **Invariant-driven coverage**: Write table-driven tests protecting product invariants (`INV-01`–`INV-15`), security boundaries, IPC schemas, and recovery state machines, naming the invariant or [acceptance matrix](acceptance.md) case each test covers.
+- **Deterministic clocks & regression coverage**: Run all time-dependent logic (scheduling, endpoint scoring, debounce, circuit recovery, Retry-After throttling) on a controllable clock, and include a regression test for every bug fix.
+- **Real boundaries without host pollution**: Do not write brittle tests asserting exact UI prose strings (`go tool mygo i18n check` validates catalogs) or unexported internal details, never substitute an HTTP mock for a real Nextcloud Server when verifying WebDAV, locking, or chunked-upload semantics, and ensure every test cleans up its own temporary directories, `HKCU` registry entries, and Cloud Files sync roots on both pass and fail paths.

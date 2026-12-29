@@ -8,9 +8,9 @@ Nextcloud-MyGo 采用 **GPL-3.0** 许可证（`LICENSE`）发布。本文列出�
 
 | 组件 | 仓库与基线版本 | 在 Nextcloud MyGo 中的用途 | 许可证 | 修改说明与合规义务 |
 |---|---|---|---|---|
-| **MyGo** | `github.com/egoist/mygo`（`v1.0.0-beta.16`） | 原生跨平台 Go 图形界面框架与构建工具 | MIT（内置 Kage 着色器编译器与 MingCute 图标为 Apache-2.0） | 未作修改。发布包保留 MIT 与 Apache-2.0 版权声明。 |
-| **MyGo-UI** | `github.com/YuanZhe-99/MyGo-UI`（`v0.1.0`） | 无边框桌面窗口外壳、表单对话框、设置面板、托盘辅助与首次引导组件 | MIT | 未作修改；随安装包分发模块许可证文件。 |
-| **Go 标准库及 `x/*` / `purego`** | `go.dev`（`1.27.5`）、`golang.org/x/*`、`ebitengine/purego` | Go 运行时、Windows/Unix 系统调用绑定及免 cgo 的 macOS 动态库符号调用 | BSD-3-Clause | 未作修改；由 `tools/licenses*` 自动收集所有链接的 Go 模块许可证至 `licenses/Go/`。 |
+| **MyGo** | `github.com/egoist/mygo`（`v1.0.0-beta.18`） | 原生跨平台 Go 图形界面框架与构建工具 | MIT（内置 Kage 着色器编译器与 MingCute 图标为 Apache-2.0） | 未作修改。发布包保留 MIT 与 Apache-2.0 版权声明。 |
+| **MyGo-UI** | `github.com/YuanZhe-99/MyGo-UI`（`v0.3.1`） | 无边框桌面窗口外壳、表单对话框、设置面板、托盘辅助与首次引导组件 | MIT | 未作修改；随安装包分发模块许可证文件。 |
+| **Go 标准库、`golang.org/x/*` 与 `purego`** | `go.dev`（`1.27.5`）、`golang.org/x/*`（`x/sys v0.51.0`）、`ebitengine/purego`（`v0.11.3`） | Go 运行时、Windows/Unix 系统调用绑定及免 cgo 的 macOS 动态库符号调用 | BSD-3-Clause（`go`、`x/*`）与 Apache-2.0（`purego`） | 未作修改；由 `tools/licenses*` 自动收集所有链接的 Go 模块许可证至 `licenses/Go/`。 |
 | **Nextcloud Desktop** | `github.com/nextcloud/desktop`（`v35.0.7`，子模块 `third_party/nextcloud`） | 同步核心引擎（`libsync`、`csync`）、Windows Cloud Files VFS 插件（`nextcloudsync_vfs_cfapi`）及 Nextcloud 图标 SVG | GPL-2.0-or-later 及多种文件级 SPDX 许可证 | 子模块保持原样，按顺序应用 `patches/nextcloud/` 中的补丁。保留原文件头并随附 `COPYING`、文件级 `LICENSES/`、`SOURCE.txt` 与补丁文件。 |
 | **Lucide** | `github.com/lucide-icons/lucide` | 内嵌于 `internal/gui/style.go` 的界面线性矢量图标 | ISC | 复制为 SVG 路径数据；在 `THIRD_PARTY_NOTICES.md` 中保留 ISC 版权与许可声明。 |
 | **Simple Icons** | `github.com/simple-icons/simple-icons` | macOS 首次启动引导插画中电脑机身绘制的 Apple 标志（`internal/gui/setupart.go`） | CC0 1.0 | 几何路径未作修改；仅用于指代当前运行的操作平台。 |

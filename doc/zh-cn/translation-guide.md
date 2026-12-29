@@ -6,7 +6,7 @@
 
 ## 2. 结构一致性
 
-`doc/` 下的每个语言目录必须包含完全相同的 Markdown 文件集合，且每个对应文件的标题数量、表格总行数以及围栏代码块内容必须完全一致（代码块须逐字节相同）。本地验证与 CI 中的 `go run ./tools/checkdocs` 会自动强制检查这一约束。
+`doc/` 下的每个语言目录必须包含完全相同的 Markdown 文件集合，且每个对应文件的标题层级序列、表格总行数以及围栏代码块内容必须完全一致（代码块须逐字节相同）。本地验证与 CI 中的 `go run ./tools/checkdocs` 会自动强制检查结构一致性。
 
 ## 3. 保持原样不翻译的内容
 
@@ -22,6 +22,7 @@
 |---|---|
 | user guide | 用户指南 |
 | architecture | 架构设计 |
+| Function Explanation Layer | 函数说明层 |
 | invariant | 不变量 |
 | sync | 同步 |
 | sync root | 同步根 |
@@ -37,6 +38,8 @@
 | service recovery | 服务连接恢复 |
 | retry startup / reconnect | 重试启动 / 重新连接 |
 | paired executable | 配对程序 |
+| peer credentials | 对端凭据 |
+| trust anchor | 信任锚点 |
 | endpoint | 端点（服务器地址） |
 | origin | origin（源） |
 | canonical URL / primary address | 规范地址 / 主地址 |
@@ -76,8 +79,10 @@
 | Use on-demand files (conversion pass) | 改用按需文件（转换流程） |
 | navigation pane entry (File Explorer) | 导航窗格条目（文件资源管理器） |
 | Merge and continue | 合并并继续 |
+| first-run tour | 首次启动引导 |
 | Home (main page) | 主页 |
-| sidebar / rail | 侧边栏 / 窄栏 |
+| navigation island | 导航岛 |
+| sidebar / side rail | 侧边导航栏 / 窄栏 |
 | top tabs | 顶部标签 |
 | pane (content pane) | 面板（内容面板） |
 | region / signal (MyGo UI) | 区域 / 信号 |
@@ -90,6 +95,7 @@
 | support bundle | 诊断支持包 |
 | dependency bootstrap | 依赖引导 |
 | runner (CI) | 运行器 |
+| annotated tag | 附注标签 |
 | application bundle (`.app`) | 应用包（`.app`） |
 | disk image (`.dmg`) | 磁盘映像（`.dmg`） |
 | stale socket | 残留套接字 |
@@ -107,4 +113,4 @@
 
 - `go run ./tools/checkdocs` 检查通过（两侧文件列表、标题数量、表格行数与围栏代码块完全一致）。
 - 术语表译法在各篇文档中保持统一，中文表达自然流畅。
-- `doc/zh-cn/` 内部的相对文档链接与章节锚点均准确指向对应的中文文件与中文标题。
+- `doc/zh-cn/` 内部的相对文档链接、`#anchor` 章节锚点以及跨仓库双语文档链接均准确指向对应的 `doc/zh-cn/` 文件与中文标题锚点。

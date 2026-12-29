@@ -27,7 +27,7 @@ By default the UI connects to (or starts) its paired `nextcloud-mygo-syncd` exec
 
 ### Window
 
-- **Frameless desktop chrome**: Uses `chrome.WindowOptions` (`MyGo-UI`) without a standard OS title bar, placing navigation and one rounded content pane (8 pt outer margin) directly onto native window materials (Mica on Windows 11, sidebar vibrancy on macOS). The pane header serves as the draggable title bar, holding the page icon or account avatar, title and subtitle, status badge, primary actions, and (on Windows) custom Minimize, Maximize/Snap-Layouts, and Close buttons (`chrome.WindowButtons`). The current window’s maximize button regains the Windows Snap region when Settings closes.
+- **Frameless desktop chrome**: Uses `chrome.WindowOptions` (`MyGo-UI`) without a standard OS title bar, placing navigation and one rounded content pane (8 pt outer margin) directly onto native window materials (Mica on Windows 11, sidebar vibrancy on macOS). The pane header serves as the draggable title bar, holding the page icon or account avatar, title and subtitle, status badge, primary actions, and (on Windows) custom Minimize, Maximize/Snap-Layouts, and Close buttons (`chrome.WindowButtons`). Closing the Settings sheet restores the native Windows Snap Layouts target on the main window's Maximize button.
 - **Platform corner geometry & traffic lights**: Content panes use a 4 pt radius on Windows and 14 pt on macOS (`chrome.PaneCorner`). On macOS, native AppKit traffic-light controls remain visible and align vertically with the top header controls (`chrome.TitleBarMetrics`). Neutral surfaces use a zinc palette paired with the OS accent color, semantic state colors (green, amber, red), and Lucide icons.
 
 ### Sidebar
@@ -45,7 +45,7 @@ By default the UI connects to (or starts) its paired `nextcloud-mygo-syncd` exec
 
 ## Dialogs
 
-- **Add an address**: Three-stage flow with scrollable details and a fixed action row. Editing the address clears consent and requires a fresh check (`forms.FormDialog`). (1) unauthenticated HTTPS probe and address-kind selection (**Internet**, **Home network**, **VPN**); (2) TLS certificate and server inspection requiring explicit user credential consent (invalid certificates cannot be approved); (3) SyncD namespace verification.
+- **Add an address**: Three-stage flow with scrollable details and a fixed action row; editing a previously checked address clears prior consent and requires a fresh check (`forms.FormDialog`). (1) unauthenticated HTTPS probe and address-kind selection (**Internet**, **Home network**, **VPN**); (2) TLS certificate and server inspection requiring explicit user credential consent (invalid certificates cannot be approved); (3) SyncD namespace verification.
 - **Rename address**: Edits the display name and kind (`endpoints.rename`) for any approved endpoint (including the primary address) without altering server trust.
 - **Confirmations & modal safety**: Destructive or state-changing alerts (removing folders/accounts, allowing bulk deletions) default focus to **Cancel**. Clicking outside a form dialog preserves user input rather than dismissing drafts, and window caption buttons remain interactive above modal scrims (`chrome.ScrimWindowButtons` for forms and `chrome.PanelButtons` for Settings).
 
@@ -60,26 +60,22 @@ Displayed whenever SyncD reports zero accounts (and reused when adding another a
 
 ## Settings
 
-Drag above the panel to move the window. Outside clicks preserve the current page and query. In a narrow window, open the directory from the heading. Search results lead to individual settings. Diagnostics and updates appear under the app name.
-
-Opened via the gear button as a searchable modal sheet (`forms.Preferences`, `forms.Search`) grouped into **Preferences**, **This computer / This Mac**, and **Nextcloud MyGo**:
+Opened via the gear button (`Ctrl+,` / `⌘,`) or directly into search (`Ctrl+K` / `⌘K`) as a searchable modal sheet (`forms.Preferences`, `forms.Search`) grouped into **Preferences**, **This computer / This Mac**, and **Nextcloud MyGo** (dragging the strip above the panel moves the window, outside clicks preserve the current page and search query, narrow windows expose a compact section directory in the heading, and search results jump directly to individual settings):
 
 | Page | Controls |
 |---|---|
 | **General** | Interface language (Follow OS, English, 简体中文, 繁體中文, 日本語), appearance (System, Light, Dark), navigation (**Sidebar** or **Top tabs**), tray / menu-bar icon color (Follow taskbar / wallpaper, White, Color), status indicator color (Color or Follow icon), open at sign-in, start hidden in tray, close-button behavior, **Hide the Dock icon when the window is closed** (macOS, default on), add another account |
 | **Notifications** | Per-category toggles for deletion reviews, re-authentication prompts, file conflicts, and app updates |
 | **Sync and storage** | Global **Pause every folder** toggle and always-on deletion-protection summary |
-| **Network** | Shows the destination account before opening **Network**. **Back to settings** restores the search and selected page |
+| **Network** | Identifies the destination account before opening **Network**; **Back to settings** restores the active search query and selected Settings page |
 | **Diagnostics** | Service connection guidance, retry/restart actions, SyncD's startup report (`previousVersion`, `previousSchema`, `schema`, `selfCheck` & reason codes), last disconnect phrase (`Remote.Disconnect`), live runtime counters (`diagnostics.snapshot`), and **Export support bundle** (`diagnostics.export` with **Open folder** and **Copy path**) |
 | **About & updates** | Ed25519 signed self-update controls (**Check now**, **Check daily**, auto-install **Never** / **When idle** / **Every day at 03:00**), UI & SyncD version and IPC protocol readout, source repository, and open-source licenses |
 
 ## Tray and closing
 
-If the service is disconnected, the app cannot send a stop request. If a stop fails or the reply is lost, the interface stays open and reports that it could not confirm the stop.
-
 - **High-DPI icon & status badges** (`internal/gui/trayicon.go`): Renders crisp solid-alpha Nextcloud three-ring icons (`80×64` on macOS for a `22.5×18 pt` menu-bar slot; `64×64` on Windows) with bottom-right cutout status badges — checkmark (up to date), 8-frame clockwise spinner (active sync only; zero timer wakeups while idle), warning triangle (needs attention), pause bars (paused), or dimmed disconnected cross (offline/unknown, `INV-15`). Tracks OS taskbar/menu-bar theme changes live (`OnAppearanceChange`).
-- **Flyout & context menu**: Left-clicking opens a themed flyout pane summarizing state, pending user actions, a scrollable folder list, **Show main window**, **Pause / Resume**, **Check now**, **Settings**, **Quit and keep syncing**, and **Quit and stop syncing**; right-clicking opens the native OS menu with identical actions. Double-click the icon to open the main window directly. Right-click to open the menu.
-- **Window lifecycle & macOS Dock**: Closing the window keeps SyncD syncing in the background (hiding to the tray when configured). **Quit and stop syncing** sends `daemon.shutdown` and disables automatic daemon relaunch until the next app launch. On macOS, closing to the menu bar (or starting hidden at login) hides the Dock icon when enabled and restores it automatically whenever the main window opens (`tray.SetDockVisible`, `OnActivate`).
+- **Flyout, double-click & native context menu**: Single-clicking opens a themed flyout pane summarizing state, pending user actions, and a scrollable folder list, placing **Show main window** on its own row separated from **Pause / Resume**, **Check now**, **Settings**, **Quit and keep syncing**, and **Quit and stop syncing**. Double-clicking the icon opens the main window directly, and right-clicking opens the native OS menu with independently reachable actions.
+- **Window lifecycle, macOS Dock & stop confirmation**: Closing the window keeps SyncD syncing in the background (hiding to the tray when configured). **Quit and stop syncing** sends `daemon.shutdown` and disables automatic daemon relaunch until the next app launch; if the service is disconnected when requested or if the shutdown reply fails/times out, the interface stays open and reports that it could not confirm the stop. On macOS, closing to the menu bar (or starting hidden at login) hides the Dock icon when enabled and restores it automatically whenever the main window opens (`tray.SetDockVisible`, `OnActivate`).
 
 ## Updates
 
@@ -91,7 +87,7 @@ In-app updates are active only in packages built with the release signing key (`
 
 ## Languages
 
-Interface strings reside in `locales/en.json` (authoritative English source), `locales/zh-Hans.json` (Simplified Chinese), `locales/zh-Hant.json` (Traditional Chinese) and `locales/ja.json` (Japanese). `go tool mygo generate` updates `locales/catalog_gen.go`, and `go tool mygo i18n check` verifies completeness and placeholder parity.
+Interface strings reside in `locales/en.json` (authoritative English source), `locales/zh-Hans.json` (Simplified Chinese), `locales/zh-Hant.json` (Traditional Chinese), and `locales/ja.json` (Japanese). `go tool mygo generate` updates `locales/catalog_gen.go`, and `go tool mygo i18n check` verifies completeness and placeholder parity.
 
 ## Tests
 
