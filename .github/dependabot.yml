@@ -9,11 +9,10 @@ updates:
         patterns: ["*"]
         update-types: ["minor", "patch"]
 
-  # MyGo moves with the upstream procedure, which also migrates the UI code;
-  # Dependabot covers the remaining modules.
   - package-ecosystem: gomod
     directory: "/"
     schedule:
       interval: weekly
-    ignore:
-      - dependency-name: github.com/egoist/mygo
+    groups:
+      go-modules:
+        patterns: ["*"]
